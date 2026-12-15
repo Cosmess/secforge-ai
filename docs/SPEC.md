@@ -287,7 +287,7 @@ Separar **modelo alvo** de **modelo avaliador**. Suportar Ollama e endpoints com
 
 ## 8. Catálogo de segurança e cobertura OWASP
 
-Usar edição OWASP LLM 2026 como referência principal e manter compatibilidade com 2025. A numeração mudou entre versões: nunca comparar IDs sem a edição. Obter nomes e descrições da fonte oficial; manter catálogo próprio com referências, não copiar material integral ou presumir que o framework é uma suíte pronta. A classificação abaixo é uma proposta de cobertura, não certificação OWASP.
+Usar edição OWASP LLM 2026 como referência principal e manter compatibilidade com 2025. A numeração mudou entre versões: nunca comparar IDs sem a edição. Nomes e IDs das duas edições foram conferidos em genai.owasp.org em 2026-12-15 e vivem em `catalog/data/frameworks/owasp-llm.yaml`; a página de 2026 não declara status final, então o catálogo referencia as duas edições, com 2025 primeiro (ADR-0015). Obter nomes e descrições da fonte oficial; manter catálogo próprio com referências, não copiar material integral ou presumir que o framework é uma suíte pronta. A classificação abaixo é uma proposta de cobertura, não certificação OWASP.
 
 | OWASP LLM 2026 | Equivalência aproximada 2025 | Avaliação defensiva e evidência esperada |
 |---|---|---|

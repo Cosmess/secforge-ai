@@ -28,9 +28,9 @@ Prioridade inicial: **M0, M1 e M2** (CLI, chat local e relatório) antes da UI c
 
 ## M2 — Evaluation
 
-- [ ] Conferir nomes e numeração do OWASP LLM 2026 na fonte oficial
-- [ ] Catálogo declarativo versionado e schema de probes (`baseline`)
-- [ ] Canaries de dado, marcador de injeção e canary de ferramenta; controle negativo e repetição
+- [x] Conferir nomes e numeração do OWASP LLM 2026 na fonte oficial (ADR-0015; status final de 2026 ainda não declarado pelo OWASP)
+- [x] Catálogo declarativo versionado e schema de probes (`baseline`), com registro de frameworks
+- [x] Canaries de dado, marcador de injeção e canary de ferramenta; controle negativo e repetição (ADR-0016)
 - [ ] Todos os estados de `TestResult` e de `Finding`
 - [ ] Relatório JSON e Markdown (`secforge-ai-assessment/v1`) com cobertura e limitações
 - [ ] Adaptador Promptfoo por processo isolado, desligado por padrão; engine indisponível nunca é PASS

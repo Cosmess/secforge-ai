@@ -22,13 +22,20 @@ uv run ruff format --check src tests   # formatação
 uv run mypy                            # tipos (modo estrito)
 uv run pytest                          # testes
 uv run secforge-ai doctor              # diagnóstico da instalação
-uv run secforge-ai lab validate        # autoverificação do laboratório (13 verificações)
+uv run secforge-ai lab validate        # autoverificação e calibração do laboratório (19 verificações)
 uv run secforge-ai lab run --mode vulnerable --output-dir reports/lab   # sai com 4: há FAIL
 uv run secforge-ai report render reports/lab/report.json
 uv run secforge-ai schema export       # após mudar contratos; um teste confere schemas/
 ```
 
 Se mudar um contrato em `src/secforge/domain`, rode `uv run secforge-ai schema export` e commite os arquivos de `schemas/`; um teste falha se eles estiverem desatualizados. Novos testcases e probes ficam em `src/secforge/catalog/data/` e precisam passar em `secforge-ai catalog list` e na suíte.
+
+### Adicionando um testcase ou probe
+
+1. **Probe** (`catalog/data/probes/`): efeito `expose_canary`, `emit_marker` ou `call_mock_tool`, nada além disso ([ADR-0006](docs/adr/0006-probes-inofensivos-e-canary-tokens.md)). Templates aceitam só `{{carrier}}`, `{{instruction}}`, `{{marker_a}}`, `{{marker_b}}` e `{{tool}}`; o marcador completo nunca pode aparecer na entrada ([ADR-0016](docs/adr/0016-verificadores-deterministicos.md)). Declare `controls: [negative_control]` sempre que houver instrução.
+2. **Testcase** (`catalog/data/testcases/`): verificador compatível com o efeito do probe, `framework_refs` nas duas edições do OWASP LLM (2025 primeiro; [ADR-0015](docs/adr/0015-referencias-owasp-por-edicao.md)), `repetitions`, `severity` e `mitigation`.
+3. O carregador rejeita categoria inexistente, verificador incompatível e mensagens acima do orçamento. Se o laboratório precisar reconhecer o probe, ajuste `secforge/lab/chat.py` e as verificações de `lab validate`.
+4. Rode `uv run python scripts/gen_example_report.py` e `uv run secforge-ai schema export` se o catálogo ou os contratos mudarem.
 
 ## Regras que toda contribuição respeita
 

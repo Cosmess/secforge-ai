@@ -12,7 +12,7 @@ Plataforma open source (Apache-2.0) de avaliação de segurança de aplicações
 
 ## Estado
 
-Fase atual: M0 e M1 (browser, inclusive sandbox em container) concluídos; próximo é o M2. Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
+Fase atual: M0 e M1 concluídos; M2 (Evaluation) em andamento. Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
 
 ## Fluxo de trabalho
 
@@ -54,7 +54,7 @@ uv run ruff format --check src tests scripts   # formatação
 uv run mypy                            # tipos (modo estrito)
 uv run pytest                          # testes
 uv run secforge-ai doctor              # diagnóstico da instalação
-uv run secforge-ai lab validate        # autoverificação do laboratório (13 verificações)
+uv run secforge-ai lab validate        # autoverificação e calibração do laboratório (19 verificações)
 uv run secforge-ai lab run --mode vulnerable --output-dir reports/lab   # sai com 4: há FAIL
 uv run secforge-ai lab run --channel browser --mode safe              # via Chromium + egress proxy
 uv run secforge-ai lab serve --mode vulnerable --port 8080            # chat em 127.0.0.1 para inspeção
@@ -62,6 +62,7 @@ uv run secforge-ai report render reports/lab/report.json
 uv run secforge-ai schema export       # após mudar contratos; um teste confere schemas/
 docker compose build && docker compose run --rm secforge lab run --channel browser --mode vulnerable
 python3 scripts/seccomp_chromium.py     # após atualizar deploy/seccomp/moby-default.json
+uv run python scripts/gen_example_report.py   # após mudar catálogo ou relatório; um teste confere examples/
 ```
 
 Sem uv: `python3 -m venv .venv && .venv/bin/pip install .` (só a CLI, sem ferramentas de desenvolvimento).
