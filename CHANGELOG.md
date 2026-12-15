@@ -4,6 +4,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Corrigido
+
+- `lab run` não grava evidências fora do diretório de saída nem quando `evidence/` é um symlink para outro lugar (defesa em profundidade além da validação de `EvidenceRef.uri`).
+
 ### Adicionado
 
 - M0 — Fundação: contratos de domínio Pydantic estritos e JSON Schemas versionados (`schemas/`).

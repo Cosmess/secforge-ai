@@ -24,7 +24,7 @@ web/dist/
 *.db
 *.db-wal
 *.db-shm
-evidence/
+/evidence/
 /reports/
 
 # Editor e sistema
