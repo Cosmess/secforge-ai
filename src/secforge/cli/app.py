@@ -17,7 +17,7 @@ import sys
 import time
 from enum import IntEnum, StrEnum
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import typer
 from pydantic import ValidationError
@@ -33,7 +33,19 @@ from secforge.lab.runner import LabChannel, run_lab
 from secforge.reports import render_markdown
 from secforge.schemas import generate_schemas
 
+if TYPE_CHECKING:
+    from secforge.store import Store
+
 MAX_REPORT_BYTES = 10 * 1024 * 1024
+SERVER_MISSING = "a plataforma local exige o extra 'server': pip install 'secforge-ai[server]'"
+DataDirOption = Annotated[
+    Path,
+    typer.Option(
+        "--data-dir",
+        envvar="SECFORGE_DATA_DIR",
+        help="Diretório do banco e da chave de segredos (criado com permissão 0700).",
+    ),
+]
 BROWSER_MISSING = (
     "o canal browser exige o extra 'browser' e o Chromium do Playwright: "
     "pip install 'secforge-ai[browser]' && playwright install chromium"
@@ -69,10 +81,12 @@ catalog_app = typer.Typer(help="Catálogo de testes e probes.", no_args_is_help=
 lab_app = typer.Typer(help="Laboratório sintético local.", no_args_is_help=True)
 report_app = typer.Typer(help="Relatórios.", no_args_is_help=True)
 schema_app = typer.Typer(help="JSON Schemas dos contratos.", no_args_is_help=True)
+db_app = typer.Typer(help="Banco da plataforma local (SQLite).", no_args_is_help=True)
 app.add_typer(catalog_app, name="catalog")
 app.add_typer(lab_app, name="lab")
 app.add_typer(report_app, name="report")
 app.add_typer(schema_app, name="schema")
+app.add_typer(db_app, name="db")
 
 
 def _fail(message: str, code: ExitCode) -> typer.Exit:
@@ -394,6 +408,49 @@ def schema_export(
     for name, content in generated.items():
         (output_dir / name).write_text(content, encoding="utf-8")
     typer.echo(f"{len(generated)} schemas gravados em {output_dir}")
+
+
+def _open_store(data_dir: Path) -> Store:
+    try:
+        from secforge.store import Store  # noqa: PLC0415 - extra opcional
+        from secforge.store.secrets import SecretKeyError  # noqa: PLC0415
+    except ImportError as exc:
+        raise _fail(SERVER_MISSING, ExitCode.CHECKS_FAILED) from exc
+    try:
+        return Store.open(data_dir)
+    except SecretKeyError as exc:
+        raise _fail(str(exc), ExitCode.CHECKS_FAILED) from exc
+
+
+@db_app.command("upgrade")
+def db_upgrade(data_dir: DataDirOption = Path("data")) -> None:
+    """Cria ou migra o banco até a última versão (idempotente)."""
+    store = _open_store(data_dir)
+    from secforge.store import migrate  # noqa: PLC0415 - extra opcional, já verificado
+
+    revision = migrate.current_revision(store.engine)
+    store.close()
+    typer.echo(f"banco em {data_dir.resolve()} na revisão {revision}")
+
+
+@db_app.command("status")
+def db_status(data_dir: DataDirOption = Path("data")) -> None:
+    """Mostra a revisão do banco e contagens, sem migrar. Sai com 1 se estiver desatualizado."""
+    try:
+        from secforge.store import migrate  # noqa: PLC0415
+        from secforge.store.db import DB_FILENAME, create_db_engine  # noqa: PLC0415
+    except ImportError as exc:
+        raise _fail(SERVER_MISSING, ExitCode.CHECKS_FAILED) from exc
+    db_path = data_dir / DB_FILENAME
+    if not db_path.exists():
+        raise _fail(f"banco não encontrado: {db_path}", ExitCode.CHECKS_FAILED)
+    engine = create_db_engine(db_path)
+    current, head = migrate.current_revision(engine), migrate.head_revision()
+    engine.dispose()
+    typer.echo(f"revisão atual: {current}; mais recente: {head}")
+    if current != head:
+        typer.echo("execute: secforge-ai db upgrade", err=True)
+        raise typer.Exit(int(ExitCode.CHECKS_FAILED))
 
 
 def main() -> None:
