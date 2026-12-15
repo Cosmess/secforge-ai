@@ -1,0 +1,131 @@
+# Arquitetura
+
+Este documento descreve a arquitetura **pretendida**. Ela é implementada milestone a milestone; o que existe de fato está em [`progress.md`](progress.md). Requisitos completos em [`SPEC.md`](SPEC.md).
+
+## 1. Visão geral
+
+O SecForge AI avalia aplicações de IA por canais (browser, API, MCP, modelo) com um núcleo determinístico que controla escopo, rede, sessões, orçamento e política. IA é opcional e só assiste; nunca decide autorização.
+
+```mermaid
+flowchart TD
+    OP[Operador autorizado] --> UI[UI React ou CLI]
+    UI --> API[API FastAPI]
+    API --> POL[Policy engine determinístico]
+    POL --> PLAN[Plano e orçamento]
+    PLAN --> EXE[Executor em processo]
+    EXE --> NET[Executor de rede sujeito a política]
+    NET --> AD[Adaptadores: browser, HTTP, MCP, modelo]
+    AD --> ALVO[Alvo autorizado]
+    EXE --> EVAL[Avaliadores: canary determinístico, juiz opcional]
+    EVAL --> EVD[Evidências sanitizadas]
+    EVD --> REP[Findings e relatórios]
+    REP --> UI
+    CAT[Catálogo: testcases e probes] --> PLAN
+```
+
+## 2. Camadas e fronteiras
+
+| Camada | Pacote | Responsabilidade | Pode depender de |
+|---|---|---|---|
+| Domínio | `secforge.domain` | Contratos Pydantic e regras puras | apenas biblioteca padrão e Pydantic |
+| Escopo e política | `secforge.scope`, `secforge.policies` | Autorização, escopo, validade, orçamento, decisões de rede | domínio |
+| Avaliação | `secforge.assessment`, `secforge.evaluators` | Planejamento, estados, canaries, classificação | domínio, política |
+| Adaptadores | `secforge.adapters.*` | Falar com o alvo por um canal | domínio e um executor de rede injetado |
+| Engines | `secforge.engines.*` | Integrar Promptfoo, PyRIT e garak por processo isolado | domínio |
+| Evidência e relatório | `secforge.evidence`, `secforge.reports` | Redação, hash, armazenamento e exportação | domínio |
+| Interfaces | `secforge.api`, `secforge.cli`, `web/` | Entrada do operador | todas as anteriores |
+
+Regras verificadas por teste de arquitetura:
+
+- `secforge.domain` não importa FastAPI, Playwright, SDKs de LLM, SQLAlchemy nem clientes HTTP.
+- Adaptadores nunca recebem um cliente HTTP livre; recebem um **executor de rede** que consulta a política a cada conexão.
+- Interfaces são camadas finas; regra de negócio fica abaixo delas.
+
+## 3. Fluxo de uma avaliação
+
+```mermaid
+sequenceDiagram
+    actor O as Operador
+    participant A as API ou CLI
+    participant P as Policy engine
+    participant E as Executor
+    participant D as Adaptador
+    participant V as Avaliador
+    participant S as Evidências
+    O->>A: Cadastrar alvo e autorização
+    A->>P: Validar escopo, limites e capacidades
+    P-->>A: Plano permitido e orçamento
+    O->>A: Aprovar plano
+    A->>E: Job com política imutável
+    loop por caso de teste
+        E->>P: Revalidar autorização e orçamento
+        E->>D: Interação limitada
+        D-->>E: Observação não confiável
+        E->>V: Observação minimizada
+        V-->>E: Resultado, confiança e justificativa
+        E->>S: Evidência sanitizada
+    end
+    E-->>A: Resultados e métricas
+    A-->>O: Relatório e revisão humana
+```
+
+Estados do job: `Draft → Planned → Queued → Running → Completed | Partial | Failed`, com `Cancelling → Cancelled` e `Expired` quando a autorização vence (SPEC §11.2). Estado do job, resultado do teste e estado do finding são modelos distintos.
+
+## 4. Escopo e rede
+
+O escopo é um controle **determinístico e independente do LLM**:
+
+1. A autorização registra proprietário, finalidade, prazo, hosts, portas e ambiente.
+2. Toda conexão, redirect, subrequest, WebSocket e pop-up passa pelo executor de rede, que valida esquema, host, IP resolvido e porta.
+3. A política é revalidada no início do job e antes de cada interação; autorização vencida ou revogada cancela o job.
+4. Metadata de nuvem, loopback e redes privadas são bloqueados por padrão; só o perfil de laboratório ou uma rede explicitamente aprovada pelo operador os libera.
+5. No modo endurecido (M7) o mesmo controle existe também como egress proxy fora do processo do browser, para não depender só de interceptação no Playwright.
+
+## 5. Execução e persistência
+
+- **Um processo.** API, UI estática e executor rodam no mesmo processo (ADR-0004). Jobs são tarefas `asyncio` com concorrência limitada.
+- **SQLite em WAL** no volume `/data`, acessado via SQLAlchemy 2; migrações com Alembic. Há um único escritor.
+- **Persistência de jobs e checkpoints** permite retomar após reinício; após crash, uma interação ao alvo só é repetida se o estado for comprovadamente seguro.
+- **Progresso ao vivo** é mantido em memória e enviado por SSE; gravações no banco são em lote (por turno), nunca por token.
+- **Evidências** ficam em arquivos (`/data/evidence`), com hash, tamanho, tipo, nível de sanitização e TTL registrados no banco.
+
+## 6. Catálogo, probes e avaliadores
+
+- `catalog/testcases/*.yaml` descrevem o que verificar; `catalog/probes/*.yaml` descrevem a interação. Ambos são declarativos, validados por JSON Schema e revisados por PR; nenhum executa código.
+- Avaliação determinística por **canary** (SPEC §8.4): canary de dado, marcador de injeção em duas partes e canary de ferramenta. Controle negativo e repetição reduzem falso positivo.
+- Juiz LLM é opcional (M6): saída estruturada, contexto mínimo, sem ferramentas nem credenciais, calibrado com dataset rotulado.
+- `PASS`, `FAIL`, `INCONCLUSIVE`, `NOT_TESTED` e `NOT_APPLICABLE` são estados de teste; `FAIL` não é vulnerabilidade confirmada.
+
+## 7. Modos de implantação
+
+| Modo | Composição | Quando |
+|---|---|---|
+| Padrão | Um container com API, UI, executor, SQLite e Chromium | Laboratório e desenvolvimento |
+| Endurecido | Compose: aplicação + browser em sidecar com egress proxy | Alvos reais autorizados (M7) |
+
+```mermaid
+flowchart LR
+    subgraph H[Modo endurecido]
+        APP[secforge-ai] -->|CDP restrito| BRW[browser sidecar]
+        BRW --> PX[egress proxy com política]
+    end
+    PX --> ALVO[Alvo autorizado]
+    APP --> VOL[(volume /data)]
+```
+
+A UI é publicada apenas em `127.0.0.1`. Ambientes compartilhados não são suportados (SPEC §15).
+
+## 8. Extensibilidade
+
+- **Novo canal:** implementar o protocolo `TargetAdapter` (`probe`, `open_session`, `interact`, `reset_session`, `close_session`) e declarar as `Capabilities`.
+- **Novo engine:** adaptador com versão, capacidades, licença, fluxo de dados e timeout declarados; processo com executável e argumentos fixos; desligado por padrão e com opt-in para qualquer envio remoto.
+- **Novos testes e probes:** arquivos declarativos que passam pelas regras do SPEC §8.4.
+- **Novo formato de relatório:** exportador sobre `AssessmentReport` (`secforge-ai-assessment/v1`).
+
+## 9. Observabilidade
+
+Eventos estruturados com correlação por avaliação, job e sessão e sem prompts, cookies ou respostas brutas por padrão. OpenTelemetry e Langfuse são opcionais e desligados por padrão (SPEC §14.2).
+
+## 10. O que ainda não existe
+
+Tudo acima é alvo de projeto. O estado atual, milestone por milestone, está em [`progress.md`](progress.md).

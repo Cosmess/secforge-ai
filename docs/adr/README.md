@@ -1,0 +1,16 @@
+# Decisões de arquitetura (ADRs)
+
+Cada decisão relevante é registrada em um ADR numerado, com contexto, decisão, alternativas e consequências. Use o [modelo](0000-modelo.md). Um ADR aceito não é editado; uma mudança de rumo cria um novo ADR que o substitui.
+
+| ADR | Título | Estado |
+|---|---|---|
+| [0001](0001-registrar-decisoes-de-arquitetura.md) | Registrar decisões de arquitetura | Aceito |
+| [0002](0002-ui-react-vite-servida-pela-api.md) | UI em React + Vite servida pela API | Aceito |
+| [0003](0003-monorepo-com-pacote-python-unico.md) | Monorepo com pacote Python único | Aceito |
+| [0004](0004-sqlite-e-fila-em-processo.md) | SQLite e fila em processo | Aceito |
+| [0005](0005-imagem-unica-e-modo-endurecido.md) | Imagem única e modo endurecido | Aceito (detalhes do modo endurecido pendentes de spike) |
+| [0006](0006-probes-inofensivos-e-canary-tokens.md) | Probes inofensivos e canary tokens | Aceito |
+| [0007](0007-catalogo-declarativo-sem-execucao-de-codigo.md) | Catálogo declarativo sem execução de código | Aceito |
+| [0008](0008-python-no-nucleo-e-engines-por-processo-isolado.md) | Python no núcleo e engines por processo isolado | Aceito |
+| [0009](0009-licenca-apache-2-0.md) | Licença Apache-2.0 | Aceito |
+| [0010](0010-escopo-deny-by-default-independente-do-llm.md) | Escopo deny-by-default independente do LLM | Aceito |

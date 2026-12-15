@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Node / UI
+node_modules/
+web/dist/
+
+# Dados locais, segredos e evidências
+.env
+.env.*
+!.env.example
+/data/
+*.db
+*.db-wal
+*.db-shm
+evidence/
+
+# Editor e sistema
+.DS_Store
+.idea/
+.vscode/
