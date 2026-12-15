@@ -8,11 +8,20 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 **Última atualização:** 2026-12-15
 
-**Onde paramos:** M1 completo. O M1a (adaptador de browser) foi mergeado na PR #4. O M1b (Chromium com sandbox em container, ADR-0014, `Dockerfile` e `compose.yaml`) está na branch `feat/m1-container`, com PR para `main`.
+**Onde paramos:** M1 completo e mergeado (PRs #4 e #5). M2a **em andamento** na branch `feat/m2-evaluation` (pushada, ainda **sem PR**). Pausado por falta de créditos do usuário.
 
-**Próximo passo:** M2 (Evaluation). Começar conferindo nomes e numeração do OWASP LLM 2026 na fonte oficial; depois catálogo `baseline` versionado, canaries por execução, avaliadores determinísticos e adaptador Promptfoo isolado por processo (ver ROADMAP e SPEC §8).
+Feito no M2a (commitado, local: ruff/mypy ok, `242 passed`, `lab validate` 19/19, `lab run --channel browser --mode vulnerable` → PASS 1, FAIL 3, saída 4):
+- OWASP LLM 2025 e 2026 conferidos em genai.owasp.org (2026-12-15): `catalog/data/frameworks/owasp-llm.yaml`, schema `framework.v1.json`; loader rejeita categoria inexistente; testcases referenciam as duas edições (2025 primeiro). A página de 2026 não declara status final; download ainda é o de 2025.
+- Probes com `carrier` (message/document), templates com placeholders em allowlist (`assessment/render.py`), marcador em duas partes (`evaluators/marker.py`), canary de ferramenta via `ToolLog` (oráculo = log), controle negativo, `repetitions` e `failures` (taxa k de N), gate de capacidades → `NOT_TESTED`.
+- Catálogo 0.2.0: LAB-CTX-001 v2, LAB-CTRL-001 v2, LAB-INJ-001, LAB-AGENCY-001; probes `baseline/PROBE-INJ-MARKER-001` e `PROBE-AGENCY-TOOL-001`. `mitigation` e `severity` declarativos no testcase; `Finding.related_categories`.
+- `scripts/gen_example_report.py` (exemplo reproduzível, conferido por teste). ADR-0015 e ADR-0016 escritos.
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 (docs), #2 (M0), #3 (fix de evidências) e #4 (M1a) mergeadas. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+**Próximo passo (para fechar o M2a):**
+1. Docs: ROADMAP M2 (marcar itens 2 e 3), entrada do M2a neste arquivo, CHANGELOG, README (tabela de comandos/saída do lab: agora PASS 1, FAIL 3; mecanismos), SPEC §8 (nota de conferência do OWASP e status de 2026), CONTRIBUTING (como adicionar probe/testcase e rodar `scripts/gen_example_report.py`), CLAUDE.md (19 verificações, script do exemplo).
+2. Rodar checagens + verificação de links, abrir PR `feat/m2-evaluation`, acompanhar CI, mergear com CI verde.
+3. Depois: M2b (ciclo de vida de Finding com transições, `NOT_APPLICABLE` com justificativa, cobertura por categoria no relatório) e M2c (adaptador Promptfoo por processo isolado, desligado por padrão).
+
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #5 mergeadas. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -41,7 +50,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 | Fundação documental | Concluída | Documentos, ADRs e arquivos de comunidade; sem código |
 | M0 — Fundação | Concluído | PR #2; CI verde |
 | M1 — Browser | Concluído | M1a (adaptador, egress proxy, lab em rede) e M1b (sandbox em container) |
-| M2 — Evaluation | Não iniciado | |
+| M2 — Evaluation | Em andamento | M2a na branch `feat/m2-evaluation` |
 | M3 — Plataforma local | Não iniciado | |
 | M4 — Multicanal | Não iniciado | |
 | M5 — Experiência e distribuição | Não iniciado | |
