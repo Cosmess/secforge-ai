@@ -44,7 +44,7 @@ O perfil padrão do Docker libera `clone` com flags de namespace, `unshare` e `s
 ## Consequências
 
 - Liberar `clone` e `unshare` permite criar user namespaces dentro do container, o que expõe mais superfície do kernel. É a mesma condição de um desktop Linux comum executando o Chromium e é o custo para ter o sandbox. O balanço é favorável: sem isso, o renderer roda sem nenhum isolamento próprio.
-- Em hosts Linux com AppArmor restringindo user namespaces sem privilégio (Ubuntu 24.04 ou mais recente), o Chromium fora de container precisa de `kernel.apparmor_restrict_unprivileged_userns=0` ou de um perfil AppArmor. O CI aplica o sysctl no runner. O comportamento dentro de container nesses hosts é verificado pelo job de CI.
+- Em hosts Linux com AppArmor restringindo user namespaces sem privilégio (Ubuntu 24.04 ou mais recente), o Chromium **fora** de container precisa de `kernel.apparmor_restrict_unprivileged_userns=0` ou de um perfil AppArmor; o job de testes do CI aplica o sysctl. **Dentro** do container com o perfil deste ADR, o sandbox subiu no runner Ubuntu 26.04 sem o sysctl (job de container do CI).
 - Imagem de cerca de 1,4 GB (linux/arm64), dominada pelo Chromium e suas bibliotecas. Reduzir o tamanho fica para o M7.
 - Bind mounts para relatórios precisam aceitar escrita do uid 10001 em hosts Linux.
 - Verificado em linux/arm64 (Docker Desktop) e linux/amd64 (CI). Outros runtimes (Podman, rootless Docker) não foram testados.
