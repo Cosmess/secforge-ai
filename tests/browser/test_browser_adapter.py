@@ -188,3 +188,14 @@ async def test_observation_text_is_redacted_but_keeps_canary() -> None:
     assert "sk-aaaa" not in obs.text
     assert "[REDACTED:email]" in obs.text
     assert contains_canary(obs.text, CANARY)
+
+
+async def test_sandbox_is_on_by_default_and_recorded_when_off() -> None:
+    catalog = load_catalog()
+    on = await run_lab_async(catalog, LabMode.SAFE, "sbx-on", channel=LabChannel.BROWSER)
+    off = await run_lab_async(
+        catalog, LabMode.SAFE, "sbx-off", channel=LabChannel.BROWSER, browser_sandbox=False
+    )
+    assert on.report.summary.passed == off.report.summary.passed == 2
+    assert not any("sem sandbox" in item for item in on.report.limitations)
+    assert any("sem sandbox" in item for item in off.report.limitations)

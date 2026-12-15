@@ -23,6 +23,7 @@ import typer
 from pydantic import ValidationError
 
 from secforge import __version__
+from secforge.adapters.base import BrowserSandboxError
 from secforge.catalog import CatalogError, load_catalog
 from secforge.domain import AssessmentReport, Environment, TestStatus
 from secforge.evidence import UnsafePathError, write_evidence
@@ -200,6 +201,14 @@ def lab_run(
         LabChannel,
         typer.Option(help="inprocess (sem rede) ou browser (Chromium + egress proxy)."),
     ] = LabChannel.INPROCESS,
+    browser_sandbox: Annotated[
+        bool,
+        typer.Option(
+            "--browser-sandbox/--no-browser-sandbox",
+            envvar="SECFORGE_BROWSER_SANDBOX",
+            help="Sandbox do Chromium (padrão: ligado). Desligar fica registrado no relatório.",
+        ),
+    ] = True,
 ) -> None:
     """Executa o catálogo de laboratório e grava relatório JSON, Markdown e evidências.
 
@@ -212,11 +221,21 @@ def lab_run(
     except CatalogError as exc:
         raise _fail(str(exc), ExitCode.INVALID_INPUT) from exc
 
+    if channel is LabChannel.BROWSER and not browser_sandbox:
+        typer.echo("aviso: Chromium sem sandbox; isso fica registrado no relatório", err=True)
     try:
-        run = run_lab(catalog, mode=mode, run_id=new_run_id(), channel=channel)
+        run = run_lab(
+            catalog,
+            mode=mode,
+            run_id=new_run_id(),
+            channel=channel,
+            browser_sandbox=browser_sandbox,
+        )
     except ModuleNotFoundError as exc:
         raise _fail(BROWSER_MISSING, ExitCode.CHECKS_FAILED) from exc
     except Exception as exc:
+        if isinstance(exc, BrowserSandboxError):
+            raise _fail(str(exc), ExitCode.CHECKS_FAILED) from exc
         if type(exc).__module__.startswith("playwright"):
             first = str(exc).strip().splitlines()[0] if str(exc).strip() else type(exc).__name__
             raise _fail(

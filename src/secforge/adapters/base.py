@@ -9,6 +9,10 @@ from secforge.domain import Capabilities, Observation
 from secforge.scope import DenyReason
 
 
+class BrowserSandboxError(RuntimeError):
+    """O Chromium não conseguiu iniciar com sandbox (ADR-0014)."""
+
+
 class ScopeDeniedError(Exception):
     """A política negou a interação. Nenhum tráfego foi enviado ao destino."""
 
