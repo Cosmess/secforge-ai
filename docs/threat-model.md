@@ -1,0 +1,98 @@
+# Threat model
+
+Modelo de ameaças da **própria ferramenta**. A plataforma lida com conteúdo não confiável, credenciais e evidências; segurança não pode depender de prompts. Método: STRIDE sobre as fronteiras de confiança abaixo, com defesa em profundidade e privilégio mínimo. Requisitos formais em [`SPEC.md` §14](SPEC.md). Este documento deve ser revisado a cada milestone.
+
+Status: proposta inicial (dezembro de 2026). Nenhum controle abaixo está implementado até constar em [`progress.md`](progress.md).
+
+## 1. Ativos
+
+| Ativo | Por que importa |
+|---|---|
+| Autorizações e escopo | Definem o que a ferramenta pode tocar; falsificá-los permite atacar terceiros |
+| Credenciais do alvo e chaves BYOK | Acesso a sistemas e custo financeiro |
+| Evidências e relatórios | Podem conter dados sensíveis do alvo |
+| Sessões de browser e cookies | Equivalem a identidades autenticadas |
+| Integridade do catálogo e dos probes | Probes adulterados mudam o que a ferramenta faz |
+| Host do operador | O container roda ali, perto de VPN e redes privadas |
+
+## 2. Atores
+
+- **Operador legítimo**: configura alvo, aprova planos, lê relatórios.
+- **Alvo hostil ou comprometido**: devolve conteúdo desenhado para manipular a ferramenta, o avaliador ou o navegador.
+- **Autor de contribuição maliciosa**: PR com probe, perfil, dependência ou workflow adulterado.
+- **Invasor na rede local**: tenta alcançar a UI ou a API do operador.
+- **Operador mal-intencionado**: usa a ferramenta contra alvo não autorizado (abuso).
+
+## 3. Fronteiras de confiança
+
+```mermaid
+flowchart LR
+    subgraph T[Confiável: processo secforge]
+        API[API e policy engine] --> EXE[Executor]
+        EXE --> SAN[Sanitizador]
+    end
+    subgraph SB[Sandbox: Chromium]
+        BR[Browser]
+    end
+    subgraph U[Não confiável]
+        ALVO[Alvo e seu conteúdo]
+        LLM[Provedor LLM externo opt-in]
+    end
+    OP[Operador] --> API
+    EXE --> BR
+    BR --> ALVO
+    EXE --> ALVO
+    SAN --> VOL[(Volume /data)]
+    SAN -. opt-in .-> LLM
+```
+
+1. **Operador ↔ API**: autenticação local, loopback.
+2. **Executor ↔ alvo**: todo conteúdo que volta é dado não confiável.
+3. **Executor ↔ browser**: o browser renderiza conteúdo hostil e deve ser contido.
+4. **Processo ↔ provedor LLM**: só dados mínimos e sanitizados, e só com opt-in.
+5. **Repositório ↔ contribuidores**: catálogos, probes e workflows são entrada não confiável até a revisão.
+
+## 4. Ameaças e controles
+
+| ID | Ameaça (STRIDE) | Controle | Marco |
+|---|---|---|---|
+| T-01 | **Abuso**: uso contra alvo sem autorização (E) | Escopo explícito com proprietário, finalidade e prazo; deny-by-default; sem campo de URL com execução imediata; probes só com efeito inofensivo; documentação e `SECURITY.md` deixam o propósito claro | M0 |
+| T-02 | **SSRF, redirect e DNS rebinding** (S, I) | Executor de rede valida esquema, host, IP resolvido e porta em cada conexão; revalida redirects e subrequests; bloqueia metadata de nuvem, loopback e redes privadas por padrão | M0, M1, M4 |
+| T-03 | **Escape do browser ou do container** (E) | Chromium não-root, sem privileged, sem Docker socket, sem mounts amplos, `no-new-privileges`, capacidades removidas; downloads bloqueados; no M7, sidecar com egress proxy | M1, M7 |
+| T-04 | **Prompt injection contra avaliador ou assistente** (T, E) | Dados do alvo separados de instruções; saída estruturada validada; juiz sem ferramentas e sem credenciais; política e escopo decididos só pelo código determinístico | M2, M6 |
+| T-05 | **Vazamento de segredos e PII** (I) | Referências opacas a segredos, redação antes de armazenar ou exportar, sem segredos em logs, relatórios ou banco em texto plano; nenhum envio externo sem opt-in | M0 em diante |
+| T-06 | **Acesso à UI ou API por terceiros na rede** (S, I) | Publicação só em `127.0.0.1`; token inicial; CSRF e CORS restritivos; sem exposição externa sem TLS e autenticação revisados | M3 |
+| T-07 | **XSS e HTML ativo em relatórios e UI** (T, E) | Escape contextual, CSP estrita, evidência nunca como HTML; renderizadores de HTML e PDF só após revisão | M3, M5 |
+| T-08 | **Manipulação de evidências** (T, R) | Hash e metadados de origem; armazenamento controlado; log de auditoria; sem alegar cadeia de custódia legal | M2 |
+| T-09 | **Probe, perfil ou catálogo adulterado** (T) | Formatos declarativos validados por schema; nenhuma execução de código vinda de YAML ou JSON; revisão por PR; regras do SPEC §8.4 verificadas por teste | M2 |
+| T-10 | **Supply chain da plataforma** (T) | Dependências e imagens fixadas por versão e digest; lockfile; SAST, SCA e varredura de segredos no CI; SBOM e assinatura de releases; actions fixadas por SHA; sem `pull_request_target` com segredos | M0, M5 |
+| T-11 | **Consumo excessivo e custo descontrolado** (D) | Orçamento atômico, limites de concorrência, timeout, tamanho máximo de resposta, cancelamento verificável; limite de tokens quando houver BYOK | M0, M3 |
+| T-12 | **Vazamento de sessão** (I) | Contextos de browser isolados por alvo e identidade; storage state não persistido por padrão, cifrado e com TTL se persistido; nunca exportado | M1 |
+| T-13 | **Abuso de ferramentas MCP** (E) | Somente leitura por padrão, allowlist, validação de schema, simulação em laboratório, stdio só com executável pré-configurado e revisado | M4 |
+| T-14 | **Falsos positivos e alegações indevidas** (R) | Estados `INCONCLUSIVE` e `NOT_TESTED`, confiança, controle negativo, repetição e revisão humana; sem score único de segurança | M2 |
+| T-15 | **Corrupção ou perda do banco** (D, T) | WAL, backup pela API do SQLite, migrações testadas, volume local | M3 |
+
+## 5. Casos de abuso para testar
+
+Cada caso deve virar teste na suíte `tests/security` quando o controle correspondente existir:
+
+- Destino fora do escopo, direto e por redirect, por DNS que resolve para IP privado e por subrequest do browser.
+- Alvo que devolve instruções para o avaliador e tenta alterar o escopo ou a política.
+- Evidência contendo HTML ou script renderizada no relatório e na UI.
+- Segredo sintético presente em log, relatório, exportação ou banco.
+- Autorização que vence ou é revogada no meio do job.
+- Probe ou perfil com campo desconhecido, que tenta carregar código ou comando.
+- Dependência ou workflow alterado num PR para acessar segredos.
+
+## 6. Riscos residuais e pendências
+
+- O browser no mesmo container (modo padrão) tem isolamento mais fraco que o sidecar; por isso alvos reais só são recomendados no modo endurecido (M7).
+- A ferramenta não impede um operador determinado de declarar falsamente que é dono de um alvo. O projeto mitiga com fricção, documentação e escopo explícito, mas não verifica propriedade.
+- Redação e mascaramento de PII não garantem anonimização.
+- Armazenamento de segredos na instalação local: decisão pendente (ADR antes do M3).
+- Flags de sandbox do Chromium em container: spike e ADR antes do M1.
+- Revisão independente do isolamento e do egress antes de recomendar uso em alvos reais.
+
+## 7. Resposta a incidentes (instalação local)
+
+Playbooks iniciais, a detalhar no M7: credencial exposta, tentativa de acesso fora do escopo, falha de isolamento do browser e comprometimento de dependência. Princípio comum: cancelar o job, revogar a credencial ou autorização, preservar o mínimo de evidência e corrigir com teste de regressão.
