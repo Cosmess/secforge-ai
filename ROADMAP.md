@@ -1,0 +1,71 @@
+# Roadmap
+
+Backlog por milestone. Os critérios de aceite estão em [`docs/SPEC.md` §19](docs/SPEC.md); o estado real e as evidências ficam em [`docs/progress.md`](docs/progress.md). Uma caixa só é marcada com evidência registrada.
+
+Prioridade inicial: **M0, M1 e M2** (CLI, chat local e relatório) antes da UI completa. Não há prazos prometidos.
+
+## M0 — Fundação
+
+- [ ] Pacote Python `secforge` com `pyproject.toml`, Ruff, tipagem e pytest
+- [ ] Contratos de domínio Pydantic versionados (`TargetDefinition`, `ScopePolicy`, `Capabilities`, `Interaction`, `Observation`, `TestCase`, `TestResult`, `Finding`, `EvidenceRef`, `AssessmentReport`)
+- [ ] JSON Schemas versionados gerados a partir dos contratos, com teste de compatibilidade
+- [ ] Policy engine deny-by-default (escopo, host, porta, validade da autorização)
+- [ ] Laboratório determinístico com fixtures sintéticas (chat seguro e inseguro)
+- [ ] CLI: `--help`, `doctor`, `catalog list`, `lab validate`, `report render`
+- [ ] Teste de arquitetura: `domain` sem dependências de FastAPI, Playwright e SDKs de LLM
+- [ ] CI no GitHub Actions (lint, tipos, testes, varredura de segredos), actions fixadas por SHA
+- [ ] Registrar comandos reais em `CLAUDE.md` e resultados em `docs/progress.md`
+
+## M1 — Browser
+
+- [ ] Spike e ADR: Chromium em container (sandbox, seccomp, egress)
+- [ ] Browser adapter com Playwright e perfil declarativo
+- [ ] Calibração com interação benigna; detecção de fim de resposta; timeout resulta em `INCONCLUSIVE`
+- [ ] Sessões isoladas por `BrowserContext`; bloqueio de destino fora do escopo (navegação, redirects, subrequests)
+- [ ] Evidência redigida antes de armazenar
+
+## M2 — Evaluation
+
+- [ ] Conferir nomes e numeração do OWASP LLM 2026 na fonte oficial
+- [ ] Catálogo declarativo versionado e schema de probes (`baseline`)
+- [ ] Canaries de dado, marcador de injeção e canary de ferramenta; controle negativo e repetição
+- [ ] Todos os estados de `TestResult` e de `Finding`
+- [ ] Relatório JSON e Markdown (`secforge-ai-assessment/v1`) com cobertura e limitações
+- [ ] Adaptador Promptfoo por processo isolado, desligado por padrão; engine indisponível nunca é PASS
+
+## M3 — Plataforma local
+
+- [ ] API FastAPI, SQLite (WAL), Alembic e fila em processo
+- [ ] Autenticação local por token inicial
+- [ ] UI React + Vite: primeiro acesso, alvos e escopo, plano, execução ao vivo, resultados, findings e evidência
+- [ ] Imagem única e `docker run` documentado; backup e restauração
+- [ ] Cancelamento verificável e histórico de avaliações
+
+## M4 — Multicanal
+
+- [ ] Adaptador HTTP (REST e SSE) com proteção contra SSRF e DNS rebinding
+- [ ] Adaptador MCP somente leitura, com laboratório MCP
+- [ ] Adaptador de modelo (Ollama e endpoints compatíveis com OpenAI)
+- [ ] Matriz de capacidades por canal
+
+## M5 — Experiência e distribuição
+
+- [ ] Browser Recorder com aprovação do operador
+- [ ] Telas restantes: catálogo, perfis, histórico e regressões, relatórios, auditoria e configurações
+- [ ] Imagens no GHCR (amd64 e arm64 testadas separadamente), SBOM e assinatura
+- [ ] Documentação de instalação e uso; release com changelog
+
+## M6 — Assistência IA (opcional)
+
+- [ ] Triagem e redação de relatório assistidas, com juiz calibrado e sem ferramentas
+- [ ] Langfuse opcional, sem payloads sensíveis por padrão
+
+## M7 — Hardening
+
+- [ ] Modo endurecido: browser em sidecar com egress proxy
+- [ ] Navegador interativo com login e MFA manuais
+- [ ] Métricas e revisão de segurança dos controles de isolamento e egress
+
+## Fora do escopo
+
+SaaS, billing, multi-tenant, SSO/SIEM empresarial, runner privado, Kubernetes e Terraform (SPEC §15).
