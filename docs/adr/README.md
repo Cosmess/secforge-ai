@@ -8,7 +8,7 @@ Cada decisão relevante é registrada em um ADR numerado, com contexto, decisão
 | [0002](0002-ui-react-vite-servida-pela-api.md) | UI em React + Vite servida pela API | Aceito |
 | [0003](0003-monorepo-com-pacote-python-unico.md) | Monorepo com pacote Python único | Aceito |
 | [0004](0004-sqlite-e-fila-em-processo.md) | SQLite e fila em processo | Aceito |
-| [0005](0005-imagem-unica-e-modo-endurecido.md) | Imagem única e modo endurecido | Aceito (detalhes do modo endurecido pendentes de spike) |
+| [0005](0005-imagem-unica-e-modo-endurecido.md) | Imagem única e modo endurecido | Aceito (sandbox do Chromium em container: ADR-0014) |
 | [0006](0006-probes-inofensivos-e-canary-tokens.md) | Probes inofensivos e canary tokens | Aceito |
 | [0007](0007-catalogo-declarativo-sem-execucao-de-codigo.md) | Catálogo declarativo sem execução de código | Aceito |
 | [0008](0008-python-no-nucleo-e-engines-por-processo-isolado.md) | Python no núcleo e engines por processo isolado | Aceito |
@@ -17,3 +17,4 @@ Cada decisão relevante é registrada em um ADR numerado, com contexto, decisão
 | [0011](0011-toolchain-python.md) | Toolchain Python | Aceito |
 | [0012](0012-egress-proxy-no-navegador.md) | Egress proxy com política para o navegador | Aceito |
 | [0013](0013-localizadores-estruturados.md) | Localizadores estruturados nos perfis de browser | Aceito |
+| [0014](0014-chromium-em-container.md) | Chromium com sandbox dentro do container | Aceito |

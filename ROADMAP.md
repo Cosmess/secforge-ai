@@ -19,7 +19,7 @@ Prioridade inicial: **M0, M1 e M2** (CLI, chat local e relatório) antes da UI c
 ## M1 — Browser
 
 - [x] Spike de egress e ADR-0012: egress proxy com política (a interceptação do Playwright não vê redirects)
-- [ ] Spike e ADR: Chromium em container (sandbox, seccomp, usuário não-root)
+- [x] Spike e ADR-0014: Chromium com sandbox em container (perfil seccomp mínimo, não-root, `cap-drop ALL`), sem fallback para `--no-sandbox`
 - [x] Browser adapter com Playwright e perfil declarativo com localizadores estruturados (ADR-0013)
 - [x] Laboratório em rede (chat HTML com streaming simulado, marcador de conclusão, modo `stall` e página hostil)
 - [x] Calibração com interação benigna; detecção de fim de resposta; timeout resulta em `INCONCLUSIVE`

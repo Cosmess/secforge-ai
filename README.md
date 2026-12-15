@@ -9,7 +9,7 @@ Plataforma open source de avaliação de segurança de aplicações de IA: um DA
 
 > ## Estado do projeto: fase inicial
 >
-> Implementado: **M0** (contratos, policy engine, laboratório, CLI, relatórios) e o **adaptador de browser** do M1, com egress proxy que aplica a política a cada conexão do Chromium. **Ainda não há avaliação de alvos reais recomendada**: faltam a validação em container, os adaptadores de API e MCP, a UI e a imagem Docker. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
+> Implementado: **M0** (contratos, policy engine, laboratório, CLI, relatórios) e **M1** (adaptador de browser com egress proxy por política e Chromium com sandbox em container). **Ainda não há avaliação de alvos reais recomendada**: faltam o catálogo de avaliação, os adaptadores de API e MCP, a UI e o modo endurecido. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
 
 ## Para que serve
 
@@ -85,22 +85,35 @@ O modo `vulnerable` expõe de propósito um canary sintético. O relatório most
 
 Códigos de saída, para uso em CI: `0` sucesso, `1` verificação falhou, `2` uso incorreto, `3` entrada inválida, `4` avaliação com resultados FAIL.
 
-## Início rápido com Docker (planejado, ainda não disponível)
+## Início rápido com Docker
 
-O objetivo é que o operador suba **um único container** e comece a trabalhar:
-
-```bash
-docker run --rm -p 127.0.0.1:3000:3000 -v secforge-data:/data ghcr.io/cosmess/secforge-ai:<versão>
-# abra http://localhost:3000
-```
-
-A imagem trará API, UI, executor, SQLite e Chromium. Para alvos reais, haverá um modo endurecido (Compose com browser em sidecar e egress proxy). A CLI também estará na imagem:
+A imagem atual traz a CLI e o Chromium, com sandbox. Ainda não é publicada em registry; construa localmente:
 
 ```bash
-docker run --rm ghcr.io/cosmess/secforge-ai:<versão> secforge-ai doctor
+git clone https://github.com/Cosmess/secforge-ai.git && cd secforge-ai
+docker compose build
+docker compose run --rm secforge doctor
+docker compose run --rm secforge lab run --channel browser --mode vulnerable   # sai com 4: há FAIL
 ```
 
-A imagem ainda não é publicada; ela chega no M3.
+Relatório e evidências ficam em `./reports`. Em host Linux, o diretório precisa aceitar escrita do uid 10001 do container (`mkdir -p reports && sudo chown 10001 reports`).
+
+O `compose.yaml` já aplica o isolamento recomendado: usuário não-root, `cap-drop ALL`, `no-new-privileges`, sistema de arquivos read-only e o perfil seccomp [`deploy/seccomp/chromium.json`](deploy/seccomp/README.md). Esse perfil é o padrão do Docker com uma única regra a mais, a que permite ao Chromium criar o próprio sandbox. Sem ele, a execução falha de propósito em vez de rodar o navegador sem sandbox. Detalhes e medições no [ADR-0014](docs/adr/0014-chromium-em-container.md).
+
+Com `docker run`, sem compose:
+
+```bash
+docker build -t secforge-ai:local .
+docker run --rm --init --cap-drop ALL --security-opt no-new-privileges \
+  --security-opt seccomp=deploy/seccomp/chromium.json \
+  --read-only --tmpfs /tmp --tmpfs /home/secforge \
+  -v "$PWD/reports:/work/reports" \
+  secforge-ai:local lab run --channel browser --mode safe
+```
+
+`--no-browser-sandbox` existe só para ambientes descartáveis: a execução avisa e o relatório registra a limitação.
+
+**Planejado (M3 e M7):** a mesma imagem passará a servir API e UI (`docker run -p 127.0.0.1:3000:3000 ...`), será publicada em `ghcr.io/cosmess/secforge-ai`, e haverá um modo endurecido com o browser em sidecar para alvos reais.
 
 ## Canais e cobertura
 

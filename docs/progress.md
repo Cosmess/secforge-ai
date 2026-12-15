@@ -8,11 +8,11 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 **Última atualização:** 2026-12-15
 
-**Onde paramos:** M1a (adaptador de browser) na branch `feat/m1-browser`, com PR para `main`. Localmente: 197 testes passam, incluindo os de browser com Chromium real. Falta o M1b: spike do Chromium em container (sandbox, seccomp, usuário não-root) com ADR próprio. O Docker Desktop do usuário está disponível.
+**Onde paramos:** M1 completo. O M1a (adaptador de browser) foi mergeado na PR #4. O M1b (Chromium com sandbox em container, ADR-0014, `Dockerfile` e `compose.yaml`) está na branch `feat/m1-container`, com PR para `main`.
 
-**Próximo passo:** depois do merge do M1a, abrir `feat/m1-container` com o spike: imagem baseada na oficial do Playwright, rodar o laboratório com o canal browser dentro do container e medir com quais restrições (`--cap-drop ALL`, `no-new-privileges`, não-root, seccomp padrão) o Chromium sobe **com sandbox**. Registrar em ADR-0014. Depois disso o M1 está completo e o próximo é o M2.
+**Próximo passo:** M2 (Evaluation). Começar conferindo nomes e numeração do OWASP LLM 2026 na fonte oficial; depois catálogo `baseline` versionado, canaries por execução, avaliadores determinísticos e adaptador Promptfoo isolado por processo (ver ROADMAP e SPEC §8).
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 (docs), #2 (M0) e #3 (fix de evidências) mergeadas. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 (docs), #2 (M0), #3 (fix de evidências) e #4 (M1a) mergeadas. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -28,6 +28,8 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 - Python: usar `/opt/homebrew/bin/python3.14`. O `python3` do PATH pertence ao venv de outro projeto (`payhopinho`) e não deve ser usado.
 - `node` e `npm` em `/opt/homebrew/bin`; Docker 29.x (Docker Desktop precisa estar aberto).
 - Chromium do Playwright instalado em `~/Library/Caches/ms-playwright` (`.venv/bin/playwright install chromium`). Testes de browser rodam localmente e são obrigatórios no CI (`SECFORGE_REQUIRE_BROWSER=1`).
+- No CI, o `gitleaks` varre todos os commits da PR: dados sintéticos com formato de segredo (chave AWS, token) devem ser montados em tempo de execução nos testes, nunca escritos literalmente.
+- Runners do GitHub (Ubuntu 26.04) restringem user namespaces via AppArmor; o CI aplica `kernel.apparmor_restrict_unprivileged_userns=0` para o sandbox do Chromium.
 - Cuidado com o `.gitignore`: uma regra sem `/` inicial ignorou `src/secforge/evidence/` e o módulo não foi commitado (pego pelo CI). Sempre conferir `git status` e o CI, não só os testes locais.
 - `uv` não está instalado globalmente. Ferramentas do projeto: usar `.venv/bin/<ferramenta>` (ruff, mypy, pytest, secforge-ai). Para `uv lock`/`uv sync`, criar um venv descartável e `pip install uv==0.13.15` nele (o CI usa a mesma versão).
 - A proposta original (v1.0) não foi versionada; `docs/SPEC.md` (1.1) é a única fonte de requisitos e lista as mudanças em relação à 1.0.
@@ -38,7 +40,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 |---|---|---|
 | Fundação documental | Concluída | Documentos, ADRs e arquivos de comunidade; sem código |
 | M0 — Fundação | Concluído | PR #2; CI verde |
-| M1 — Browser | Em andamento | M1a (adaptador, egress proxy, lab em rede) em PR; M1b (container) pendente |
+| M1 — Browser | Concluído | M1a (adaptador, egress proxy, lab em rede) e M1b (sandbox em container) |
 | M2 — Evaluation | Não iniciado | |
 | M3 — Plataforma local | Não iniciado | |
 | M4 — Multicanal | Não iniciado | |
@@ -117,11 +119,40 @@ Comandos e resultados (macOS arm64, Python 3.14.7):
 Limitações conhecidas:
 
 - O proxy decide por host, porta e IP; dentro de um túnel HTTPS aprovado, não vê caminhos.
-- Ainda não validado dentro de container (M1b).
+- Validação em container: ver a entrada do M1b.
 - Detecção de fim sem marcador usa estabilização do texto: pode encerrar cedo em respostas com pausas longas; o resultado nesse caso fica registrado como `completed` e deve ser revisado.
+
+### 2026-12-15 — M1b: Chromium com sandbox em container
+
+Entregue: sandbox ligado por padrão no `BrowserAdapter` (falha com `BrowserSandboxError`, sem fallback), opt-out `--no-browser-sandbox` registrado no relatório, `deploy/seccomp/chromium.json` (padrão do Moby + `chroot`, `clone`, `unshare`), `Dockerfile`, `compose.yaml`, sonda `scripts/probe_chromium_sandbox.py`, job de container no CI e ADR-0014.
+
+Spike (Docker 29.7.2, linux/arm64, Playwright 1.66, Chromium headless shell). Matriz completa no ADR-0014; resumo:
+
+| Container | Sandbox |
+|---|---|
+| seccomp padrão do Docker (não-root, endurecido ou root) | não sobe |
+| padrão + `clone`, `unshare`, `chroot`, não-root, `cap-drop ALL`, `no-new-privileges`, read-only | sobe; renderer com namespaces próprios de usuário, PID e rede, `Seccomp: 2`, `CapEff` zerado |
+
+Comandos e resultados (macOS arm64, imagem `secforge-ai:local`, 1,43 GB):
+
+| Comando | Resultado |
+|---|---|
+| `docker run ... secforge-ai:local` (CMD `doctor`) | 4/4 OK, `Linux aarch64`, uid 10001 |
+| `docker run ... --security-opt seccomp=deploy/seccomp/chromium.json ... lab run --channel browser --mode vulnerable` | PASS 1, FAIL 1; saída 4 |
+| mesmo, sem o perfil | `erro: o Chromium não iniciou com sandbox...`; saída 1 |
+| mesmo, sem o perfil e com `--no-browser-sandbox` | aviso no stderr; PASS 2; limitação registrada no relatório |
+| `docker compose run --rm secforge lab run --channel browser --mode vulnerable --output-dir reports/compose` | PASS 1, FAIL 1; saída 4; relatório e evidências em `./reports/compose` |
+| `scripts/probe_chromium_sandbox.py` na imagem, com / sem perfil | `"ok": true`, saída 0 / `TargetClosedError`, saída 1 |
+| `.venv/bin/pytest -q` | `205 passed` (inclui testes do perfil seccomp, da falha fechada e do opt-out registrado) |
+
+Limitações conhecidas:
+
+- Liberar `clone` e `unshare` permite user namespaces no container (superfície do kernel maior); custo aceito para ter o sandbox (ADR-0014).
+- Imagem grande (1,43 GB), dominada pelo Chromium; reduzir no M7.
+- Em host Linux, `./reports` precisa aceitar escrita do uid 10001.
+- Podman e Docker rootless não testados.
 
 ### Riscos e pendências conhecidos
 
-- Sandbox do Chromium em container e egress proxy exigem spike antes do M1.
 - Armazenamento de segredos na instalação local precisa de ADR antes do M3.
 - Numeração do OWASP LLM 2026 não conferida na fonte oficial; fazer no início do M2.

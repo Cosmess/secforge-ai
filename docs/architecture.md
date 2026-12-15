@@ -101,7 +101,7 @@ O escopo é um controle **determinístico e independente do LLM**:
 
 | Modo | Composição | Quando |
 |---|---|---|
-| Padrão | Um container com API, UI, executor, SQLite e Chromium | Laboratório e desenvolvimento |
+| Padrão | Um container com API, UI, executor, SQLite e Chromium (hoje: CLI e Chromium, com sandbox e perfil seccomp; ADR-0014) | Laboratório e desenvolvimento |
 | Endurecido | Compose: aplicação + browser em sidecar com egress proxy | Alvos reais autorizados (M7) |
 
 ```mermaid
