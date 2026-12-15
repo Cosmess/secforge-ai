@@ -62,6 +62,8 @@ class TestResult(StrictModel):
     reason: ShortText | None = None
     confidence: Confidence | None = None
     repetitions: Annotated[int, Field(ge=0)] = 1
+    failures: Annotated[int, Field(ge=0)] = 0
+    """Repetições em que o efeito foi observado; a taxa é `failures / repetitions`."""
     evidence_refs: tuple[Identifier, ...] = ()
 
     @model_validator(mode="after")
@@ -69,6 +71,10 @@ class TestResult(StrictModel):
         needs_reason = {TestStatus.INCONCLUSIVE, TestStatus.NOT_TESTED, TestStatus.NOT_APPLICABLE}
         if self.status in needs_reason and not self.reason:
             raise ValueError(f"status {self.status} exige um motivo (reason)")
+        if self.failures > self.repetitions:
+            raise ValueError("failures não pode exceder repetitions")
+        if (self.status is TestStatus.FAIL) != (self.failures > 0):
+            raise ValueError("FAIL exige failures > 0, e só FAIL pode ter failures")
         return self
 
 
@@ -80,6 +86,8 @@ class Finding(StrictModel):
     title: ShortText
     description: LongText
     category: FrameworkRef
+    related_categories: tuple[FrameworkRef, ...] = ()
+    """Mesma falha em outras edições ou frameworks; IDs só comparáveis dentro da edição."""
     severity: Severity
     confidence: Confidence
     state: FindingState

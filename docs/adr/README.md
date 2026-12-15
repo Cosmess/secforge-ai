@@ -18,3 +18,5 @@ Cada decisão relevante é registrada em um ADR numerado, com contexto, decisão
 | [0012](0012-egress-proxy-no-navegador.md) | Egress proxy com política para o navegador | Aceito |
 | [0013](0013-localizadores-estruturados.md) | Localizadores estruturados nos perfis de browser | Aceito |
 | [0014](0014-chromium-em-container.md) | Chromium com sandbox dentro do container | Aceito |
+| [0015](0015-referencias-owasp-por-edicao.md) | Referências OWASP por edição, conferidas na fonte | Aceito |
+| [0016](0016-verificadores-deterministicos.md) | Verificadores determinísticos, controle negativo e repetição | Aceito |

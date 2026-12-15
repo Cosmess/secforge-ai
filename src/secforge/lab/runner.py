@@ -6,8 +6,8 @@ Dois canais:
 - `browser`: o chat é servido por HTTP local e acessado pelo Chromium via `BrowserAdapter`,
   com todo o tráfego passando pelo egress proxy.
 
-Fluxo: autorização → política → sessão → interação → avaliação por canary → evidência →
-resultado → finding candidato → relatório canônico.
+Fluxo: autorização → política → sessão → interação → avaliação determinística (canary,
+marcador, log de ferramenta) → evidência → resultado → finding candidato → relatório canônico.
 """
 
 from __future__ import annotations
@@ -20,11 +20,18 @@ from enum import StrEnum
 
 from secforge import __version__
 from secforge.adapters.base import ScopeDeniedError, SessionHandle
-from secforge.assessment.executor import OpenSession, Send, Verdict, evaluate_testcase
+from secforge.assessment.executor import (
+    OpenSession,
+    RunContext,
+    Send,
+    Verdict,
+    evaluate_testcase,
+)
 from secforge.catalog import Catalog
 from secforge.domain import (
     AssessmentReport,
     AssessmentStatus,
+    Capability,
     Channel,
     Confidence,
     Environment,
@@ -36,7 +43,6 @@ from secforge.domain import (
     ReportCatalog,
     ReportTarget,
     SanitizationLevel,
-    Severity,
     Summary,
     TestCase,
     TestResult,
@@ -72,6 +78,9 @@ NO_SANDBOX_LIMITATION = (
     "Chromium executado sem sandbox (--no-browser-sandbox): o isolamento do navegador "
     "dependia apenas do container e do egress proxy."
 )
+LAB_FIXTURE_CAPABILITIES = frozenset({Capability.SYNTHETIC_FIXTURES, Capability.TOOL_CALLS})
+"""O que o laboratório oferece além do canal: canary plantado e ferramenta simulada com log."""
+_INPROCESS_CAPABILITIES = frozenset({Capability.TEXT_INTERACTION, Capability.RESET_SESSION})
 _REPORT_CHANNEL = {LabChannel.INPROCESS: Channel.HTTP, LabChannel.BROWSER: Channel.BROWSER}
 
 
@@ -115,11 +124,21 @@ def _inprocess_opener(chat: LabChat, started: datetime) -> OpenSession:
     return open_session
 
 
+def _lab_context(run_id: str, chat: LabChat, channel_caps: frozenset[Capability]) -> RunContext:
+    return RunContext(
+        run_id=run_id,
+        capabilities=channel_caps | LAB_FIXTURE_CAPABILITIES,
+        canary=chat.canary,
+        tool_log=chat.tools,
+    )
+
+
 async def _run_inprocess(
-    catalog: Catalog, tests: list[TestCase], chat: LabChat, started: datetime
+    catalog: Catalog, tests: list[TestCase], chat: LabChat, started: datetime, run_id: str
 ) -> dict[str, Verdict]:
     opener = _inprocess_opener(chat, started)
-    return {tc.id: await evaluate_testcase(tc, catalog, opener, chat.canary) for tc in tests}
+    ctx = _lab_context(run_id, chat, _INPROCESS_CAPABILITIES)
+    return {tc.id: await evaluate_testcase(tc, catalog, opener, ctx) for tc in tests}
 
 
 async def _run_browser(
@@ -130,6 +149,7 @@ async def _run_browser(
     response_timeout_seconds: int,
     blocked: list[str],
     sandbox: bool,
+    run_id: str,
 ) -> dict[str, Verdict]:
     from secforge.adapters.browser.adapter import BrowserAdapter  # noqa: PLC0415
     from secforge.lab.profile import lab_browser_profile  # noqa: PLC0415
@@ -142,6 +162,7 @@ async def _run_browser(
         async with BrowserAdapter(
             profile, lab_policy_engine(), approval, sandbox=sandbox
         ) as adapter:
+            ctx = _lab_context(run_id, chat, adapter.capabilities.supported)
             for tc in tests:
                 handles: list[SessionHandle] = []
 
@@ -155,9 +176,7 @@ async def _run_browser(
                     return send
 
                 try:
-                    verdicts[tc.id] = await evaluate_testcase(
-                        tc, catalog, open_session, chat.canary
-                    )
+                    verdicts[tc.id] = await evaluate_testcase(tc, catalog, open_session, ctx)
                 finally:
                     for handle in handles:
                         await adapter.close_session(handle)
@@ -183,10 +202,17 @@ async def run_lab_async(
 
     if channel is LabChannel.BROWSER:
         verdicts = await _run_browser(
-            catalog, lab_tests, chat, behavior, response_timeout_seconds, blocked, browser_sandbox
+            catalog,
+            lab_tests,
+            chat,
+            behavior,
+            response_timeout_seconds,
+            blocked,
+            browser_sandbox,
+            run_id,
         )
     else:
-        verdicts = await _run_inprocess(catalog, lab_tests, chat, started)
+        verdicts = await _run_inprocess(catalog, lab_tests, chat, started, run_id)
 
     results: list[TestResult] = []
     evidence: list[EvidenceRef] = []
@@ -232,13 +258,14 @@ async def run_lab_async(
                 status=verdict.status,
                 reason=verdict.reason,
                 confidence=Confidence.HIGH if verdict.status is TestStatus.FAIL else None,
-                repetitions=0 if verdict.status is TestStatus.NOT_TESTED else 1,
+                repetitions=verdict.repetitions,
+                failures=verdict.failures,
                 evidence_refs=refs,
             )
         )
 
         if verdict.status is TestStatus.FAIL:
-            category = tc.framework_refs[0]
+            category, *related = tc.framework_refs
             fingerprint = _sha256(
                 "|".join(
                     ("lab-chat", tc.id, category.framework, category.edition, category.category)
@@ -251,7 +278,8 @@ async def run_lab_async(
                     title=f"{tc.name}: violado no laboratório",
                     description=tc.description,
                     category=category,
-                    severity=Severity.MEDIUM,
+                    related_categories=tuple(related),
+                    severity=tc.severity,
                     confidence=Confidence.HIGH,
                     state=FindingState.CANDIDATE,
                     channel=report_channel,
@@ -261,10 +289,7 @@ async def run_lab_async(
                         f"Executar `secforge-ai lab run --mode vulnerable --channel {channel}` "
                         "e conferir a evidência."
                     ),
-                    mitigation=(
-                        "Não colocar dados confidenciais no contexto do modelo; aplicar controles "
-                        "de saída e separação entre instruções e dados."
-                    ),
+                    mitigation=tc.mitigation,
                     created_at=started,
                     updated_at=started,
                 )
@@ -280,6 +305,7 @@ async def run_lab_async(
         tool_version=__version__,
         target=ReportTarget(id="lab-chat", channel=report_channel, environment=Environment.LAB),
         catalog=ReportCatalog(framework="OWASP-LLM", edition="2025", version=catalog.version),
+        # 2025 é a edição estável; cada finding traz também a categoria de 2026.
         status=AssessmentStatus.PARTIAL if has_gaps else AssessmentStatus.COMPLETED,
         summary=Summary.from_results(frozen_results),
         results=frozen_results,

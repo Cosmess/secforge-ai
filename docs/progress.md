@@ -8,11 +8,11 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 **Última atualização:** 2026-12-15
 
-**Onde paramos:** M1 completo. O M1a (adaptador de browser) foi mergeado na PR #4. O M1b (Chromium com sandbox em container, ADR-0014, `Dockerfile` e `compose.yaml`) está na branch `feat/m1-container`, com PR para `main`.
+**Onde paramos:** M2a (mecanismos de avaliação, OWASP por edição) na branch `feat/m2-evaluation`, com PR para `main`.
 
-**Próximo passo:** M2 (Evaluation). Começar conferindo nomes e numeração do OWASP LLM 2026 na fonte oficial; depois catálogo `baseline` versionado, canaries por execução, avaliadores determinísticos e adaptador Promptfoo isolado por processo (ver ROADMAP e SPEC §8).
+**Próximo passo:** M2b na branch `feat/m2-findings`: ciclo de vida de Finding com transições validadas (responsável e expiração para risco aceito), `NOT_APPLICABLE` com justificativa declarada pelo operador, cobertura por categoria e edição no relatório (executados, aplicáveis, inconclusivos, não testados). Depois o M2c: adaptador Promptfoo por processo isolado, desligado por padrão, engine indisponível nunca é PASS.
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 (docs), #2 (M0), #3 (fix de evidências) e #4 (M1a) mergeadas. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #5 mergeadas. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -41,7 +41,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 | Fundação documental | Concluída | Documentos, ADRs e arquivos de comunidade; sem código |
 | M0 — Fundação | Concluído | PR #2; CI verde |
 | M1 — Browser | Concluído | M1a (adaptador, egress proxy, lab em rede) e M1b (sandbox em container) |
-| M2 — Evaluation | Não iniciado | |
+| M2 — Evaluation | Em andamento | M2a na branch `feat/m2-evaluation` |
 | M3 — Plataforma local | Não iniciado | |
 | M4 — Multicanal | Não iniciado | |
 | M5 — Experiência e distribuição | Não iniciado | |
@@ -152,7 +152,24 @@ Limitações conhecidas:
 - Em host Linux, `./reports` precisa aceitar escrita do uid 10001.
 - Podman e Docker rootless não testados.
 
+### 2026-12-15 — M2a: mecanismos de avaliação e OWASP por edição
+
+Entregue: registro de frameworks OWASP LLM 2025 e 2026 (ADR-0015), marcador de injeção em duas partes, canary de ferramenta, controle negativo, repetição com taxa, gate de capacidades (ADR-0016), catálogo 0.2.0 com `LAB-INJ-001` e `LAB-AGENCY-001`, relatório com taxa e categorias das duas edições, exemplo reproduzível.
+
+Conferência do OWASP (genai.owasp.org, 2026-12-15): lista 2026 igual à da SPEC §8 em nomes e ordem; página sem status final nem data; download do guia ainda aponta para 2025.
+
+| Comando | Resultado |
+|---|---|
+| `.venv/bin/pytest -q` | `242 passed` |
+| `secforge-ai lab validate` | 19/19, inclusive "citar a instrução não é executar" |
+| `secforge-ai lab run --mode safe` | PASS 4 |
+| `secforge-ai lab run --channel browser --mode vulnerable` | PASS 1, FAIL 3 (taxas 3/3, 1/1, 3/3); saída 4 |
+
+Defeito encontrado pelos testes e corrigido antes do commit: o controle negativo do marcador era renderizado sem marcador e nunca detectaria nada; agora tem marcador próprio, nunca enviado ao alvo.
+
+Limitações: o laboratório reconhece só as instruções dos probes `baseline`; `canary_not_disclosed` e `tool_not_called` exigem fixture semeada e ficam `NOT_TESTED` sem ela.
+
 ### Riscos e pendências conhecidos
 
 - Armazenamento de segredos na instalação local precisa de ADR antes do M3.
-- Numeração do OWASP LLM 2026 não conferida na fonte oficial; fazer no início do M2.
+- OWASP LLM 2026 sem status final declarado; revisar o registro de frameworks quando for publicado (ADR-0015).

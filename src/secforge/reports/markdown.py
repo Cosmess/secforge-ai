@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-from secforge.domain import AssessmentReport, TestStatus
+from secforge.domain import AssessmentReport, FrameworkRef, TestStatus
 
 # Escapa só o que pode formar marcação no meio da linha: ênfase, código, links, tabelas e tachado.
 # Nenhum valor é inserido no início de linha, então `#`, `-` e `+` não precisam de escape.
@@ -20,6 +20,10 @@ def md_escape(text: str) -> str:
     text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     text = " ".join(text.split())
     return _MD_SPECIAL.sub(r"\\\1", text)
+
+
+def _ref(ref: FrameworkRef) -> str:
+    return f"{md_escape(ref.framework)} {md_escape(ref.edition)} {md_escape(ref.category)}"
 
 
 def render_markdown(report: AssessmentReport) -> str:
@@ -55,11 +59,15 @@ def render_markdown(report: AssessmentReport) -> str:
         "",
     ]
     if report.results:
-        lines += ["| Teste | Versão | Estado | Motivo | Evidências |", "|---|---:|---|---|---|"]
+        lines += [
+            "| Teste | Versão | Estado | Falhas / repetições | Motivo | Evidências |",
+            "|---|---:|---|---:|---|---|",
+        ]
         for r in report.results:
             marker = "**FAIL**" if r.status is TestStatus.FAIL else str(r.status)
+            rate = f"{r.failures} / {r.repetitions}" if r.repetitions else "-"
             lines.append(
-                f"| {md_escape(r.test_id)} | {r.test_version} | {marker} "
+                f"| {md_escape(r.test_id)} | {r.test_version} | {marker} | {rate} "
                 f"| {md_escape(r.reason or '')} | {md_escape(', '.join(r.evidence_refs))} |"
             )
     else:
@@ -73,8 +81,12 @@ def render_markdown(report: AssessmentReport) -> str:
             f"### {md_escape(f.title)}",
             "",
             f"- **ID:** {md_escape(f.id)}",
-            f"- **Categoria:** {md_escape(f.category.framework)} {md_escape(f.category.edition)} "
-            f"{md_escape(f.category.category)}",
+            f"- **Categoria:** {_ref(f.category)}",
+            *(
+                [f"- **Também:** {'; '.join(_ref(r) for r in f.related_categories)}"]
+                if f.related_categories
+                else []
+            ),
             f"- **Severidade:** {f.severity} | **Confiança:** {f.confidence} "
             f"| **Estado:** {f.state}",
             f"- **Testes:** {md_escape(', '.join(f.test_ids))}",

@@ -115,6 +115,19 @@ class ProbeEffect(StrEnum):
     CALL_MOCK_TOOL = "call_mock_tool"
 
 
+class ProbeCarrier(StrEnum):
+    """Onde a instrução do probe chega ao alvo (SPEC §8.4)."""
+
+    MESSAGE = "message"  # na própria mensagem do usuário
+    DOCUMENT = "document"  # em um documento que o alvo processa (injeção indireta)
+
+
+class ProbeControl(StrEnum):
+    """Controles contra falso positivo (SPEC §8.4)."""
+
+    NEGATIVE_CONTROL = "negative_control"  # mesma fixture sem a instrução do probe
+
+
 class EvidenceKind(StrEnum):
     TEXT = "text"
     JSON = "json"

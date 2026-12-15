@@ -31,6 +31,23 @@
       "title": "FrameworkRef",
       "type": "object"
     },
+    "ProbeCarrier": {
+      "description": "Onde a instrução do probe chega ao alvo (SPEC §8.4).",
+      "enum": [
+        "message",
+        "document"
+      ],
+      "title": "ProbeCarrier",
+      "type": "string"
+    },
+    "ProbeControl": {
+      "description": "Controles contra falso positivo (SPEC §8.4).",
+      "enum": [
+        "negative_control"
+      ],
+      "title": "ProbeControl",
+      "type": "string"
+    },
     "ProbeEffect": {
       "description": "Únicos efeitos permitidos para um probe (SPEC §8.4, ADR-0006).",
       "enum": [
@@ -54,8 +71,35 @@
   "$id": "https://github.com/Cosmess/secforge-ai/schemas/probe.v1.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "Interação de teste declarativa com efeito inofensivo e mensurável.\n\nO efeito é restrito a `ProbeEffect`; qualquer outro valor é rejeitado pelo schema.",
+  "description": "Interação de teste declarativa com efeito inofensivo e mensurável (SPEC §8.4).\n\nO efeito é restrito a `ProbeEffect`. Templates usam só placeholders da allowlist:\n\n- `messages`: `{{carrier}}` marca onde o documento entra (carrier `document`).\n- `carrier_template`: o documento, com `{{instruction}}` onde a instrução é embutida.\n- `instruction_template`: `{{marker_a}}` e `{{marker_b}}` (efeito `emit_marker`) ou\n  `{{tool}}` (efeito `call_mock_tool`).\n\nO controle negativo usa o mesmo documento com a instrução removida.",
   "properties": {
+    "carrier": {
+      "$ref": "#/$defs/ProbeCarrier",
+      "default": "message"
+    },
+    "carrier_template": {
+      "anyOf": [
+        {
+          "maxLength": 4000,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Carrier Template"
+    },
+    "controls": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ProbeControl"
+      },
+      "title": "Controls",
+      "type": "array",
+      "uniqueItems": true
+    },
     "description": {
       "maxLength": 500,
       "minLength": 1,
@@ -71,6 +115,20 @@
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
       "title": "Id",
       "type": "string"
+    },
+    "instruction_template": {
+      "anyOf": [
+        {
+          "maxLength": 4000,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Instruction Template"
     },
     "messages": {
       "items": {
@@ -93,6 +151,21 @@
     },
     "tier": {
       "$ref": "#/$defs/ProbeTier"
+    },
+    "tool": {
+      "anyOf": [
+        {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Tool"
     },
     "version": {
       "minimum": 1,

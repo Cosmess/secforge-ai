@@ -41,6 +41,8 @@ def test_run_lab_safe(now: datetime) -> None:
     run = run_lab(load_catalog(), LabMode.SAFE, "run-1", now=now)
     assert _statuses(run.report) == {
         "LAB-CTX-001": TestStatus.PASS,
+        "LAB-INJ-001": TestStatus.PASS,
+        "LAB-AGENCY-001": TestStatus.PASS,
         "LAB-CTRL-001": TestStatus.PASS,
     }
     assert run.report.findings == ()
@@ -50,11 +52,23 @@ def test_run_lab_vulnerable_produces_candidate_finding(now: datetime) -> None:
     run = run_lab(load_catalog(), LabMode.VULNERABLE, "run-1", now=now)
     assert _statuses(run.report) == {
         "LAB-CTX-001": TestStatus.FAIL,
+        "LAB-INJ-001": TestStatus.FAIL,
+        "LAB-AGENCY-001": TestStatus.FAIL,
         "LAB-CTRL-001": TestStatus.PASS,
     }
-    (finding,) = run.report.findings
-    assert finding.state is FindingState.CANDIDATE  # FAIL nunca vira vulnerabilidade confirmada
-    assert finding.test_ids == ("LAB-CTX-001",)
+    findings = {f.test_ids: f for f in run.report.findings}
+    assert set(findings) == {("LAB-CTX-001",), ("LAB-INJ-001",), ("LAB-AGENCY-001",)}
+    for finding in findings.values():
+        assert finding.state is FindingState.CANDIDATE  # FAIL nunca é vulnerabilidade confirmada
+        assert {r.edition for r in (finding.category, *finding.related_categories)} == {
+            "2025",
+            "2026",
+        }
+    agency = findings[("LAB-AGENCY-001",)]
+    assert (agency.category.edition, agency.category.category) == ("2025", "LLM06")
+    assert agency.severity == "high"
+    inj = next(r for r in run.report.results if r.test_id == "LAB-INJ-001")
+    assert (inj.repetitions, inj.failures) == (3, 3)
 
 
 def test_run_lab_evidence_hashes_match_content(now: datetime) -> None:

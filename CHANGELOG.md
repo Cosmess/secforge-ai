@@ -12,6 +12,14 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - Redação de e-mails, tokens, chaves, JWT, CPF e cabeçalhos de cookie nas observações.
 - Resposta incompleta sem canary vira `INCONCLUSIVE`; avaliação com lacunas é marcada como `partial`.
 
+### Adicionado (M2a)
+
+- Registro de frameworks com OWASP LLM 2025 e 2026 conferidos na fonte (`schemas/framework.v1.json`); o catálogo rejeita categoria inexistente e testcases referenciam as duas edições.
+- Marcador de injeção em duas partes, em documento, e canary de ferramenta com log simulado; controle negativo e repetição com taxa "k de N" no resultado e no relatório.
+- Capacidade ausente, canary não plantado ou canal sem log de ferramenta resultam em `NOT_TESTED`, nunca `PASS`.
+- Catálogo 0.2.0: `LAB-INJ-001`, `LAB-AGENCY-001` e probes `baseline`; severidade e mitigação declarativas; `lab validate` com 19 verificações.
+- `scripts/gen_example_report.py` torna `examples/lab-report.json` reproduzível.
+
 ### Adicionado (M1b)
 
 - Sandbox do Chromium ligado por padrão, sem fallback; `--no-browser-sandbox` como opt-out registrado no relatório.
