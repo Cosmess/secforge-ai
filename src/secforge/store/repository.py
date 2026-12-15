@@ -1,0 +1,778 @@
+"""Repositório da plataforma local: única porta de escrita no banco (ADR-0004, ADR-0020).
+
+Regras aplicadas aqui, e não na API ou na UI:
+
+- toda escrita roda numa transação e registra o evento de auditoria na mesma transação;
+- contratos de domínio entram e saem revalidados; o banco guarda o JSON canônico;
+- alvo fora de `lab` só ganha avaliação com autorização de escopo válida e do próprio alvo;
+- avaliação muda de estado só por transições de `assessment.lifecycle`;
+- finding muda de estado só por `assessment.triage`, com responsável e justificativa;
+- segredos entram cifrados e só saem por `resolve_secret`, nunca em listagens ou auditoria.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import Engine, func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, sessionmaker
+
+from secforge.assessment.lifecycle import check_transition, state_for_report
+from secforge.assessment.triage import transition
+from secforge.domain import (
+    AssessmentReport,
+    AssessmentState,
+    AuditEventType,
+    Environment,
+    Finding,
+    FindingState,
+    ScopeApproval,
+    TargetDefinition,
+    TestResult,
+)
+from secforge.store import migrate
+from secforge.store.db import create_db_engine, prepare_data_dir
+from secforge.store.models import (
+    AssessmentRow,
+    AuditEventRow,
+    EvidenceRow,
+    FindingRow,
+    FindingTransitionRow,
+    ProjectRow,
+    ScopeApprovalRow,
+    SecretRow,
+    TargetRow,
+    TestResultRow,
+)
+from secforge.store.records import (
+    Assessment,
+    AuditEvent,
+    FindingTransition,
+    Project,
+    SecretInfo,
+)
+from secforge.store.secrets import KEY_FILENAME, SecretBox, SecretKeyError, load_or_create_key
+
+A = AssessmentState
+SYSTEM_ACTOR = "system"
+
+
+class StoreError(Exception):
+    """Base dos erros do repositório."""
+
+
+class NotFoundError(StoreError):
+    """Recurso inexistente."""
+
+
+class ConflictError(StoreError):
+    """Escrita incompatível com o estado atual (ID repetido, chave de idempotência reusada)."""
+
+
+class ScopeError(StoreError):
+    """Autorização de escopo ausente, vencida, revogada ou de outro alvo."""
+
+
+def _dump(model: Any) -> dict[str, Any]:
+    data: dict[str, Any] = model.model_dump(mode="json")
+    return data
+
+
+def plan_digest(plan: Mapping[str, Any]) -> str:
+    """Hash estável do plano: a mesma chave de idempotência exige o mesmo plano."""
+    canonical = json.dumps(plan, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _approval_problem(approval: ScopeApproval, target_id: str, now: datetime) -> str | None:
+    if approval.target_id != target_id:
+        return "a autorização pertence a outro alvo"
+    if approval.revoked_at is not None and approval.revoked_at <= now:
+        return "a autorização foi revogada"
+    if now < approval.valid_from:
+        return "a autorização ainda não começou a valer"
+    if now >= approval.valid_until:
+        return "a autorização venceu"
+    return None
+
+
+class Store:
+    """Acesso transacional ao banco da instalação local."""
+
+    def __init__(self, engine: Engine, box: SecretBox | None = None) -> None:
+        self.engine = engine
+        self._sessions = sessionmaker(engine, expire_on_commit=False)
+        self._box = box
+
+    @classmethod
+    def open(cls, data_dir: Path, *, key_file: Path | None = None) -> Store:
+        """Abre (e migra) o banco em `data_dir`, carregando a chave de segredos.
+
+        A chave só é criada se ainda não houver segredo gravado: um banco com segredos e
+        sem a chave correspondente é erro, nunca motivo para gerar outra chave.
+        """
+        db_path = prepare_data_dir(data_dir)
+        engine = create_db_engine(db_path)
+        migrate.upgrade(engine)
+        db_path.chmod(0o600)  # o SQLite cria -wal e -shm com o modo do arquivo principal
+        store = cls(engine)
+        with store._session() as session:
+            has_secrets = session.scalar(select(func.count()).select_from(SecretRow)) or 0
+        key = load_or_create_key(key_file or data_dir / KEY_FILENAME, create=not has_secrets)
+        store._box = SecretBox(key)
+        return store
+
+    def close(self) -> None:
+        self.engine.dispose()
+
+    @contextmanager
+    def _session(self) -> Iterator[Session]:
+        with self._sessions() as session, session.begin():
+            yield session
+
+    @staticmethod
+    def _audit(
+        session: Session,
+        kind: AuditEventType,
+        *,
+        at: datetime,
+        actor: str,
+        subject_id: str | None,
+        **data: Any,
+    ) -> None:
+        session.add(
+            AuditEventRow(at=at, type=kind.value, actor=actor, subject_id=subject_id, data=data)
+        )
+
+    @staticmethod
+    def _get[T](session: Session, model: type[T], key: str, what: str) -> T:
+        row = session.get(model, key)
+        if row is None:
+            raise NotFoundError(f"{what} não encontrado: {key}")
+        return row
+
+    # Projetos e alvos ---------------------------------------------------------------
+
+    def create_project(self, project: Project, *, actor: str) -> Project:
+        try:
+            with self._session() as s:
+                s.add(ProjectRow(**project.model_dump()))
+                s.flush()
+                self._audit(
+                    s,
+                    AuditEventType.PROJECT_CREATED,
+                    at=project.created_at,
+                    actor=actor,
+                    subject_id=project.id,
+                )
+        except IntegrityError as exc:
+            raise ConflictError(f"projeto já existe: {project.id}") from exc
+        return project
+
+    def list_projects(self) -> list[Project]:
+        with self._session() as s:
+            rows = s.scalars(select(ProjectRow).order_by(ProjectRow.created_at)).all()
+            return [
+                Project(id=r.id, name=r.name, description=r.description, created_at=r.created_at)
+                for r in rows
+            ]
+
+    def create_target(
+        self, project_id: str, target: TargetDefinition, *, at: datetime, actor: str
+    ) -> TargetDefinition:
+        try:
+            with self._session() as s:
+                self._get(s, ProjectRow, project_id, "projeto")
+                s.add(
+                    TargetRow(
+                        id=target.id,
+                        project_id=project_id,
+                        channel=target.channel.value,
+                        environment=target.environment.value,
+                        created_at=at,
+                        data=_dump(target),
+                    )
+                )
+                s.flush()
+                self._audit(
+                    s,
+                    AuditEventType.TARGET_CREATED,
+                    at=at,
+                    actor=actor,
+                    subject_id=target.id,
+                    project_id=project_id,
+                    environment=target.environment.value,
+                    channel=target.channel.value,
+                )
+        except IntegrityError as exc:
+            raise ConflictError(f"alvo já existe: {target.id}") from exc
+        return target
+
+    def get_target(self, target_id: str) -> TargetDefinition:
+        with self._session() as s:
+            row = self._get(s, TargetRow, target_id, "alvo")
+            return TargetDefinition.model_validate(row.data)
+
+    def list_targets(self, project_id: str) -> list[TargetDefinition]:
+        with self._session() as s:
+            rows = s.scalars(
+                select(TargetRow)
+                .where(TargetRow.project_id == project_id)
+                .order_by(TargetRow.created_at)
+            ).all()
+            return [TargetDefinition.model_validate(r.data) for r in rows]
+
+    # Autorização de escopo ----------------------------------------------------------
+
+    def add_scope_approval(
+        self, approval: ScopeApproval, *, at: datetime, actor: str
+    ) -> ScopeApproval:
+        try:
+            with self._session() as s:
+                target_row = self._get(s, TargetRow, approval.target_id, "alvo")
+                if approval.environment.value != target_row.environment:
+                    raise ScopeError(
+                        f"a autorização é para {approval.environment}, "
+                        f"o alvo está em {target_row.environment}"
+                    )
+                s.add(
+                    ScopeApprovalRow(
+                        id=approval.id,
+                        target_id=approval.target_id,
+                        valid_from=approval.valid_from,
+                        valid_until=approval.valid_until,
+                        revoked_at=approval.revoked_at,
+                        created_at=at,
+                        data=_dump(approval),
+                    )
+                )
+                s.flush()
+                self._audit(
+                    s,
+                    AuditEventType.SCOPE_APPROVED,
+                    at=at,
+                    actor=actor,
+                    subject_id=approval.id,
+                    target_id=approval.target_id,
+                    owner=approval.owner,
+                    valid_until=approval.valid_until.isoformat(),
+                    hosts=list(approval.allowed_hosts),
+                )
+        except IntegrityError as exc:
+            raise ConflictError(f"autorização já existe: {approval.id}") from exc
+        return approval
+
+    def revoke_scope_approval(
+        self, approval_id: str, *, at: datetime, actor: str, reason: str
+    ) -> ScopeApproval:
+        with self._session() as s:
+            row = self._get(s, ScopeApprovalRow, approval_id, "autorização")
+            if row.revoked_at is not None:
+                raise ConflictError(f"autorização já revogada: {approval_id}")
+            revoked = ScopeApproval.model_validate({**row.data, "revoked_at": at})
+            row.revoked_at = at
+            row.data = _dump(revoked)
+            self._audit(
+                s,
+                AuditEventType.SCOPE_REVOKED,
+                at=at,
+                actor=actor,
+                subject_id=approval_id,
+                target_id=row.target_id,
+                reason=reason,
+            )
+            return revoked
+
+    def list_scope_approvals(self, target_id: str) -> list[ScopeApproval]:
+        with self._session() as s:
+            rows = s.scalars(
+                select(ScopeApprovalRow)
+                .where(ScopeApprovalRow.target_id == target_id)
+                .order_by(ScopeApprovalRow.created_at)
+            ).all()
+            return [ScopeApproval.model_validate(r.data) for r in rows]
+
+    def check_approval(self, assessment_id: str, now: datetime) -> str | None:
+        """Motivo pelo qual a avaliação não pode interagir com o alvo agora, ou `None`.
+
+        O executor chama antes de começar e antes de interações (SPEC §11.2).
+        """
+        with self._session() as s:
+            row = self._get(s, AssessmentRow, assessment_id, "avaliação")
+            return self._approval_problem_for(s, row.target_id, row.approval_id, now)
+
+    def _approval_problem_for(
+        self, s: Session, target_id: str, approval_id: str | None, now: datetime
+    ) -> str | None:
+        target_row = self._get(s, TargetRow, target_id, "alvo")
+        if approval_id is None:
+            if target_row.environment == Environment.LAB.value:
+                return None
+            return f"alvo em {target_row.environment} exige autorização de escopo"
+        approval_row = self._get(s, ScopeApprovalRow, approval_id, "autorização")
+        return _approval_problem(ScopeApproval.model_validate(approval_row.data), target_id, now)
+
+    # Avaliações ---------------------------------------------------------------------
+
+    def create_assessment(
+        self,
+        *,
+        assessment_id: str,
+        project_id: str,
+        target_id: str,
+        approval_id: str | None,
+        plan: Mapping[str, Any],
+        idempotency_key: str,
+        at: datetime,
+        actor: str,
+    ) -> tuple[Assessment, bool]:
+        """Cria a avaliação em `planned`. Devolve `(avaliação, criada)`.
+
+        A mesma chave de idempotência com o mesmo plano e alvo devolve a avaliação existente;
+        com outro plano ou alvo, é conflito.
+        """
+        digest = plan_digest(plan)
+        with self._session() as s:
+            existing = s.scalar(
+                select(AssessmentRow).where(AssessmentRow.idempotency_key == idempotency_key)
+            )
+            if existing is not None:
+                if existing.plan_sha256 != digest or existing.target_id != target_id:
+                    raise ConflictError("chave de idempotência já usada com outro plano")
+                return self._assessment(existing), False
+            target_row = self._get(s, TargetRow, target_id, "alvo")
+            if target_row.project_id != project_id:
+                raise NotFoundError(f"alvo {target_id} não pertence ao projeto {project_id}")
+            problem = self._approval_problem_for(s, target_id, approval_id, at)
+            if problem is None:
+                row = AssessmentRow(
+                    id=assessment_id,
+                    project_id=project_id,
+                    target_id=target_id,
+                    approval_id=approval_id,
+                    idempotency_key=idempotency_key,
+                    state=A.PLANNED.value,
+                    plan=dict(plan),
+                    plan_sha256=digest,
+                    created_at=at,
+                    updated_at=at,
+                )
+                s.add(row)
+                self._audit(
+                    s,
+                    AuditEventType.ASSESSMENT_PLANNED,
+                    at=at,
+                    actor=actor,
+                    subject_id=assessment_id,
+                    target_id=target_id,
+                    plan_sha256=digest,
+                )
+                try:
+                    s.flush()
+                except IntegrityError as exc:
+                    raise ConflictError(f"avaliação já existe: {assessment_id}") from exc
+                return self._assessment(row), True
+            # A negação é auditada: a transação faz commit do evento antes do erro subir.
+            self._audit(
+                s,
+                AuditEventType.SCOPE_DENIED,
+                at=at,
+                actor=actor,
+                subject_id=target_id,
+                reason=problem,
+            )
+        raise ScopeError(problem)
+
+    def transition_assessment(
+        self,
+        assessment_id: str,
+        to: AssessmentState,
+        *,
+        at: datetime,
+        actor: str,
+        error: str | None = None,
+    ) -> Assessment:
+        """Muda o estado conforme `lifecycle`; `queued` e `running` revalidam o escopo."""
+        with self._session() as s:
+            row = self._get(s, AssessmentRow, assessment_id, "avaliação")
+            current = A(row.state)
+            check_transition(current, to)
+            if to in {A.QUEUED, A.RUNNING}:
+                problem = self._approval_problem_for(s, row.target_id, row.approval_id, at)
+                if problem:
+                    raise ScopeError(problem)
+            self._apply_state(s, row, to, at=at, actor=actor, error=error)
+            return self._assessment(row)
+
+    def _apply_state(
+        self,
+        s: Session,
+        row: AssessmentRow,
+        to: AssessmentState,
+        *,
+        at: datetime,
+        actor: str,
+        error: str | None = None,
+    ) -> None:
+        previous = row.state
+        row.state = to.value
+        row.updated_at = at
+        if to is A.QUEUED:
+            row.queued_at = at
+        elif to is A.RUNNING:
+            row.started_at = at
+        elif to is A.CANCELLING:
+            row.cancel_requested_at = at
+        if to in {A.COMPLETED, A.PARTIAL, A.FAILED, A.CANCELLED, A.EXPIRED}:
+            row.finished_at = at
+            row.lease_owner = None
+            row.lease_expires_at = None
+        if error is not None:
+            row.error = error[:500]
+        if to is A.CANCELLED and A(previous) is A.QUEUED:
+            row.cancel_requested_at = at
+        kind = {
+            A.RUNNING: AuditEventType.JOB_STARTED,
+            A.CANCELLED: AuditEventType.JOB_CANCELLED,
+        }.get(to, AuditEventType.ASSESSMENT_STATE_CHANGED)
+        self._audit(
+            s,
+            kind,
+            at=at,
+            actor=actor,
+            subject_id=row.id,
+            from_state=previous,
+            to_state=to.value,
+        )
+
+    def get_assessment(self, assessment_id: str) -> Assessment:
+        with self._session() as s:
+            return self._assessment(self._get(s, AssessmentRow, assessment_id, "avaliação"))
+
+    def list_assessments(
+        self, *, target_id: str | None = None, limit: int = 100
+    ) -> list[Assessment]:
+        query = select(AssessmentRow).order_by(AssessmentRow.created_at.desc()).limit(limit)
+        if target_id is not None:
+            query = query.where(AssessmentRow.target_id == target_id)
+        with self._session() as s:
+            return [self._assessment(r) for r in s.scalars(query).all()]
+
+    @staticmethod
+    def _assessment(row: AssessmentRow) -> Assessment:
+        return Assessment(
+            id=row.id,
+            project_id=row.project_id,
+            target_id=row.target_id,
+            approval_id=row.approval_id,
+            idempotency_key=row.idempotency_key,
+            state=A(row.state),
+            plan=row.plan,
+            plan_sha256=row.plan_sha256,
+            created_at=row.created_at,
+            updated_at=row.updated_at,
+            queued_at=row.queued_at,
+            started_at=row.started_at,
+            finished_at=row.finished_at,
+            cancel_requested_at=row.cancel_requested_at,
+            error=row.error,
+        )
+
+    def save_report(
+        self, assessment_id: str, report: AssessmentReport, *, at: datetime, actor: str
+    ) -> Assessment:
+        """Persiste resultados, findings e evidências do relatório e encerra a avaliação.
+
+        O relatório gravado é o retrato da execução; a triagem posterior altera a tabela de
+        findings, não o relatório. Avaliação em `cancelling` termina como `cancelled`.
+        """
+        if report.assessment_id != assessment_id:
+            raise ConflictError("o relatório pertence a outra avaliação")
+        with self._session() as s:
+            row = self._get(s, AssessmentRow, assessment_id, "avaliação")
+            current = A(row.state)
+            final = A.CANCELLED if current is A.CANCELLING else state_for_report(report.status)
+            check_transition(current, final)
+            for result in report.results:
+                s.add(
+                    TestResultRow(
+                        assessment_id=assessment_id,
+                        test_id=result.test_id,
+                        test_version=result.test_version,
+                        status=result.status.value,
+                        repetitions=result.repetitions,
+                        failures=result.failures,
+                        data=_dump(result),
+                    )
+                )
+            for finding in report.findings:
+                s.add(
+                    FindingRow(
+                        id=finding.id,
+                        assessment_id=assessment_id,
+                        fingerprint=finding.fingerprint,
+                        state=finding.state.value,
+                        severity=finding.severity.value,
+                        created_at=finding.created_at,
+                        updated_at=finding.updated_at,
+                        data=_dump(finding),
+                    )
+                )
+            for evidence in report.evidence:
+                s.add(
+                    EvidenceRow(
+                        id=evidence.id,
+                        assessment_id=assessment_id,
+                        sha256=evidence.sha256,
+                        expires_at=evidence.created_at + timedelta(days=evidence.ttl_days),
+                        data=_dump(evidence),
+                    )
+                )
+            row.report = _dump(report)
+            self._apply_state(s, row, final, at=at, actor=actor)
+            self._audit(
+                s,
+                AuditEventType.EVALUATION_COMPLETED,
+                at=at,
+                actor=actor,
+                subject_id=assessment_id,
+                status=report.status.value,
+                **report.summary.model_dump(),
+                findings=len(report.findings),
+            )
+            try:
+                s.flush()
+            except IntegrityError as exc:
+                raise ConflictError(f"resultados já gravados ou IDs repetidos: {exc}") from exc
+            return self._assessment(row)
+
+    def get_report(self, assessment_id: str) -> AssessmentReport | None:
+        with self._session() as s:
+            row = self._get(s, AssessmentRow, assessment_id, "avaliação")
+            return None if row.report is None else AssessmentReport.model_validate(row.report)
+
+    def list_results(self, assessment_id: str) -> list[TestResult]:
+        with self._session() as s:
+            rows = s.scalars(
+                select(TestResultRow)
+                .where(TestResultRow.assessment_id == assessment_id)
+                .order_by(TestResultRow.test_id)
+            ).all()
+            return [TestResult.model_validate(r.data) for r in rows]
+
+    # Findings e triagem -------------------------------------------------------------
+
+    def list_findings(
+        self, *, assessment_id: str | None = None, state: FindingState | None = None
+    ) -> list[Finding]:
+        query = select(FindingRow).order_by(FindingRow.created_at, FindingRow.id)
+        if assessment_id is not None:
+            query = query.where(FindingRow.assessment_id == assessment_id)
+        if state is not None:
+            query = query.where(FindingRow.state == state.value)
+        with self._session() as s:
+            return [Finding.model_validate(r.data) for r in s.scalars(query).all()]
+
+    def get_finding(self, finding_id: str) -> Finding:
+        with self._session() as s:
+            return Finding.model_validate(self._get(s, FindingRow, finding_id, "finding").data)
+
+    def review_finding(
+        self,
+        finding_id: str,
+        to: FindingState,
+        *,
+        at: datetime,
+        actor: str,
+        justification: str,
+        owner: str | None = None,
+        risk_expires_at: datetime | None = None,
+    ) -> Finding:
+        """Aplica uma decisão de triagem (ADR-0017) e grava o histórico na mesma transação."""
+        with self._session() as s:
+            row = self._get(s, FindingRow, finding_id, "finding")
+            current = Finding.model_validate(row.data)
+            updated = transition(current, to, at=at, owner=owner, risk_expires_at=risk_expires_at)
+            record = FindingTransition(
+                finding_id=finding_id,
+                from_state=current.state,
+                to_state=updated.state,
+                actor=actor,
+                justification=justification,
+                at=at,
+            )
+            self._store_transition(s, row, current, updated, record)
+            return updated
+
+    def _store_transition(
+        self,
+        s: Session,
+        row: FindingRow,
+        current: Finding,
+        updated: Finding,
+        record: FindingTransition,
+    ) -> None:
+        row.state = updated.state.value
+        row.updated_at = updated.updated_at
+        row.data = _dump(updated)
+        s.add(
+            FindingTransitionRow(
+                finding_id=row.id,
+                from_state=current.state.value,
+                to_state=updated.state.value,
+                actor=record.actor,
+                justification=record.justification,
+                at=record.at,
+            )
+        )
+        self._audit(
+            s,
+            AuditEventType.FINDING_REVIEWED,
+            at=record.at,
+            actor=record.actor,
+            subject_id=row.id,
+            from_state=current.state.value,
+            to_state=updated.state.value,
+        )
+
+    def finding_history(self, finding_id: str) -> list[FindingTransition]:
+        with self._session() as s:
+            self._get(s, FindingRow, finding_id, "finding")
+            rows = s.scalars(
+                select(FindingTransitionRow)
+                .where(FindingTransitionRow.finding_id == finding_id)
+                .order_by(FindingTransitionRow.id)
+            ).all()
+            return [
+                FindingTransition(
+                    finding_id=r.finding_id,
+                    from_state=FindingState(r.from_state),
+                    to_state=FindingState(r.to_state),
+                    actor=r.actor,
+                    justification=r.justification,
+                    at=r.at,
+                )
+                for r in rows
+            ]
+
+    def expire_accepted_risks(self, now: datetime) -> list[Finding]:
+        """Reabre riscos aceitos vencidos (ADR-0017), com histórico atribuído ao sistema."""
+        reopened: list[Finding] = []
+        with self._session() as s:
+            rows = s.scalars(
+                select(FindingRow).where(FindingRow.state == FindingState.ACCEPTED_RISK.value)
+            ).all()
+            for row in rows:
+                current = Finding.model_validate(row.data)
+                if current.risk_expires_at is None or current.risk_expires_at > now:
+                    continue
+                at = max(now, current.updated_at)
+                updated = transition(current, FindingState.REOPENED, at=at)
+                record = FindingTransition(
+                    finding_id=row.id,
+                    from_state=current.state,
+                    to_state=updated.state,
+                    actor=SYSTEM_ACTOR,
+                    justification="risco aceito expirou",
+                    at=at,
+                )
+                self._store_transition(s, row, current, updated, record)
+                reopened.append(updated)
+        return reopened
+
+    # Auditoria ----------------------------------------------------------------------
+
+    def list_audit(
+        self, *, kind: AuditEventType | None = None, limit: int = 200
+    ) -> list[AuditEvent]:
+        query = select(AuditEventRow).order_by(AuditEventRow.id.desc()).limit(limit)
+        if kind is not None:
+            query = query.where(AuditEventRow.type == kind.value)
+        with self._session() as s:
+            return [
+                AuditEvent(
+                    id=r.id,
+                    at=r.at,
+                    type=AuditEventType(r.type),
+                    actor=r.actor,
+                    subject_id=r.subject_id,
+                    data=r.data,
+                )
+                for r in s.scalars(query).all()
+            ]
+
+    # Segredos -----------------------------------------------------------------------
+
+    def _require_box(self) -> SecretBox:
+        if self._box is None:
+            raise SecretKeyError("repositório aberto sem chave de segredos")
+        return self._box
+
+    def put_secret(
+        self, ref: str, value: str, *, at: datetime, actor: str, description: str = ""
+    ) -> SecretInfo:
+        """Grava ou substitui um segredo. O valor não volta em nenhuma resposta."""
+        info = SecretInfo(ref=ref, description=description, created_at=at, updated_at=at)
+        box = self._require_box()
+        nonce, ciphertext = box.seal(ref, value)
+        with self._session() as s:
+            row = s.get(SecretRow, ref)
+            if row is None:
+                s.add(
+                    SecretRow(
+                        ref=ref,
+                        key_id=box.key_id,
+                        nonce=nonce,
+                        ciphertext=ciphertext,
+                        description=info.description,
+                        created_at=at,
+                        updated_at=at,
+                    )
+                )
+                replaced = False
+            else:
+                row.key_id, row.nonce, row.ciphertext = box.key_id, nonce, ciphertext
+                row.description, row.updated_at = info.description, at
+                info = info.model_copy(update={"created_at": row.created_at})
+                replaced = True
+            self._audit(
+                s,
+                AuditEventType.SECRET_STORED,
+                at=at,
+                actor=actor,
+                subject_id=ref,
+                replaced=replaced,
+            )
+        return info
+
+    def delete_secret(self, ref: str, *, at: datetime, actor: str) -> None:
+        with self._session() as s:
+            s.delete(self._get(s, SecretRow, ref, "segredo"))
+            self._audit(s, AuditEventType.SECRET_DELETED, at=at, actor=actor, subject_id=ref)
+
+    def list_secrets(self) -> list[SecretInfo]:
+        with self._session() as s:
+            rows = s.scalars(select(SecretRow).order_by(SecretRow.ref)).all()
+            return [
+                SecretInfo(
+                    ref=r.ref,
+                    description=r.description,
+                    created_at=r.created_at,
+                    updated_at=r.updated_at,
+                )
+                for r in rows
+            ]
+
+    def resolve_secret(self, ref: str) -> str:
+        """Valor em texto plano, só para o executor no momento da interação (ADR-0019)."""
+        box = self._require_box()
+        with self._session() as s:
+            row = self._get(s, SecretRow, ref, "segredo")
+            return box.open(ref, row.key_id, row.nonce, row.ciphertext)

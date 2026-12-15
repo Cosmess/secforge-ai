@@ -74,3 +74,23 @@ def test_cli_does_not_import_playwright_eagerly() -> None:
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
     )
     assert out.stdout.strip() == "False"
+
+
+def test_cli_does_not_import_server_stack_eagerly() -> None:
+    """Sem o extra `server`, a CLI básica continua funcionando (ADR-0020)."""
+    import subprocess  # noqa: PLC0415
+
+    code = (
+        "import sys, secforge.cli.app; "
+        "print(sorted(m for m in ('sqlalchemy', 'alembic', 'cryptography') if m in sys.modules))"
+    )
+    out = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    )
+    assert out.stdout.strip() == "[]"
+
+
+def test_assessment_layer_is_persistence_free() -> None:
+    """Regras de ciclo de vida e triagem ficam puras; só `store` fala com o banco."""
+    imports = top_level(imported_modules(SRC / "assessment"))
+    assert imports.isdisjoint({"sqlalchemy", "alembic", "fastapi"}), imports
