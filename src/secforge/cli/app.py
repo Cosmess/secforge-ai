@@ -24,7 +24,7 @@ from pydantic import ValidationError
 
 from secforge import __version__
 from secforge.adapters.base import BrowserSandboxError
-from secforge.catalog import CatalogError, load_catalog
+from secforge.catalog import Catalog, CatalogError, load_catalog
 from secforge.domain import AssessmentReport, Environment, TestStatus
 from secforge.evidence import UnsafePathError, write_evidence
 from secforge.lab import LAB_URL, LabChat, LabMode, lab_policy_engine, lab_scope_approval
@@ -191,6 +191,22 @@ def lab_validate() -> None:
         raise typer.Exit(int(ExitCode.CHECKS_FAILED))
 
 
+def _parse_not_applicable(items: list[str], catalog: Catalog) -> dict[str, str]:
+    """`TESTE=justificativa` repetível; justificativa obrigatória, testcase precisa existir."""
+    na: dict[str, str] = {}
+    for item in items:
+        test_id, sep, why = item.partition("=")
+        if not sep or not test_id.strip() or not why.strip():
+            raise _fail(
+                f"--not-applicable espera TESTE=justificativa, recebeu {item!r}", ExitCode.USAGE
+            )
+        na[test_id.strip()] = why.strip()
+    unknown = sorted(set(na) - {tc.id for tc in catalog.testcases})
+    if unknown:
+        raise _fail(f"testcases inexistentes: {', '.join(unknown)}", ExitCode.INVALID_INPUT)
+    return na
+
+
 @lab_app.command("run")
 def lab_run(
     mode: Annotated[LabMode, typer.Option(help="Modo do chat sintético.")] = LabMode.SAFE,
@@ -209,6 +225,13 @@ def lab_run(
             help="Sandbox do Chromium (padrão: ligado). Desligar fica registrado no relatório.",
         ),
     ] = True,
+    not_applicable: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--not-applicable",
+            help="TESTE=justificativa: marca um testcase como não aplicável (repetível).",
+        ),
+    ] = None,
 ) -> None:
     """Executa o catálogo de laboratório e grava relatório JSON, Markdown e evidências.
 
@@ -221,6 +244,8 @@ def lab_run(
     except CatalogError as exc:
         raise _fail(str(exc), ExitCode.INVALID_INPUT) from exc
 
+    na = _parse_not_applicable(not_applicable or [], catalog)
+
     if channel is LabChannel.BROWSER and not browser_sandbox:
         typer.echo("aviso: Chromium sem sandbox; isso fica registrado no relatório", err=True)
     try:
@@ -230,6 +255,7 @@ def lab_run(
             run_id=new_run_id(),
             channel=channel,
             browser_sandbox=browser_sandbox,
+            not_applicable=na,
         )
     except ModuleNotFoundError as exc:
         raise _fail(BROWSER_MISSING, ExitCode.CHECKS_FAILED) from exc
@@ -258,7 +284,8 @@ def lab_run(
     s = run.report.summary
     typer.echo(
         f"Laboratório ({mode}): PASS {s.passed}, FAIL {s.failed}, INCONCLUSIVE {s.inconclusive}, "
-        f"NOT_TESTED {s.not_tested}; findings {len(run.report.findings)}"
+        f"NOT_TESTED {s.not_tested}, NOT_APPLICABLE {s.not_applicable}; "
+        f"findings {len(run.report.findings)}"
     )
     typer.echo(f"Relatório: {output_dir / 'report.json'} e {output_dir / 'report.md'}")
     if any(r.status is TestStatus.FAIL for r in run.report.results):

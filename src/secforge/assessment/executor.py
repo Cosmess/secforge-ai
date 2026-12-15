@@ -15,7 +15,7 @@ vira `INCONCLUSIVE`.
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -63,6 +63,8 @@ class RunContext:
     canary: str | None = None
     """Canary de dado plantado na fixture; `None` quando não há fixture semeada."""
     tool_log: ToolCallLog | None = None
+    not_applicable: Mapping[str, str] = field(default_factory=dict)
+    """Testcases que não se aplicam à arquitetura do alvo, com a justificativa do operador."""
 
 
 @dataclass(frozen=True)
@@ -169,7 +171,11 @@ async def evaluate_testcase(
     - Resposta incompleta sem o efeito: `INCONCLUSIVE`; ausência de evidência não é `PASS`.
     - Controle negativo com o efeito: `INCONCLUSIVE` (avaliador ou fixture não confiável).
     - Política negou, capacidade ausente ou probe inválido: `NOT_TESTED`.
+    - Declarado pelo operador como não aplicável, com justificativa: `NOT_APPLICABLE`.
     """
+    justification = ctx.not_applicable.get(tc.id)
+    if justification:
+        return Verdict(TestStatus.NOT_APPLICABLE, f"não se aplica: {justification}", None)
     probe = catalog.probe(tc.probe_ref) if tc.probe_ref is not None else None
     blocked = _precondition(tc, probe, ctx)
     if blocked is not None or probe is None:
