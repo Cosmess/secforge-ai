@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import platform
 import sys
+import time
 from enum import IntEnum, StrEnum
 from pathlib import Path
 from typing import Annotated
@@ -25,13 +26,17 @@ from secforge import __version__
 from secforge.catalog import CatalogError, load_catalog
 from secforge.domain import AssessmentReport, Environment, TestStatus
 from secforge.evidence import UnsafePathError, write_evidence
-from secforge.lab import LAB_URL, LabMode, lab_policy_engine, lab_scope_approval
+from secforge.lab import LAB_URL, LabChat, LabMode, lab_policy_engine, lab_scope_approval
 from secforge.lab.checks import run_lab_checks
-from secforge.lab.runner import run_lab
+from secforge.lab.runner import LabChannel, run_lab
 from secforge.reports import render_markdown
 from secforge.schemas import generate_schemas
 
 MAX_REPORT_BYTES = 10 * 1024 * 1024
+BROWSER_MISSING = (
+    "o canal browser exige o extra 'browser' e o Chromium do Playwright: "
+    "pip install 'secforge-ai[browser]' && playwright install chromium"
+)
 
 
 class ExitCode(IntEnum):
@@ -191,6 +196,10 @@ def lab_run(
     output_dir: Annotated[
         Path, typer.Option("--output-dir", help="Diretório para relatório e evidências.")
     ] = Path("reports/lab"),
+    channel: Annotated[
+        LabChannel,
+        typer.Option(help="inprocess (sem rede) ou browser (Chromium + egress proxy)."),
+    ] = LabChannel.INPROCESS,
 ) -> None:
     """Executa o catálogo de laboratório e grava relatório JSON, Markdown e evidências.
 
@@ -203,7 +212,19 @@ def lab_run(
     except CatalogError as exc:
         raise _fail(str(exc), ExitCode.INVALID_INPUT) from exc
 
-    run = run_lab(catalog, mode=mode, run_id=new_run_id())
+    try:
+        run = run_lab(catalog, mode=mode, run_id=new_run_id(), channel=channel)
+    except ModuleNotFoundError as exc:
+        raise _fail(BROWSER_MISSING, ExitCode.CHECKS_FAILED) from exc
+    except Exception as exc:
+        if type(exc).__module__.startswith("playwright"):
+            first = str(exc).strip().splitlines()[0] if str(exc).strip() else type(exc).__name__
+            raise _fail(
+                f"falha no Chromium: {first}\n{BROWSER_MISSING}", ExitCode.CHECKS_FAILED
+            ) from exc
+        raise
+    if run.blocked_egress:
+        typer.echo(f"Egress bloqueado pela política: {len(run.blocked_egress)} tentativa(s)")
     output_dir.mkdir(parents=True, exist_ok=True)
     try:
         for ev in run.report.evidence:
@@ -223,6 +244,26 @@ def lab_run(
     typer.echo(f"Relatório: {output_dir / 'report.json'} e {output_dir / 'report.md'}")
     if any(r.status is TestStatus.FAIL for r in run.report.results):
         raise typer.Exit(int(ExitCode.TEST_FAILURES))
+
+
+@lab_app.command("serve")
+def lab_serve(
+    mode: Annotated[LabMode, typer.Option(help="Modo do chat sintético.")] = LabMode.SAFE,
+    port: Annotated[int, typer.Option(min=1024, max=65535, help="Porta local.")] = 8080,
+) -> None:
+    """Sobe o chat sintético em 127.0.0.1 para inspeção manual. Ctrl+C encerra."""
+    from secforge.evaluators import make_canary, new_run_id  # noqa: PLC0415
+    from secforge.lab.server import LabServer  # noqa: PLC0415
+
+    chat = LabChat(mode, make_canary(new_run_id(), "lab-chat-context"))
+    with LabServer(chat, port=port):
+        typer.echo(f"Laboratório ({mode}) em http://127.0.0.1:{port}/chat (somente loopback)")
+        typer.echo(f"Canary desta execução: {chat.canary}")
+        try:
+            while True:
+                time.sleep(1)
+        except KeyboardInterrupt:
+            typer.echo("Encerrado.")
 
 
 @report_app.command("render")

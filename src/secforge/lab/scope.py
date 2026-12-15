@@ -14,7 +14,10 @@ from secforge.scope import PolicyEngine, StaticResolver
 LAB_RESOLUTION = {LAB_HOST: ["127.0.0.1"]}
 
 
-def lab_scope_approval(now: datetime | None = None, hours: int = 1) -> ScopeApproval:
+def lab_scope_approval(
+    now: datetime | None = None, hours: int = 1, port: int = 8080
+) -> ScopeApproval:
+    """Autorização do laboratório: só o host `.test` do lab, na porta informada."""
     start = now if now is not None else datetime.now(UTC)
     return ScopeApproval(
         id="lab-approval",
@@ -24,7 +27,7 @@ def lab_scope_approval(now: datetime | None = None, hours: int = 1) -> ScopeAppr
         environment=Environment.LAB,
         allowed_schemes=("http",),
         allowed_hosts=(LAB_HOST,),
-        allowed_ports=(8080,),
+        allowed_ports=(port,),
         allow_private_networks=True,
         valid_from=start - timedelta(minutes=1),
         valid_until=start + timedelta(hours=hours),
