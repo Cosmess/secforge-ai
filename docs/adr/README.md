@@ -24,3 +24,4 @@ Cada decisão relevante é registrada em um ADR numerado, com contexto, decisão
 | [0018](0018-promptfoo-como-executor-isolado.md) | Promptfoo como executor opcional em processo isolado | Aceito |
 | [0019](0019-armazenamento-de-segredos.md) | Armazenamento de segredos na instalação local | Aceito |
 | [0020](0020-persistencia-e-ciclo-de-vida-da-avaliacao.md) | Modelo de persistência e ciclo de vida da avaliação | Aceito |
+| [0021](0021-api-local-token-e-fila.md) | API local, token inicial e fila em processo | Aceito |

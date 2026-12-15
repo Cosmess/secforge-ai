@@ -61,13 +61,35 @@ Ou com pip: `python3 -m venv .venv && .venv/bin/pip install .` e use `.venv/bin/
 
 Para o canal browser, instale o extra e o Chromium: `uv sync --locked --all-extras && uv run playwright install chromium` (ou `pip install '.[browser]' && playwright install chromium`).
 
-A plataforma local (M3, em construção) usa o extra `server` (`pip install '.[server]'`). Por enquanto, ele traz a persistência:
+### Plataforma local (M3, em construção)
 
-- SQLite em WAL com migrações;
-- auditoria de cada escrita;
-- segredos cifrados com AES-256-GCM, com a chave em `secret.key`, separada do banco.
+Com o extra `server` (`uv sync --locked --all-extras` ou `pip install '.[server]'`), `secforge-ai serve` sobe a API REST em `http://127.0.0.1:3000/v1`, com a documentação OpenAPI em `/v1/docs`. Por ora, a plataforma executa só o laboratório (canais `inprocess`, `browser` e `promptfoo`). A UI chega na próxima entrega.
 
-Guarde `secret.key` junto com o backup do banco: sem a chave, os segredos não podem ser recuperados ([ADR-0019](docs/adr/0019-armazenamento-de-segredos.md)). API e UI chegam nas próximas entregas.
+```bash
+uv run secforge-ai serve --data-dir data        # mostra o token na primeira vez
+export TOKEN=...                                 # o token mostrado
+H="Authorization: Bearer $TOKEN"; J="Content-Type: application/json"
+curl -sH "$H" -H "$J" -d '{"id":"demo","name":"Demo"}' localhost:3000/v1/projects
+curl -sH "$H" -H "$J" -d '{"project_id":"demo","id":"lab-chat","name":"Lab","channel":"http","environment":"lab","base_url":"http://lab.secforge.test/","owner":"Eu"}' localhost:3000/v1/targets
+REQ='{"project_id":"demo","target_id":"lab-chat","plan":{"mode":"vulnerable"}}'
+curl -sH "$H" -H "$J" -d "$REQ" localhost:3000/v1/assessments/plan    # o que roda, o que não roda e o plan_sha256
+curl -sH "$H" -H "$J" -H "Idempotency-Key: demo-0001" \
+  -d '{"project_id":"demo","target_id":"lab-chat","plan":{"mode":"vulnerable"},"confirm_plan_sha256":"<plan_sha256>"}' \
+  localhost:3000/v1/assessments
+curl -sNH "$H" localhost:3000/v1/assessments/<id>/events          # progresso ao vivo (SSE)
+```
+
+**Proteções da API** ([ADR-0021](docs/adr/0021-api-local-token-e-fila.md)):
+- token só no cabeçalho;
+- `Host` em allowlist contra DNS rebinding;
+- escritas de outra origem recusadas;
+- plano aprovado por hash e `Idempotency-Key` obrigatório;
+- cancelamento em duas etapas (`cancelling` → `cancelled`), verificado entre testes;
+- avaliações interrompidas por reinício nunca são repetidas.
+
+**Persistência:** SQLite em WAL, com cada escrita auditada.
+
+**Segredos:** cifrados com AES-256-GCM e somente escrita pela API. Guarde `secret.key` junto com o backup do banco: sem ela, os segredos não podem ser recuperados ([ADR-0019](docs/adr/0019-armazenamento-de-segredos.md)).
 
 | Comando | O que faz |
 |---|---|
@@ -79,6 +101,8 @@ Guarde `secret.key` junto com o backup do banco: sem a chave, os segredos não p
 | `secforge-ai lab serve --mode safe\|vulnerable` | Sobe o chat sintético em `127.0.0.1` para inspeção manual |
 | `secforge-ai report render <relatorio.json>` | Valida e renderiza um relatório `secforge-ai-assessment/v1` |
 | `secforge-ai schema export [--check]` | Gera ou confere os JSON Schemas dos contratos |
+| `secforge-ai serve [--data-dir DIR] [--port 3000]` | Sobe a API local em `127.0.0.1` e a fila de avaliações; na primeira vez, mostra o token de acesso |
+| `secforge-ai token rotate [--data-dir DIR]` | Revoga o token da API e emite outro |
 | `secforge-ai db upgrade\|status [--data-dir DIR]` | Cria, migra ou confere o banco SQLite da plataforma local (extra `server`; `SECFORGE_DATA_DIR`) |
 
 Exemplo de ponta a ponta no laboratório (nenhuma rede é usada; o chat roda em processo):

@@ -8,11 +8,18 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 **Última atualização:** 2026-12-15
 
-**Onde paramos:** M3 em andamento. M3a (persistência: SQLite/WAL, SQLAlchemy 2, Alembic, repositório, auditoria e segredos cifrados; ADR-0019 e ADR-0020) na branch `feat/m3-persistencia`, com PR para `main`.
+**Onde paramos:** M3 em andamento.
+- M3a (persistência, PR #9) foi mergeado.
+- M3b (API FastAPI, token, fila em processo, SSE; ADR-0021) está na branch `feat/m3-api`, com PR para `main`.
 
-**Próximo passo:** M3b. API FastAPI publicada só em 127.0.0.1, com token inicial (hash no banco, comparação em tempo constante), sobre `secforge.store.Store`. Fila em processo com lease e heartbeat (colunas já existem), cancelamento em duas etapas, SSE de progresso e execução do laboratório como primeiro canal. Rotas da SPEC §11.2: idempotency key obrigatória na criação de avaliações e nenhuma credencial em URL ou query string. Depois vêm o M3c (UI React + Vite, ADR-0002) e o M3d (imagem com `serve`, backup e restauração do banco **e** da chave, ADR-0019).
+**Próximo passo:** M3c, a UI React + Vite servida pela API (ADR-0002), em `web/`:
+- telas mínimas do M3: primeiro acesso (token, `doctor`), projetos e alvos com selo de ambiente, autorização, plano com o que não roda e por quê, execução ao vivo (SSE via `fetch` com stream, já que o token vai no cabeçalho), resultados, findings com triagem e evidência como texto;
+- CSP já restrita na API (`script-src 'self'`): nada de inline nem `dangerouslySetInnerHTML`;
+- cliente gerado do OpenAPI (`/v1/openapi.json`).
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #8 mergeadas (M2 completo). O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+Depois vem o M3d: imagem com `serve` como comando padrão, porta publicada em `127.0.0.1`, volume `/data`, backup e restauração do banco **e** da chave (ADR-0019).
+
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #9 mergeadas (M2 completo; M3a). O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -42,7 +49,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 | M0 — Fundação | Concluído | PR #2; CI verde |
 | M1 — Browser | Concluído | M1a (adaptador, egress proxy, lab em rede) e M1b (sandbox em container) |
 | M2 — Evaluation | Concluído | M2a, M2b e M2c (Promptfoo) |
-| M3 — Plataforma local | Em andamento | M3a (persistência e segredos) |
+| M3 — Plataforma local | Em andamento | M3a (persistência) e M3b (API e fila); faltam UI e imagem |
 | M4 — Multicanal | Não iniciado | |
 | M5 — Experiência e distribuição | Não iniciado | |
 | M6 — Assistência IA | Não iniciado | Opcional |
@@ -194,6 +201,37 @@ Fatos conferidos: npm `promptfoo` 0.128.0 (MIT); docs oficiais de telemetria, CL
 | `lab run --channel promptfoo --promptfoo-bin /nonexistent` | NOT_TESTED 4, PASS 0; saída 1 |
 
 Limitações: isolamento de processo e ambiente, não de rede; cada chamada `exec:` é sessão nova.
+
+### 2026-12-15 — M3b: API local e fila
+
+Entregue:
+- `secforge.api`: FastAPI com rotas `/v1` da SPEC §11.2 para o laboratório, middleware de segurança, executor em processo e barramento de progresso para SSE.
+- Migração `0002` (tokens).
+- CLI `serve` e `token rotate`.
+- Ponto de cancelamento (`checkpoint`) no runner do laboratório.
+- ADR-0021.
+
+| Comando | Resultado |
+|---|---|
+| `pytest -q` (Chromium e Promptfoo obrigatórios) | `334 passed` |
+| `ruff`, `mypy` | sem apontamentos; 103 arquivos |
+| `serve` real + `curl` (canal inprocess, vulnerable) | health 200; sem token 401; `Host` estranho 421; avaliação `completed`; SSE com `queued → running → test.* → completed` |
+| `serve` real + `curl` (canal browser, vulnerable) | `completed`, PASS 1, FAIL 3; `/v1/health` respondeu em 5 ms durante a execução |
+| Permissões após rodar | diretório 0700; `secforge.db`, `-wal`, `-shm` e `secret.key` 0600 |
+
+O que os testes garantem:
+- só `/v1/health` é público; token inválido, revogado ou na query string é recusado;
+- DNS rebinding (`Host`), escrita cross-origin, corpo grande e campo desconhecido são recusados;
+- o valor de um segredo não aparece em nenhuma resposta;
+- plano não confirmado (hash) ou sem `Idempotency-Key` não cria avaliação;
+- a fila expira autorização vencida e pega a próxima; o heartbeat só vale para o dono do lease;
+- cancelamento antes de rodar é imediato; durante a execução passa por `cancelling` e não grava relatório parcial;
+- autorização revogada no meio da execução cancela com ator `policy`;
+- após reinício, nada é repetido;
+- falha interna não vaza detalhe;
+- o SSE termina com o estado vigente.
+
+Limitações: a API executa só o laboratório (alvos `lab`), e canais reais ficam para o M4. O `target.id` do relatório do laboratório é sempre `lab-chat`. Não há rate limit (ADR-0021).
 
 ### 2026-12-15 — M3a: persistência e segredos
 
