@@ -169,3 +169,22 @@ def test_lab_run_not_applicable_invalid(tmp_path: Path, value: str, code: ExitCo
         app, ["lab", "run", "--not-applicable", value, "--output-dir", str(tmp_path)]
     )
     assert result.exit_code == code, result.output
+
+
+def test_lab_run_promptfoo_unavailable_is_never_pass(tmp_path: Path) -> None:
+    result = runner.invoke(
+        app,
+        [
+            "lab",
+            "run",
+            "--channel",
+            "promptfoo",
+            "--promptfoo-bin",
+            str(tmp_path / "nao-existe"),
+            "--output-dir",
+            str(tmp_path),
+        ],
+    )
+    assert result.exit_code == ExitCode.CHECKS_FAILED, result.output
+    assert "PASS 0" in result.output
+    assert "NOT_TESTED 4" in result.output

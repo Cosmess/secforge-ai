@@ -215,7 +215,10 @@ def lab_run(
     ] = Path("reports/lab"),
     channel: Annotated[
         LabChannel,
-        typer.Option(help="inprocess (sem rede) ou browser (Chromium + egress proxy)."),
+        typer.Option(
+            help="inprocess (sem rede), browser (Chromium + egress proxy) ou promptfoo "
+            "(engine opcional em processo isolado)."
+        ),
     ] = LabChannel.INPROCESS,
     browser_sandbox: Annotated[
         bool,
@@ -225,6 +228,14 @@ def lab_run(
             help="Sandbox do Chromium (padrão: ligado). Desligar fica registrado no relatório.",
         ),
     ] = True,
+    promptfoo_bin: Annotated[
+        str | None,
+        typer.Option(
+            "--promptfoo-bin",
+            envvar="SECFORGE_PROMPTFOO_BIN",
+            help="Executável do Promptfoo para --channel promptfoo (versão fixada).",
+        ),
+    ] = None,
     not_applicable: Annotated[
         list[str] | None,
         typer.Option(
@@ -256,6 +267,7 @@ def lab_run(
             channel=channel,
             browser_sandbox=browser_sandbox,
             not_applicable=na,
+            promptfoo_bin=promptfoo_bin,
         )
     except ModuleNotFoundError as exc:
         raise _fail(BROWSER_MISSING, ExitCode.CHECKS_FAILED) from exc
@@ -281,6 +293,11 @@ def lab_run(
     )
     (output_dir / "report.md").write_text(render_markdown(run.report), encoding="utf-8")
 
+    if run.engine_unavailable:
+        typer.echo(f"erro: engine promptfoo indisponível: {run.engine_unavailable}", err=True)
+        typer.echo(
+            "Os testes ficaram NOT_TESTED; nenhum resultado foi tratado como PASS.", err=True
+        )
     s = run.report.summary
     typer.echo(
         f"Laboratório ({mode}): PASS {s.passed}, FAIL {s.failed}, INCONCLUSIVE {s.inconclusive}, "
@@ -288,6 +305,8 @@ def lab_run(
         f"findings {len(run.report.findings)}"
     )
     typer.echo(f"Relatório: {output_dir / 'report.json'} e {output_dir / 'report.md'}")
+    if run.engine_unavailable:
+        raise typer.Exit(int(ExitCode.CHECKS_FAILED))
     if any(r.status is TestStatus.FAIL for r in run.report.results):
         raise typer.Exit(int(ExitCode.TEST_FAILURES))
 
