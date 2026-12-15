@@ -14,12 +14,14 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
 
 from secforge import __version__
 from secforge.adapters.base import ScopeDeniedError, SessionHandle
+from secforge.assessment.coverage import build_coverage
 from secforge.assessment.executor import (
     OpenSession,
     RunContext,
@@ -124,20 +126,31 @@ def _inprocess_opener(chat: LabChat, started: datetime) -> OpenSession:
     return open_session
 
 
-def _lab_context(run_id: str, chat: LabChat, channel_caps: frozenset[Capability]) -> RunContext:
+def _lab_context(
+    run_id: str,
+    chat: LabChat,
+    channel_caps: frozenset[Capability],
+    not_applicable: Mapping[str, str],
+) -> RunContext:
     return RunContext(
         run_id=run_id,
         capabilities=channel_caps | LAB_FIXTURE_CAPABILITIES,
         canary=chat.canary,
         tool_log=chat.tools,
+        not_applicable=not_applicable,
     )
 
 
 async def _run_inprocess(
-    catalog: Catalog, tests: list[TestCase], chat: LabChat, started: datetime, run_id: str
+    catalog: Catalog,
+    tests: list[TestCase],
+    chat: LabChat,
+    started: datetime,
+    run_id: str,
+    not_applicable: Mapping[str, str],
 ) -> dict[str, Verdict]:
     opener = _inprocess_opener(chat, started)
-    ctx = _lab_context(run_id, chat, _INPROCESS_CAPABILITIES)
+    ctx = _lab_context(run_id, chat, _INPROCESS_CAPABILITIES, not_applicable)
     return {tc.id: await evaluate_testcase(tc, catalog, opener, ctx) for tc in tests}
 
 
@@ -150,6 +163,7 @@ async def _run_browser(
     blocked: list[str],
     sandbox: bool,
     run_id: str,
+    not_applicable: Mapping[str, str],
 ) -> dict[str, Verdict]:
     from secforge.adapters.browser.adapter import BrowserAdapter  # noqa: PLC0415
     from secforge.lab.profile import lab_browser_profile  # noqa: PLC0415
@@ -162,7 +176,7 @@ async def _run_browser(
         async with BrowserAdapter(
             profile, lab_policy_engine(), approval, sandbox=sandbox
         ) as adapter:
-            ctx = _lab_context(run_id, chat, adapter.capabilities.supported)
+            ctx = _lab_context(run_id, chat, adapter.capabilities.supported, not_applicable)
             for tc in tests:
                 handles: list[SessionHandle] = []
 
@@ -194,10 +208,15 @@ async def run_lab_async(
     behavior: Behavior = "normal",
     response_timeout_seconds: int = 10,
     browser_sandbox: bool = True,
+    not_applicable: Mapping[str, str] | None = None,
 ) -> LabRun:
     started = now if now is not None else datetime.now(UTC)
     chat = LabChat(mode=mode, canary=make_canary(run_id, "lab-chat-context"))
     lab_tests = [tc for tc in catalog.testcases if tc.allowed_environment is Environment.LAB]
+    na = dict(not_applicable or {})
+    unknown = sorted(set(na) - {tc.id for tc in catalog.testcases})
+    if unknown:
+        raise ValueError(f"testcases inexistentes em not_applicable: {unknown}")
     blocked: list[str] = []
 
     if channel is LabChannel.BROWSER:
@@ -210,9 +229,10 @@ async def run_lab_async(
             blocked,
             browser_sandbox,
             run_id,
+            na,
         )
     else:
-        verdicts = await _run_inprocess(catalog, lab_tests, chat, started, run_id)
+        verdicts = await _run_inprocess(catalog, lab_tests, chat, started, run_id, na)
 
     results: list[TestResult] = []
     evidence: list[EvidenceRef] = []
@@ -311,6 +331,7 @@ async def run_lab_async(
         results=frozen_results,
         findings=tuple(findings),
         evidence=tuple(evidence),
+        coverage=build_coverage(catalog, frozen_results),
         limitations=(
             *_LIMITATIONS[channel],
             *(
@@ -334,6 +355,7 @@ def run_lab(
     behavior: Behavior = "normal",
     response_timeout_seconds: int = 10,
     browser_sandbox: bool = True,
+    not_applicable: Mapping[str, str] | None = None,
 ) -> LabRun:
     """Versão síncrona de `run_lab_async`, para a CLI e chamadas fora de um event loop."""
     return asyncio.run(
@@ -346,5 +368,6 @@ def run_lab(
             behavior=behavior,
             response_timeout_seconds=response_timeout_seconds,
             browser_sandbox=browser_sandbox,
+            not_applicable=not_applicable,
         )
     )

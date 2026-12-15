@@ -44,6 +44,7 @@ from secforge.domain.profile import (
 from secforge.domain.results import (
     REPORT_SCHEMA_VERSION,
     AssessmentReport,
+    CoverageEntry,
     EvidenceRef,
     Finding,
     ReportCatalog,
@@ -66,6 +67,7 @@ __all__ = [
     "Capability",
     "Channel",
     "Confidence",
+    "CoverageEntry",
     "Environment",
     "EvidenceKind",
     "EvidenceRef",

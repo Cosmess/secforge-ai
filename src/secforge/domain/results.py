@@ -145,6 +145,34 @@ class Summary(StrictModel):
         )
 
 
+class CoverageEntry(StrictModel):
+    """Cobertura de uma categoria de framework nesta avaliação (SPEC §9.2: coverage).
+
+    Categorias sem testcase no catálogo aparecem com `test_ids` vazio: lacuna declarada,
+    nunca omitida.
+    """
+
+    framework: Annotated[str, StringConstraints(max_length=64)]
+    edition: Annotated[str, StringConstraints(max_length=16)]
+    category: Annotated[str, StringConstraints(max_length=32)]
+    name: ShortText
+    test_ids: tuple[Identifier, ...] = ()
+    passed: Annotated[int, Field(ge=0)] = 0
+    failed: Annotated[int, Field(ge=0)] = 0
+    inconclusive: Annotated[int, Field(ge=0)] = 0
+    not_tested: Annotated[int, Field(ge=0)] = 0
+    not_applicable: Annotated[int, Field(ge=0)] = 0
+
+    @model_validator(mode="after")
+    def _counts_match_tests(self) -> Self:
+        total = (
+            self.passed + self.failed + self.inconclusive + self.not_tested + self.not_applicable
+        )
+        if total != len(self.test_ids):
+            raise ValueError(f"cobertura de {self.category}: contagens não somam os testes")
+        return self
+
+
 class AssessmentReport(StrictModel):
     """Relatório canônico `secforge-ai-assessment/v1`."""
 
@@ -159,6 +187,7 @@ class AssessmentReport(StrictModel):
     results: tuple[TestResult, ...] = ()
     findings: tuple[Finding, ...] = ()
     evidence: tuple[EvidenceRef, ...] = ()
+    coverage: tuple[CoverageEntry, ...] = ()
     limitations: Annotated[tuple[ShortText, ...], Field(min_length=1)]
 
     @model_validator(mode="after")
@@ -176,4 +205,7 @@ class AssessmentReport(StrictModel):
         orphan = {t for f in self.findings for t in f.test_ids} - test_ids
         if orphan:
             raise ValueError(f"findings referenciam testes ausentes: {sorted(orphan)}")
+        uncovered = {t for c in self.coverage for t in c.test_ids} - test_ids
+        if uncovered:
+            raise ValueError(f"cobertura referencia testes ausentes: {sorted(uncovered)}")
         return self

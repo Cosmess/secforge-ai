@@ -31,8 +31,8 @@ Prioridade inicial: **M0, M1 e M2** (CLI, chat local e relatório) antes da UI c
 - [x] Conferir nomes e numeração do OWASP LLM 2026 na fonte oficial (ADR-0015; status final de 2026 ainda não declarado pelo OWASP)
 - [x] Catálogo declarativo versionado e schema de probes (`baseline`), com registro de frameworks
 - [x] Canaries de dado, marcador de injeção e canary de ferramenta; controle negativo e repetição (ADR-0016)
-- [ ] Todos os estados de `TestResult` e de `Finding`
-- [ ] Relatório JSON e Markdown (`secforge-ai-assessment/v1`) com cobertura e limitações
+- [x] Todos os estados de `TestResult` e de `Finding`, com transições validadas (ADR-0017)
+- [x] Relatório JSON e Markdown (`secforge-ai-assessment/v1`) com cobertura por categoria e edição e limitações
 - [ ] Adaptador Promptfoo por processo isolado, desligado por padrão; engine indisponível nunca é PASS
 
 ## M3 — Plataforma local

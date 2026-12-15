@@ -26,6 +26,29 @@ def _ref(ref: FrameworkRef) -> str:
     return f"{md_escape(ref.framework)} {md_escape(ref.edition)} {md_escape(ref.category)}"
 
 
+def _coverage_section(report: AssessmentReport) -> list[str]:
+    if not report.coverage:
+        return []
+    lines = [
+        "",
+        "## Cobertura",
+        "",
+        "Categorias sem testes aparecem como lacuna. Cobertura é referência de trabalho, "
+        "não certificação.",
+        "",
+        "| Framework | Edição | Categoria | Testes | PASS | FAIL | INC. | N/T | N/A |",
+        "|---|---|---|---|---:|---:|---:|---:|---:|",
+    ]
+    for c in report.coverage:
+        tests = md_escape(", ".join(c.test_ids)) if c.test_ids else "_sem testes_"
+        lines.append(
+            f"| {md_escape(c.framework)} | {md_escape(c.edition)} "
+            f"| {md_escape(c.category)} {md_escape(c.name)} | {tests} | {c.passed} "
+            f"| {c.failed} | {c.inconclusive} | {c.not_tested} | {c.not_applicable} |"
+        )
+    return lines
+
+
 def render_markdown(report: AssessmentReport) -> str:
     s = report.summary
     executed = s.passed + s.failed + s.inconclusive
@@ -73,6 +96,7 @@ def render_markdown(report: AssessmentReport) -> str:
     else:
         lines.append("Nenhum resultado.")
 
+    lines += _coverage_section(report)
     lines += ["", "## Findings", ""]
     if not report.findings:
         lines.append("Nenhum finding.")

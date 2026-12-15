@@ -12,6 +12,12 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - Redação de e-mails, tokens, chaves, JWT, CPF e cabeçalhos de cookie nas observações.
 - Resposta incompleta sem canary vira `INCONCLUSIVE`; avaliação com lacunas é marcada como `partial`.
 
+### Adicionado (M2b)
+
+- Ciclo de vida de findings com transições validadas; risco aceito exige responsável e expiração e volta a `reopened` quando vence (ADR-0017).
+- `--not-applicable TESTE=justificativa` em `lab run`: o teste não roda e a justificativa vai ao relatório.
+- Cobertura por categoria e edição no relatório JSON e Markdown, com lacunas explícitas.
+
 ### Adicionado (M2a)
 
 - Registro de frameworks com OWASP LLM 2025 e 2026 conferidos na fonte (`schemas/framework.v1.json`); o catálogo rejeita categoria inexistente e testcases referenciam as duas edições.

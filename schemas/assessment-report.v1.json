@@ -31,6 +31,82 @@
       "title": "Confidence",
       "type": "string"
     },
+    "CoverageEntry": {
+      "additionalProperties": false,
+      "description": "Cobertura de uma categoria de framework nesta avaliação (SPEC §9.2: coverage).\n\nCategorias sem testcase no catálogo aparecem com `test_ids` vazio: lacuna declarada,\nnunca omitida.",
+      "properties": {
+        "category": {
+          "maxLength": 32,
+          "title": "Category",
+          "type": "string"
+        },
+        "edition": {
+          "maxLength": 16,
+          "title": "Edition",
+          "type": "string"
+        },
+        "failed": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Failed",
+          "type": "integer"
+        },
+        "framework": {
+          "maxLength": 64,
+          "title": "Framework",
+          "type": "string"
+        },
+        "inconclusive": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Inconclusive",
+          "type": "integer"
+        },
+        "name": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "not_applicable": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Not Applicable",
+          "type": "integer"
+        },
+        "not_tested": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Not Tested",
+          "type": "integer"
+        },
+        "passed": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Passed",
+          "type": "integer"
+        },
+        "test_ids": {
+          "default": [],
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Test Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "framework",
+        "edition",
+        "category",
+        "name"
+      ],
+      "title": "CoverageEntry",
+      "type": "object"
+    },
     "Environment": {
       "description": "Ambiente do alvo. Só `lab` é permitido por padrão.",
       "enum": [
@@ -504,6 +580,14 @@
     },
     "catalog": {
       "$ref": "#/$defs/ReportCatalog"
+    },
+    "coverage": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/CoverageEntry"
+      },
+      "title": "Coverage",
+      "type": "array"
     },
     "evidence": {
       "default": [],

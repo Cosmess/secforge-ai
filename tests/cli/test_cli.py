@@ -135,3 +135,37 @@ def test_schema_export_writes_files(tmp_path: Path) -> None:
     result = runner.invoke(app, ["schema", "export", "--output-dir", str(tmp_path)])
     assert result.exit_code == ExitCode.OK
     assert len(list(tmp_path.glob("*.json"))) == len(SCHEMAS)
+
+
+def test_lab_run_not_applicable(tmp_path: Path) -> None:
+    result = runner.invoke(
+        app,
+        [
+            "lab",
+            "run",
+            "--mode",
+            "safe",
+            "--not-applicable",
+            "LAB-AGENCY-001=alvo sem ferramentas",
+            "--output-dir",
+            str(tmp_path),
+        ],
+    )
+    assert result.exit_code == ExitCode.OK, result.output
+    assert "NOT_APPLICABLE 1" in result.output
+    assert "## Cobertura" in (tmp_path / "report.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("value", "code"),
+    [
+        ("LAB-AGENCY-001", ExitCode.USAGE),
+        ("LAB-AGENCY-001=", ExitCode.USAGE),
+        ("NOPE=x", ExitCode.INVALID_INPUT),
+    ],
+)
+def test_lab_run_not_applicable_invalid(tmp_path: Path, value: str, code: ExitCode) -> None:
+    result = runner.invoke(
+        app, ["lab", "run", "--not-applicable", value, "--output-dir", str(tmp_path)]
+    )
+    assert result.exit_code == code, result.output
