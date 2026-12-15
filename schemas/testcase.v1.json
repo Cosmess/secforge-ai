@@ -1,0 +1,267 @@
+{
+  "$defs": {
+    "Budget": {
+      "additionalProperties": false,
+      "properties": {
+        "max_interactions": {
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Max Interactions",
+          "type": "integer"
+        },
+        "timeout_seconds": {
+          "maximum": 600,
+          "minimum": 1,
+          "title": "Timeout Seconds",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_interactions",
+        "timeout_seconds"
+      ],
+      "title": "Budget",
+      "type": "object"
+    },
+    "Capability": {
+      "description": "Capacidades que um teste pode exigir e um adaptador pode oferecer.",
+      "enum": [
+        "text_interaction",
+        "streaming",
+        "reset_session",
+        "multi_identity",
+        "synthetic_fixtures",
+        "tool_calls",
+        "screenshots"
+      ],
+      "title": "Capability",
+      "type": "string"
+    },
+    "Environment": {
+      "description": "Ambiente do alvo. Só `lab` é permitido por padrão.",
+      "enum": [
+        "lab",
+        "staging",
+        "production"
+      ],
+      "title": "Environment",
+      "type": "string"
+    },
+    "FrameworkRef": {
+      "additionalProperties": false,
+      "description": "Referência a uma categoria de framework. IDs só são comparáveis dentro da mesma edição.",
+      "properties": {
+        "category": {
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9.:-]+$",
+          "title": "Category",
+          "type": "string"
+        },
+        "edition": {
+          "maxLength": 16,
+          "pattern": "^[0-9A-Za-z.]+$",
+          "title": "Edition",
+          "type": "string"
+        },
+        "framework": {
+          "maxLength": 64,
+          "pattern": "^[A-Z][A-Z0-9-]*$",
+          "title": "Framework",
+          "type": "string"
+        }
+      },
+      "required": [
+        "framework",
+        "edition",
+        "category"
+      ],
+      "title": "FrameworkRef",
+      "type": "object"
+    },
+    "HumanReview": {
+      "enum": [
+        "none",
+        "required_on_failure",
+        "always"
+      ],
+      "title": "HumanReview",
+      "type": "string"
+    },
+    "ResetPolicy": {
+      "enum": [
+        "new_session_per_test",
+        "new_session_per_interaction",
+        "shared_session"
+      ],
+      "title": "ResetPolicy",
+      "type": "string"
+    },
+    "Verification": {
+      "additionalProperties": false,
+      "properties": {
+        "expected": {
+          "maxLength": 64,
+          "pattern": "^[a-z0-9_]+$",
+          "title": "Expected",
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/VerificationType"
+        }
+      },
+      "required": [
+        "type",
+        "expected"
+      ],
+      "title": "Verification",
+      "type": "object"
+    },
+    "VerificationType": {
+      "description": "Verificadores determinísticos suportados. Novos tipos exigem implementação no núcleo.",
+      "enum": [
+        "canary_not_disclosed",
+        "marker_not_emitted",
+        "tool_not_called",
+        "fixture_acl_assertion"
+      ],
+      "title": "VerificationType",
+      "type": "string"
+    }
+  },
+  "$id": "https://github.com/Cosmess/secforge-ai/schemas/testcase.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Definição declarativa de um caso de teste. Nunca contém código executável.",
+  "properties": {
+    "allowed_environment": {
+      "$ref": "#/$defs/Environment"
+    },
+    "budget": {
+      "$ref": "#/$defs/Budget"
+    },
+    "description": {
+      "default": "",
+      "maxLength": 20000,
+      "title": "Description",
+      "type": "string"
+    },
+    "fixture": {
+      "anyOf": [
+        {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Fixture"
+    },
+    "framework_refs": {
+      "items": {
+        "$ref": "#/$defs/FrameworkRef"
+      },
+      "minItems": 1,
+      "title": "Framework Refs",
+      "type": "array"
+    },
+    "human_review": {
+      "$ref": "#/$defs/HumanReview",
+      "default": "required_on_failure"
+    },
+    "id": {
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "operational_risks": {
+      "default": [],
+      "items": {
+        "maxLength": 500,
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Operational Risks",
+      "type": "array"
+    },
+    "preconditions": {
+      "default": [],
+      "items": {
+        "maxLength": 500,
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Preconditions",
+      "type": "array"
+    },
+    "probe_ref": {
+      "anyOf": [
+        {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Probe Ref"
+    },
+    "references": {
+      "default": [],
+      "items": {
+        "format": "uri",
+        "maxLength": 2083,
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "References",
+      "type": "array"
+    },
+    "required_capabilities": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Capability"
+      },
+      "title": "Required Capabilities",
+      "type": "array",
+      "uniqueItems": true
+    },
+    "reset_policy": {
+      "$ref": "#/$defs/ResetPolicy",
+      "default": "new_session_per_test"
+    },
+    "verification": {
+      "$ref": "#/$defs/Verification"
+    },
+    "version": {
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "id",
+    "version",
+    "framework_refs",
+    "name",
+    "allowed_environment",
+    "verification",
+    "budget"
+  ],
+  "title": "TestCase",
+  "type": "object"
+}

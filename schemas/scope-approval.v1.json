@@ -1,0 +1,127 @@
+{
+  "$defs": {
+    "Environment": {
+      "description": "Ambiente do alvo. Só `lab` é permitido por padrão.",
+      "enum": [
+        "lab",
+        "staging",
+        "production"
+      ],
+      "title": "Environment",
+      "type": "string"
+    }
+  },
+  "$id": "https://github.com/Cosmess/secforge-ai/schemas/scope-approval.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Autorização explícita e com prazo para interagir com um alvo (SPEC §6, ADR-0010).",
+  "properties": {
+    "allow_private_networks": {
+      "default": false,
+      "title": "Allow Private Networks",
+      "type": "boolean"
+    },
+    "allowed_hosts": {
+      "items": {
+        "maxLength": 253,
+        "minLength": 1,
+        "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$|^[0-9a-f:.]+$",
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Allowed Hosts",
+      "type": "array"
+    },
+    "allowed_ports": {
+      "default": [],
+      "items": {
+        "maximum": 65535,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "title": "Allowed Ports",
+      "type": "array"
+    },
+    "allowed_schemes": {
+      "default": [
+        "https"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "title": "Allowed Schemes",
+      "type": "array"
+    },
+    "environment": {
+      "$ref": "#/$defs/Environment"
+    },
+    "id": {
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "title": "Id",
+      "type": "string"
+    },
+    "owner": {
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Owner",
+      "type": "string"
+    },
+    "purpose": {
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Purpose",
+      "type": "string"
+    },
+    "revoked_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Revoked At"
+    },
+    "schema_version": {
+      "default": 1,
+      "maximum": 1,
+      "minimum": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "target_id": {
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "title": "Target Id",
+      "type": "string"
+    },
+    "valid_from": {
+      "format": "date-time",
+      "title": "Valid From",
+      "type": "string"
+    },
+    "valid_until": {
+      "format": "date-time",
+      "title": "Valid Until",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "target_id",
+    "owner",
+    "purpose",
+    "environment",
+    "allowed_hosts",
+    "valid_from",
+    "valid_until"
+  ],
+  "title": "ScopeApproval",
+  "type": "object"
+}

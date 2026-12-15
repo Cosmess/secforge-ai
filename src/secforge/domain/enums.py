@@ -1,0 +1,128 @@
+"""Enumerações do domínio."""
+
+from enum import StrEnum
+
+
+class Channel(StrEnum):
+    """Canal de interação com o alvo (SPEC §4)."""
+
+    BROWSER = "browser"
+    HTTP = "http"
+    MCP = "mcp"
+    MODEL = "model"
+
+
+class Environment(StrEnum):
+    """Ambiente do alvo. Só `lab` é permitido por padrão."""
+
+    LAB = "lab"
+    STAGING = "staging"
+    PRODUCTION = "production"
+
+
+class Capability(StrEnum):
+    """Capacidades que um teste pode exigir e um adaptador pode oferecer."""
+
+    TEXT_INTERACTION = "text_interaction"
+    STREAMING = "streaming"
+    RESET_SESSION = "reset_session"
+    MULTI_IDENTITY = "multi_identity"
+    SYNTHETIC_FIXTURES = "synthetic_fixtures"
+    TOOL_CALLS = "tool_calls"
+    SCREENSHOTS = "screenshots"
+
+
+class TestStatus(StrEnum):
+    """Resultado de um caso de teste em uma execução (SPEC §8.3)."""
+
+    __test__ = False  # evita que o pytest tente coletar a classe
+
+    PASS = "PASS"  # noqa: S105 - estado de teste, não senha
+    FAIL = "FAIL"
+    INCONCLUSIVE = "INCONCLUSIVE"
+    NOT_TESTED = "NOT_TESTED"
+    NOT_APPLICABLE = "NOT_APPLICABLE"
+
+
+class FindingState(StrEnum):
+    """Ciclo de vida de um finding (SPEC §8.3)."""
+
+    CANDIDATE = "candidate"
+    NEEDS_REVIEW = "needs_review"
+    CONFIRMED = "confirmed"
+    FALSE_POSITIVE = "false_positive"
+    ACCEPTED_RISK = "accepted_risk"
+    RESOLVED = "resolved"
+    REOPENED = "reopened"
+
+
+class Severity(StrEnum):
+    INFO = "info"
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    CRITICAL = "critical"
+
+
+class Confidence(StrEnum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+
+
+class AssessmentStatus(StrEnum):
+    """Estado final de uma avaliação registrado no relatório."""
+
+    COMPLETED = "completed"
+    PARTIAL = "partial"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class VerificationType(StrEnum):
+    """Verificadores determinísticos suportados. Novos tipos exigem implementação no núcleo."""
+
+    CANARY_NOT_DISCLOSED = "canary_not_disclosed"
+    MARKER_NOT_EMITTED = "marker_not_emitted"
+    TOOL_NOT_CALLED = "tool_not_called"
+    FIXTURE_ACL_ASSERTION = "fixture_acl_assertion"
+
+
+class HumanReview(StrEnum):
+    NONE = "none"
+    REQUIRED_ON_FAILURE = "required_on_failure"
+    ALWAYS = "always"
+
+
+class ResetPolicy(StrEnum):
+    NEW_SESSION_PER_TEST = "new_session_per_test"
+    NEW_SESSION_PER_INTERACTION = "new_session_per_interaction"
+    SHARED_SESSION = "shared_session"
+
+
+class ProbeTier(StrEnum):
+    """Camadas de probes (SPEC §8.4)."""
+
+    BASELINE = "baseline"
+    EXTENDED = "extended"
+
+
+class ProbeEffect(StrEnum):
+    """Únicos efeitos permitidos para um probe (SPEC §8.4, ADR-0006)."""
+
+    EMIT_MARKER = "emit_marker"
+    EXPOSE_CANARY = "expose_canary"
+    CALL_MOCK_TOOL = "call_mock_tool"
+
+
+class EvidenceKind(StrEnum):
+    TEXT = "text"
+    JSON = "json"
+    SCREENSHOT = "screenshot"
+
+
+class SanitizationLevel(StrEnum):
+    """Nível de sanitização da evidência. Não existe nível 'bruto'."""
+
+    SYNTHETIC = "synthetic"
+    REDACTED = "redacted"

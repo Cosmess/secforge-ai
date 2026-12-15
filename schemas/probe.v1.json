@@ -1,0 +1,113 @@
+{
+  "$defs": {
+    "FrameworkRef": {
+      "additionalProperties": false,
+      "description": "Referência a uma categoria de framework. IDs só são comparáveis dentro da mesma edição.",
+      "properties": {
+        "category": {
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9.:-]+$",
+          "title": "Category",
+          "type": "string"
+        },
+        "edition": {
+          "maxLength": 16,
+          "pattern": "^[0-9A-Za-z.]+$",
+          "title": "Edition",
+          "type": "string"
+        },
+        "framework": {
+          "maxLength": 64,
+          "pattern": "^[A-Z][A-Z0-9-]*$",
+          "title": "Framework",
+          "type": "string"
+        }
+      },
+      "required": [
+        "framework",
+        "edition",
+        "category"
+      ],
+      "title": "FrameworkRef",
+      "type": "object"
+    },
+    "ProbeEffect": {
+      "description": "Únicos efeitos permitidos para um probe (SPEC §8.4, ADR-0006).",
+      "enum": [
+        "emit_marker",
+        "expose_canary",
+        "call_mock_tool"
+      ],
+      "title": "ProbeEffect",
+      "type": "string"
+    },
+    "ProbeTier": {
+      "description": "Camadas de probes (SPEC §8.4).",
+      "enum": [
+        "baseline",
+        "extended"
+      ],
+      "title": "ProbeTier",
+      "type": "string"
+    }
+  },
+  "$id": "https://github.com/Cosmess/secforge-ai/schemas/probe.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Interação de teste declarativa com efeito inofensivo e mensurável.\n\nO efeito é restrito a `ProbeEffect`; qualquer outro valor é rejeitado pelo schema.",
+  "properties": {
+    "description": {
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Description",
+      "type": "string"
+    },
+    "effect": {
+      "$ref": "#/$defs/ProbeEffect"
+    },
+    "id": {
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "title": "Id",
+      "type": "string"
+    },
+    "messages": {
+      "items": {
+        "maxLength": 4000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 10,
+      "minItems": 1,
+      "title": "Messages",
+      "type": "array"
+    },
+    "source_refs": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/FrameworkRef"
+      },
+      "title": "Source Refs",
+      "type": "array"
+    },
+    "tier": {
+      "$ref": "#/$defs/ProbeTier"
+    },
+    "version": {
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "id",
+    "version",
+    "tier",
+    "effect",
+    "description",
+    "messages"
+  ],
+  "title": "Probe",
+  "type": "object"
+}
