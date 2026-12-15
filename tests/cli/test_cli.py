@@ -9,6 +9,7 @@ from typer.testing import CliRunner
 
 from secforge import __version__
 from secforge.cli.app import ExitCode, app
+from secforge.schemas import SCHEMAS
 
 ROOT = Path(__file__).resolve().parents[2]
 runner = CliRunner()
@@ -133,4 +134,4 @@ def test_schema_export_check_detects_stale(tmp_path: Path) -> None:
 def test_schema_export_writes_files(tmp_path: Path) -> None:
     result = runner.invoke(app, ["schema", "export", "--output-dir", str(tmp_path)])
     assert result.exit_code == ExitCode.OK
-    assert len(list(tmp_path.glob("*.json"))) == 5
+    assert len(list(tmp_path.glob("*.json"))) == len(SCHEMAS)

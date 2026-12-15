@@ -15,7 +15,8 @@ Obrigado pelo interesse. Antes de começar, leia a [especificação](docs/SPEC.m
 Requisitos: Python 3.12 ou superior e [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv sync --locked                       # ambiente com dependências de desenvolvimento
+uv sync --locked --all-extras          # ambiente com dev e o extra browser
+uv run playwright install chromium      # Chromium para os testes de browser (sem ele, são pulados)
 uv run ruff check src tests            # lint
 uv run ruff format --check src tests   # formatação
 uv run mypy                            # tipos (modo estrito)

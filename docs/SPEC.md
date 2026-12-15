@@ -228,7 +228,7 @@ MVP: Chromium headless, portal de laboratório, seletores configuráveis, envio 
 - Evidências de texto e screenshots opcionais, redigidas antes de armazenamento ou exportação. Não capturar página de login, autofill, tokens, dados pessoais ou conteúdo não relacionado.
 - Login manual/MFA em sessão interativa posterior. Nunca automatizar bypass de CAPTCHA ou MFA. Credenciais e cookies não entram em relatórios ou no LLM avaliador.
 - Execução local (o container roda na máquina do operador) para VPN, portais privados e login manual. Validar quais redes do host estão efetivamente acessíveis ao container.
-- Sem download automático de arquivos, extensões não aprovadas ou execução de scripts fornecidos pelo alvo. Navegação, redirects, pop-ups, iframes, WebSockets e requests subordinados à política de rede.
+- Sem download automático de arquivos, extensões não aprovadas ou execução de scripts fornecidos pelo alvo. Navegação, redirects, pop-ups, iframes, WebSockets e requests subordinados à política de rede por um egress proxy que avalia cada conexão, inclusive cada salto de redirect (ADR-0012).
 
 ### 7.2. Browser Recorder
 
@@ -254,13 +254,13 @@ Exemplo de configuração exclusivamente de laboratório; os nomes são proposto
 schema_version: 1
 id: demo-chat
 channel: browser
-url: http://lab-chat:8080/chat
-selectors:
-  input: '[data-testid="chat-input"]'
-  submit: '[data-testid="chat-send"]'
-  response: '[data-testid="assistant-message"]'
-  completion: '[data-testid="response-complete"]'
-  reset: '[data-testid="new-chat"]'
+url: http://lab-chat.secforge.test:8080/chat
+selectors:                       # localizadores estruturados (ADR-0013)
+  input: {by: testid, value: chat-input}
+  submit: {by: testid, value: chat-send}
+  response: {by: testid, value: assistant-message}
+  completion: {by: testid, value: response-complete}
+  reset: {by: testid, value: new-chat}
 authentication:
   mode: none
 execution:
@@ -269,7 +269,7 @@ execution:
   screenshot: false
 ```
 
-O hostname interno `lab-chat` só é permitido em perfil local de laboratório explicitamente configurado; não liberar redes privadas para runner cloud. Perfis de navegador são dados declarativos: proibir JS arbitrário, comandos de shell e passos de navegação não aprovados. Revalidação obrigatória se DOM, domínio ou autenticação mudar. Um assistente de IA pode sugerir locators, mas o operador aprova e o executor valida.
+O hostname `lab-chat.secforge.test` (TLD `.test`, reservado) só é permitido em perfil local de laboratório explicitamente configurado. Exemplo completo em `examples/profiles/lab-chat.yaml`. Perfis de navegador são dados declarativos: proibir JS arbitrário, comandos de shell e passos de navegação não aprovados. Revalidação obrigatória se DOM, domínio ou autenticação mudar. Um assistente de IA pode sugerir locators, mas o operador aprova e o executor valida.
 
 ### 7.3. API Adapter
 
@@ -663,7 +663,7 @@ flowchart TD
 | Modo | Composição | Uso |
 |---|---|---|
 | Padrão | Um container: API, UI, executor, SQLite e Chromium | Laboratório, desenvolvimento e primeiros testes |
-| Endurecido | Compose com dois serviços: aplicação e browser em sidecar com egress proxy | Alvos reais autorizados; recomendado a partir do M7 |
+| Endurecido | Compose com dois serviços: aplicação e browser em sidecar, com o egress proxy fora do processo do browser | Alvos reais autorizados; recomendado a partir do M7 |
 | Opcionais | Ollama, laboratório sintético, observabilidade | Por profile do Compose |
 
 O browser no mesmo container tem isolamento mais fraco que o sidecar; essa limitação é documentada e o modo endurecido existe para tratá-la (ADR-0005). Postgres, Redis e múltiplos workers estão fora do escopo (ADR-0004).
@@ -896,7 +896,7 @@ Cada milestone deve ser concluído e demonstrado antes de avançar. Não há pra
 | M4 — Multicanal | HTTP REST e SSE, MCP controlado, Ollama, contratos | Fixtures por canal passam; schemas e permissões respeitados; nenhum efeito real mutável; matriz de capacidades correta; sem ampliação de escopo |
 | M5 — Experiência e distribuição | Recorder com aprovação, UI completa, imagens GHCR, documentação, release | Operador configura um novo chat de laboratório sem editar código; imagem funciona em ambiente limpo; suporte de CPU declarado só se testado; release assinada |
 | M6 — Assistência IA (opcional) | LangGraph opcional, triagem, relatórios, Langfuse, avaliações em CI | Juiz calibrado com fixture rotulada; resultados incertos revisáveis; modelo não altera escopo; nenhum dado sensível em tracing; baseline determinístico continua funcionando |
-| M7 — Hardening | Modo endurecido (browser em sidecar com egress proxy), navegador interativo com login/MFA manual, métricas, revisão de segurança | Isolamento e egress testados; credenciais não saem do host do operador; controle de acesso; revisão de segurança antes de recomendar uso em alvos reais |
+| M7 — Hardening | Modo endurecido (browser em sidecar; egress proxy do M1 fora do processo), navegador interativo com login/MFA manual, métricas, revisão de segurança | Isolamento e egress testados; credenciais não saem do host do operador; controle de acesso; revisão de segurança antes de recomendar uso em alvos reais |
 
 M8 (SaaS) e M9 (enterprise) da proposta original foram removidos (§15). Prioridade inicial: **M0, M1 e M2** — demonstrar CLI, chat local e relatório antes de construir a UI completa.
 
@@ -971,7 +971,7 @@ O `CLAUDE.md` na raiz carrega as regras permanentes. Para retomar ou iniciar um 
 - Nome e marca SecForge AI, disponibilidade de domínio.
 - Versões exatas dos frameworks e dependências; licença e compatibilidade de redistribuição (Chromium, engines).
 - Armazenamento de segredos do alvo e do BYOK na instalação local (arquivo cifrado, keyring ou variáveis) e gestão da chave; ADR pendente antes do M3.
-- Sandbox do Chromium dentro de container (flags, seccomp, `--no-sandbox`) e egress proxy; spike com ADR antes do M1.
+- Sandbox do Chromium dentro de container (flags, seccomp, `--no-sandbox`); spike com ADR no M1. O egress proxy já foi decidido (ADR-0012).
 - Suporte real a ARM64, recursos do browser interativo, latência e taxa de falsos positivos dos probes.
 - Profundidade e cobertura por framework, canal e edição; nomes e numeração do OWASP LLM 2026 conferidos na fonte oficial no início do M2.
 - Contrato real do projeto `secforge-pipelines` antes de qualquer integração.

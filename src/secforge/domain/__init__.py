@@ -23,6 +23,13 @@ from secforge.domain.enums import (
     VerificationType,
 )
 from secforge.domain.interaction import Capabilities, Interaction, Observation, TokenUsage
+from secforge.domain.profile import (
+    BrowserAuthentication,
+    BrowserExecution,
+    BrowserProfile,
+    BrowserSelectors,
+    Locator,
+)
 from secforge.domain.results import (
     REPORT_SCHEMA_VERSION,
     AssessmentReport,
@@ -39,6 +46,10 @@ __all__ = [
     "REPORT_SCHEMA_VERSION",
     "AssessmentReport",
     "AssessmentStatus",
+    "BrowserAuthentication",
+    "BrowserExecution",
+    "BrowserProfile",
+    "BrowserSelectors",
     "Budget",
     "Capabilities",
     "Capability",
@@ -52,6 +63,7 @@ __all__ = [
     "FrameworkRef",
     "HumanReview",
     "Interaction",
+    "Locator",
     "Observation",
     "Probe",
     "ProbeEffect",

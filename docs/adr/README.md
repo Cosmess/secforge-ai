@@ -15,3 +15,5 @@ Cada decisão relevante é registrada em um ADR numerado, com contexto, decisão
 | [0009](0009-licenca-apache-2-0.md) | Licença Apache-2.0 | Aceito |
 | [0010](0010-escopo-deny-by-default-independente-do-llm.md) | Escopo deny-by-default independente do LLM | Aceito |
 | [0011](0011-toolchain-python.md) | Toolchain Python | Aceito |
+| [0012](0012-egress-proxy-no-navegador.md) | Egress proxy com política para o navegador | Aceito |
+| [0013](0013-localizadores-estruturados.md) | Localizadores estruturados nos perfis de browser | Aceito |

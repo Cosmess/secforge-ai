@@ -8,11 +8,11 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 **Última atualização:** 2026-12-15
 
-**Onde paramos:** M0 concluído e mergeado em `main` (PR #2). CI verde no GitHub: lint, tipos, 142 testes em Python 3.12 e 3.14, smoke test da CLI, pip-audit e gitleaks.
+**Onde paramos:** M1a (adaptador de browser) na branch `feat/m1-browser`, com PR para `main`. Localmente: 197 testes passam, incluindo os de browser com Chromium real. Falta o M1b: spike do Chromium em container (sandbox, seccomp, usuário não-root) com ADR próprio. O Docker Desktop do usuário está disponível.
 
-**Próximo passo:** M1 (browser) em `feat/m1-browser`. Começar pelo spike do Chromium em container (sandbox, seccomp, egress) com ADR próprio, conforme `ROADMAP.md`. O executor de rede do M1 deve usar `PolicyEngine.check_url` a cada navegação, redirect e subrequest, e conectar apenas aos IPs devolvidos em `Decision.resolved_ips`.
+**Próximo passo:** depois do merge do M1a, abrir `feat/m1-container` com o spike: imagem baseada na oficial do Playwright, rodar o laboratório com o canal browser dentro do container e medir com quais restrições (`--cap-drop ALL`, `no-new-privileges`, não-root, seccomp padrão) o Chromium sobe **com sandbox**. Registrar em ADR-0014. Depois disso o M1 está completo e o próximo é o M2.
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PR #1 (documentação) e PR #2 (M0) mergeadas. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 (docs), #2 (M0) e #3 (fix de evidências) mergeadas. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -26,7 +26,9 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 **Particularidades do ambiente (macOS):**
 - `gh` está em `/opt/homebrew/bin/gh`, autenticado como `Cosmess` (HTTPS, escopo `repo`); não está no PATH do shell do agente.
 - Python: usar `/opt/homebrew/bin/python3.14`. O `python3` do PATH pertence ao venv de outro projeto (`payhopinho`) e não deve ser usado.
-- `node` e `npm` em `/opt/homebrew/bin`; Docker 29.x disponível.
+- `node` e `npm` em `/opt/homebrew/bin`; Docker 29.x (Docker Desktop precisa estar aberto).
+- Chromium do Playwright instalado em `~/Library/Caches/ms-playwright` (`.venv/bin/playwright install chromium`). Testes de browser rodam localmente e são obrigatórios no CI (`SECFORGE_REQUIRE_BROWSER=1`).
+- Cuidado com o `.gitignore`: uma regra sem `/` inicial ignorou `src/secforge/evidence/` e o módulo não foi commitado (pego pelo CI). Sempre conferir `git status` e o CI, não só os testes locais.
 - `uv` não está instalado globalmente. Ferramentas do projeto: usar `.venv/bin/<ferramenta>` (ruff, mypy, pytest, secforge-ai). Para `uv lock`/`uv sync`, criar um venv descartável e `pip install uv==0.13.15` nele (o CI usa a mesma versão).
 - A proposta original (v1.0) não foi versionada; `docs/SPEC.md` (1.1) é a única fonte de requisitos e lista as mudanças em relação à 1.0.
 
@@ -36,7 +38,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 |---|---|---|
 | Fundação documental | Concluída | Documentos, ADRs e arquivos de comunidade; sem código |
 | M0 — Fundação | Concluído | PR #2; CI verde |
-| M1 — Browser | Não iniciado | |
+| M1 — Browser | Em andamento | M1a (adaptador, egress proxy, lab em rede) em PR; M1b (container) pendente |
 | M2 — Evaluation | Não iniciado | |
 | M3 — Plataforma local | Não iniciado | |
 | M4 — Multicanal | Não iniciado | |
@@ -89,6 +91,34 @@ Limitações conhecidas:
 - O catálogo referencia OWASP LLM **2025** (LLM07), cuja numeração é conhecida; a edição 2026 será conferida na fonte oficial no início do M2.
 - Detecção de canary cobre texto literal, normalizado e Base64; outras codificações (hex, ROT13, tradução) ficam para o M2.
 - O executor de rede que aplica a política às conexões reais ainda não existe; o M0 entrega a decisão (`check_url`) e os IPs fixados.
+
+### 2026-12-15 — M1a: adaptador de browser
+
+Entregue: `BrowserProfile` com localizadores estruturados, `BrowserAdapter` (Playwright 1.66, Chromium headless), `EgressProxy` com política por conexão, laboratório em rede (`secforge.lab.server`), executor de veredito comum aos canais, redação de evidências, `lab run --channel browser` e `lab serve`, ADR-0012 e ADR-0013.
+
+Spike de egress (Chromium 160 headless), com um servidor "de fora" contando requisições recebidas:
+
+| Camada | Resultado |
+|---|---|
+| Nenhuma (controle) | servidor de fora recebeu `/fetch-ip`, `/img-ip`, `/redir-ip`, `/ws-ip` |
+| Só `context.route` do Playwright | bloqueou fetch, imagem e WebSocket, mas **`/redir-ip` vazou** (a rota não vê saltos de redirect) |
+| Só `--host-resolver-rules` | bloqueou tudo, inclusive IP literal, mas não controla porta |
+| Egress proxy com política | 0 requisições no servidor de fora; bloqueou também redirect para outra porta do mesmo host e WebSockets via `CONNECT`; POST legítimo funcionou |
+
+Comandos e resultados (macOS arm64, Python 3.14.7):
+
+| Comando | Resultado |
+|---|---|
+| `.venv/bin/ruff check src tests` / `ruff format --check` | sem erros / `58 files already formatted` |
+| `.venv/bin/mypy` | `Success: no issues found in 58 source files` |
+| `.venv/bin/pytest -q` | `197 passed` (inclui 10 testes de browser com Chromium real) |
+| `secforge-ai lab run --channel browser --mode vulnerable` | PASS 1, FAIL 1, findings 1; saída 4; evidência com o canary capturado pelo browser |
+
+Limitações conhecidas:
+
+- O proxy decide por host, porta e IP; dentro de um túnel HTTPS aprovado, não vê caminhos.
+- Ainda não validado dentro de container (M1b).
+- Detecção de fim sem marcador usa estabilização do texto: pode encerrar cedo em respostas com pausas longas; o resultado nesse caso fica registrado como `completed` e deve ser revisado.
 
 ### Riscos e pendências conhecidos
 

@@ -4,6 +4,14 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado (M1a)
+
+- Adaptador de browser com Playwright (`--channel browser`), perfis com localizadores estruturados (`schemas/browser-profile.v1.json`).
+- Egress proxy que aplica a política de escopo a cada conexão do navegador, inclusive saltos de redirect e WebSockets, conectando só aos IPs aprovados.
+- Laboratório em rede (`secforge-ai lab serve`) com streaming simulado, marcador de conclusão e modos de teste.
+- Redação de e-mails, tokens, chaves, JWT, CPF e cabeçalhos de cookie nas observações.
+- Resposta incompleta sem canary vira `INCONCLUSIVE`; avaliação com lacunas é marcada como `partial`.
+
 ### Corrigido
 
 - `lab run` não grava evidências fora do diretório de saída nem quando `evidence/` é um symlink para outro lugar (defesa em profundidade além da validação de `EvidenceRef.uri`).

@@ -30,21 +30,26 @@ jobs:
           python-version: ${{ matrix.python }}
           enable-cache: true
       - name: Instalar dependências (lockfile)
-        run: uv sync --locked
+        run: uv sync --locked --all-extras
+      - name: Instalar Chromium do Playwright
+        run: uv run playwright install --with-deps chromium
       - name: Lint
         run: uv run ruff check src tests
       - name: Formatação
         run: uv run ruff format --check src tests
       - name: Tipos
         run: uv run mypy
-      - name: Testes
+      - name: Testes (incluindo browser, obrigatórios no CI)
         run: uv run pytest
+        env:
+          SECFORGE_REQUIRE_BROWSER: "1"
       - name: Smoke test da CLI
         run: |
           uv run secforge-ai --help
           uv run secforge-ai doctor
           uv run secforge-ai catalog list
           uv run secforge-ai lab validate
+          uv run secforge-ai lab run --channel browser --mode safe --output-dir reports/ci
           uv run secforge-ai schema export --check
 
   audit:

@@ -63,3 +63,14 @@ def test_yaml_is_only_loaded_safely() -> None:
         source = file.read_text(encoding="utf-8")
         for unsafe in ("yaml.load(", "yaml.unsafe_load", "yaml.full_load", "Loader=yaml.Loader"):
             assert unsafe not in source, f"{file.name} usa {unsafe}"
+
+
+def test_cli_does_not_import_playwright_eagerly() -> None:
+    """A instalação básica (sem o extra `browser`) precisa funcionar."""
+    import subprocess  # noqa: PLC0415
+
+    code = "import sys, secforge.cli.app; print('playwright' in sys.modules)"
+    out = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    )
+    assert out.stdout.strip() == "False"

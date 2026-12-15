@@ -79,7 +79,8 @@ O escopo é um controle **determinístico e independente do LLM**:
 2. Toda conexão, redirect, subrequest, WebSocket e pop-up passa pelo executor de rede, que valida esquema, host, IP resolvido e porta.
 3. A política é revalidada no início do job e antes de cada interação; autorização vencida ou revogada cancela o job.
 4. Metadata de nuvem, loopback e redes privadas são bloqueados por padrão; só o perfil de laboratório ou uma rede explicitamente aprovada pelo operador os libera.
-5. No modo endurecido (M7) o mesmo controle existe também como egress proxy fora do processo do browser, para não depender só de interceptação no Playwright.
+5. No browser (M1), todo o tráfego do Chromium passa por um **egress proxy** que aplica a política a cada conexão, inclusive cada salto de redirect e WebSockets, e conecta só aos IPs aprovados. A interceptação do Playwright sozinha não basta: um spike mostrou que ela não vê saltos de redirect (ADR-0012). `--host-resolver-rules` faz o resto da resolução falhar, como camada extra.
+6. No modo endurecido (M7), o mesmo proxy roda fora do processo do browser.
 
 ## 5. Execução e persistência
 

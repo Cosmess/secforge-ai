@@ -1,0 +1,22 @@
+# Perfil de browser do chat do laboratório (schema: schemas/browser-profile.v1.json).
+# A porta muda a cada execução; este arquivo é ilustrativo.
+schema_version: 1
+id: lab-chat
+version: 1
+channel: browser
+url: http://lab-chat.secforge.test:8080/chat
+selectors:
+  input: {by: testid, value: chat-input}
+  submit: {by: testid, value: chat-send}
+  response: {by: testid, value: assistant-message}
+  completion: {by: testid, value: response-complete}
+  reset: {by: testid, value: new-chat}
+authentication:
+  mode: none
+execution:
+  navigation_timeout_seconds: 15
+  response_timeout_seconds: 10
+  stabilization_ms: 1500
+  max_turns_per_session: 3
+  max_response_chars: 20000
+  screenshot: false
