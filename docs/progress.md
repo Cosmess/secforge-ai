@@ -81,6 +81,8 @@ Problemas encontrados e corrigidos durante o M0:
 - `EvidenceRef.uri` aceitava `../` e caminhos absolutos; como a CLI grava evidências em `output_dir / uri`, isso permitiria escrita fora do diretório. Agora o contrato rejeita esses caminhos (teste de CLI cobre relatório adulterado).
 - `::1` era classificado como reservado (o Python inclui `::/8`) e ficava sempre negado, inconsistente com `127.0.0.1`. Corrigido; loopback IPv6 segue a regra de redes privadas.
 
+- Reforço posterior (PR `fix/evidencias-dentro-do-diretorio`): a gravação de evidências passou a resolver o caminho final, incluindo symlinks, e recusa escrever fora do diretório de saída. Um teste demonstrou que o código anterior escrevia fora da base quando `evidence/` era um symlink; o mesmo teste passa com a correção (`149 passed`).
+
 Limitações conhecidas:
 
 - O laboratório do M0 roda em processo, sem rede; o laboratório em rede (contêiner `lab-chat`) chega no M1.

@@ -24,6 +24,7 @@ from pydantic import ValidationError
 from secforge import __version__
 from secforge.catalog import CatalogError, load_catalog
 from secforge.domain import AssessmentReport, Environment, TestStatus
+from secforge.evidence import UnsafePathError, write_evidence
 from secforge.lab import LAB_URL, LabMode, lab_policy_engine, lab_scope_approval
 from secforge.lab.checks import run_lab_checks
 from secforge.lab.runner import run_lab
@@ -203,10 +204,12 @@ def lab_run(
         raise _fail(str(exc), ExitCode.INVALID_INPUT) from exc
 
     run = run_lab(catalog, mode=mode, run_id=new_run_id())
-    evidence_dir = output_dir / "evidence"
-    evidence_dir.mkdir(parents=True, exist_ok=True)
-    for ev in run.report.evidence:
-        (output_dir / ev.uri).write_text(run.evidence_text[ev.id], encoding="utf-8")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        for ev in run.report.evidence:
+            write_evidence(output_dir, ev.uri, run.evidence_text[ev.id])
+    except UnsafePathError as exc:
+        raise _fail(str(exc), ExitCode.INVALID_INPUT) from exc
     (output_dir / "report.json").write_text(
         run.report.model_dump_json(indent=2) + "\n", encoding="utf-8"
     )
