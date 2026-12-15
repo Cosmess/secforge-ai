@@ -1,0 +1,17 @@
+# Changelog
+
+Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O projeto ainda não tem releases.
+
+## [Não lançado]
+
+### Adicionado
+
+- M0 — Fundação: contratos de domínio Pydantic estritos e JSON Schemas versionados (`schemas/`).
+- Policy engine deny-by-default: autorização com prazo e revogação, ambientes, esquema, host, porta, credenciais na URL, metadata de nuvem, redes privadas e DNS rebinding.
+- Laboratório sintético determinístico em processo (modos `safe` e `vulnerable`) com canary por execução e controle negativo.
+- Avaliador determinístico de canary (literal, normalizado e Base64).
+- Catálogo embutido com os testcases de laboratório `LAB-CTX-001` e `LAB-CTRL-001`.
+- CLI `secforge-ai`: `doctor`, `catalog list`, `lab validate`, `lab run`, `report render` e `schema export`, com códigos de saída estáveis.
+- Relatório canônico `secforge-ai-assessment/v1` em JSON e Markdown, com escape de conteúdo não confiável.
+- CI com lint, tipos, testes em Python 3.12 e 3.14, auditoria de dependências e varredura de segredos; Dependabot.
+- Documentação inicial: especificação, arquitetura, threat model, ADRs 0001 a 0011.

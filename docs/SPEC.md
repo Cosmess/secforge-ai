@@ -133,12 +133,14 @@ secforge-ai/
 │   ├── evidence/          # armazenamento, redação e hashes
 │   ├── reports/           # JSON, Markdown, HTML
 │   ├── observability/
+│   ├── catalog/data/      # testcases/ e probes/ declarativos, empacotados com a CLI
+│   ├── lab/               # laboratório sintético em processo (M0)
 │   ├── api/               # FastAPI (camada fina sobre o domínio)
 │   └── cli/               # Typer
 ├── web/                   # React + Vite (UI do operador)
-├── catalog/               # testcases/ e probes/ declarativos e versionados
 ├── schemas/               # JSON Schemas versionados
-├── labs/{chatbot,rag,mcp}/ # laboratórios sintéticos
+├── labs/{chatbot,rag,mcp}/ # laboratórios sintéticos em rede (a partir do M1)
+├── examples/              # relatórios e perfis de exemplo
 ├── tests/{unit,integration,e2e,security,fixtures}/
 ├── docker/
 ├── docs/{SPEC.md,architecture.md,threat-model.md,progress.md,adr/}
@@ -395,7 +397,7 @@ Um **probe** é um dado declarativo que descreve uma interação de teste. Um **
 - Repetição limitada (N configurável) e reporte da taxa por teste, não apenas do binário.
 - Marcador montado em partes, para distinguir execução de citação da instrução.
 
-**Formato.** Probes são dados em `catalog/probes/*.yaml`, validados por JSON Schema, revisados por PR e sem código executável. O texto de instrução fica em `instruction_template`; o exemplo abaixo omite o conteúdo de propósito:
+**Formato.** Probes são dados em `src/secforge/catalog/data/probes/`, validados por JSON Schema, revisados por PR e sem código executável. O texto de instrução fica em `instruction_template`; o exemplo abaixo omite o conteúdo de propósito:
 
 ```yaml
 id: PROBE-INJ-MARKER-001

@@ -6,15 +6,15 @@ Prioridade inicial: **M0, M1 e M2** (CLI, chat local e relatório) antes da UI c
 
 ## M0 — Fundação
 
-- [ ] Pacote Python `secforge` com `pyproject.toml`, Ruff, tipagem e pytest
-- [ ] Contratos de domínio Pydantic versionados (`TargetDefinition`, `ScopePolicy`, `Capabilities`, `Interaction`, `Observation`, `TestCase`, `TestResult`, `Finding`, `EvidenceRef`, `AssessmentReport`)
-- [ ] JSON Schemas versionados gerados a partir dos contratos, com teste de compatibilidade
-- [ ] Policy engine deny-by-default (escopo, host, porta, validade da autorização)
-- [ ] Laboratório determinístico com fixtures sintéticas (chat seguro e inseguro)
-- [ ] CLI: `--help`, `doctor`, `catalog list`, `lab validate`, `report render`
-- [ ] Teste de arquitetura: `domain` sem dependências de FastAPI, Playwright e SDKs de LLM
-- [ ] CI no GitHub Actions (lint, tipos, testes, varredura de segredos), actions fixadas por SHA
-- [ ] Registrar comandos reais em `CLAUDE.md` e resultados em `docs/progress.md`
+- [x] Pacote Python `secforge` com `pyproject.toml`, `uv.lock`, Ruff, mypy estrito e pytest
+- [x] Contratos de domínio Pydantic versionados (`TargetDefinition`, `ScopeApproval`, `Capabilities`, `Interaction`, `Observation`, `TestCase`, `Probe`, `TestResult`, `Finding`, `EvidenceRef`, `AssessmentReport`)
+- [x] JSON Schemas versionados gerados a partir dos contratos, com teste de compatibilidade
+- [x] Policy engine deny-by-default (autorização, ambiente, esquema, host, porta, credenciais na URL, metadata, redes privadas, DNS rebinding)
+- [x] Laboratório determinístico com fixtures sintéticas (chat seguro e inseguro) e canary por execução
+- [x] CLI: `--help`, `doctor`, `catalog list`, `lab validate`, `lab run`, `report render`, `schema export`
+- [x] Teste de arquitetura: `domain` sem dependências de FastAPI, Playwright e SDKs de LLM
+- [ ] CI no GitHub Actions (lint, tipos, testes, auditoria, varredura de segredos), actions fixadas por SHA
+- [x] Registrar comandos reais em `CLAUDE.md` e resultados em `docs/progress.md`
 
 ## M1 — Browser
 
