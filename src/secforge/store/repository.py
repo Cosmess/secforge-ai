@@ -227,6 +227,10 @@ class Store:
             row = self._get(s, TargetRow, target_id, "alvo")
             return TargetDefinition.model_validate(row.data)
 
+    def target_project(self, target_id: str) -> str:
+        with self._session() as s:
+            return self._get(s, TargetRow, target_id, "alvo").project_id
+
     def list_targets(self, project_id: str) -> list[TargetDefinition]:
         with self._session() as s:
             rows = s.scalars(

@@ -9,17 +9,19 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 **Última atualização:** 2026-12-15
 
 **Onde paramos:** M3 em andamento.
-- M3a (persistência, PR #9) foi mergeado.
-- M3b (API FastAPI, token, fila em processo, SSE; ADR-0021) está na branch `feat/m3-api`, com PR para `main`.
+- M3a (persistência, PR #9) e M3b (API e fila, PR #10) foram mergeados.
+- M3c (UI React + Vite, ADR-0022) está na branch `feat/m3-ui`, com PR para `main`.
 
-**Próximo passo:** M3c, a UI React + Vite servida pela API (ADR-0002), em `web/`:
-- telas mínimas do M3: primeiro acesso (token, `doctor`), projetos e alvos com selo de ambiente, autorização, plano com o que não roda e por quê, execução ao vivo (SSE via `fetch` com stream, já que o token vai no cabeçalho), resultados, findings com triagem e evidência como texto;
-- CSP já restrita na API (`script-src 'self'`): nada de inline nem `dangerouslySetInnerHTML`;
-- cliente gerado do OpenAPI (`/v1/openapi.json`).
+**Próximo passo:** M3d, que fecha o M3.
+- **Dockerfile:** estágio Node para o build da UI (`npm ci --ignore-scripts`, `npm run build`), copiado para a imagem com `SECFORGE_UI_DIR`. Instalar o extra `server`. `CMD serve` com `--host 0.0.0.0` dentro do container, volume `/data` (`SECFORGE_DATA_DIR`) e `--allowed-host` se preciso.
+- **compose:** porta publicada **só** em `127.0.0.1:3000:3000`.
+- **Backup e restauração:**
+  - `secforge-ai db backup` / `db restore`, com a API de backup do SQLite;
+  - o banco e o `secret.key` andam juntos, e o restore recusa chave incompatível (ADR-0019);
+  - o backup também inclui as evidências.
+- **Documentação:** `docker run` no README, e marcar o M3 como concluído no ROADMAP.
 
-Depois vem o M3d: imagem com `serve` como comando padrão, porta publicada em `127.0.0.1`, volume `/data`, backup e restauração do banco **e** da chave (ADR-0019).
-
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #9 mergeadas (M2 completo; M3a). O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #10 mergeadas (M2 completo; M3a e M3b). O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -33,6 +35,7 @@ Depois vem o M3d: imagem com `serve` como comando padrão, porta publicada em `1
 **Particularidades do ambiente (macOS):**
 - `gh` está em `/opt/homebrew/bin/gh`, autenticado como `Cosmess` (HTTPS, escopo `repo`); não está no PATH do shell do agente.
 - Python: usar `/opt/homebrew/bin/python3.14`. O `python3` do PATH pertence ao venv de outro projeto (`payhopinho`) e não deve ser usado.
+- UI: `web/` com Node 26 local (CI usa Node 24); `npm --prefix web ci && npm --prefix web run build` antes do pytest, senão o E2E da UI é pulado (no CI é obrigatório: `SECFORGE_REQUIRE_UI=1`).
 - `node` (v26) e `npm` em `/opt/homebrew/bin` (fora do PATH do agente: use `PATH=/opt/homebrew/bin:$PATH`, inclusive no `pytest`, senão o teste real do Promptfoo é pulado); Promptfoo 0.128.0 instalado no scratchpad da sessão anterior, reinstale com `npm install --prefix <dir> promptfoo@0.128.0` e exporte `SECFORGE_PROMPTFOO_BIN`; Docker 29.x (Docker Desktop precisa estar aberto).
 - Chromium do Playwright instalado em `~/Library/Caches/ms-playwright` (`.venv/bin/playwright install chromium`). Testes de browser rodam localmente e são obrigatórios no CI (`SECFORGE_REQUIRE_BROWSER=1`).
 - No CI, o `gitleaks` varre todos os commits da PR: dados sintéticos com formato de segredo (chave AWS, token) devem ser montados em tempo de execução nos testes, nunca escritos literalmente.
@@ -49,7 +52,7 @@ Depois vem o M3d: imagem com `serve` como comando padrão, porta publicada em `1
 | M0 — Fundação | Concluído | PR #2; CI verde |
 | M1 — Browser | Concluído | M1a (adaptador, egress proxy, lab em rede) e M1b (sandbox em container) |
 | M2 — Evaluation | Concluído | M2a, M2b e M2c (Promptfoo) |
-| M3 — Plataforma local | Em andamento | M3a (persistência) e M3b (API e fila); faltam UI e imagem |
+| M3 — Plataforma local | Em andamento | M3a (persistência), M3b (API e fila) e M3c (UI); falta a imagem (M3d) |
 | M4 — Multicanal | Não iniciado | |
 | M5 — Experiência e distribuição | Não iniciado | |
 | M6 — Assistência IA | Não iniciado | Opcional |
@@ -201,6 +204,29 @@ Fatos conferidos: npm `promptfoo` 0.128.0 (MIT); docs oficiais de telemetria, CL
 | `lab run --channel promptfoo --promptfoo-bin /nonexistent` | NOT_TESTED 4, PASS 0; saída 1 |
 
 Limitações: isolamento de processo e ambiente, não de rede; cada chamada `exec:` é sessão nova.
+
+### 2026-12-15 — M3c: interface web
+
+Entregue:
+- `web/` (React 19, Vite 8, Tailwind 4, TanStack Query, `openapi-fetch` com cliente gerado do OpenAPI).
+- As nove telas do M3: acesso, sistema, início, projeto, alvo com autorização, plano, avaliação ao vivo com relatório, finding com triagem e evidência, auditoria.
+- `/v1/system`, `/v1/findings/{id}/transitions`, `project_id` no alvo, páginas tipadas e `serve --ui-dir`.
+- Módulo `secforge.diagnostics`, compartilhado com o `doctor`.
+- ADR-0022.
+
+| Comando | Resultado |
+|---|---|
+| `pytest -q` (Chromium, Promptfoo e UI obrigatórios) | `340 passed` |
+| `npm run typecheck`; `npm test` | sem erros; `15 passed` (Vitest) |
+| `npm run build` | `index.html` sem script ou estilo inline; JS 334 kB (102 kB gzip) |
+| `npm audit` | `found 0 vulnerabilities` |
+| `npm run check:api`; `scripts/export_openapi.py --check` | em dia |
+| E2E no Chromium contra `serve` real (`tests/browser/test_ui_e2e.py`) | fluxo completo, sem erro de console nem violação de CSP |
+
+Conferido visualmente por capturas de tela:
+- plano com hash;
+- avaliação com limitações e cobertura antes dos resultados, falhas e findings separados;
+- finding com evidência em texto, triagem e histórico.
 
 ### 2026-12-15 — M3b: API local e fila
 

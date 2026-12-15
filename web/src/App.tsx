@@ -1,0 +1,41 @@
+import { Layout } from "./components/Layout";
+import { type Route, useRoute } from "./lib/router";
+import { getToken } from "./lib/token";
+import { AssessmentPage } from "./pages/Assessment";
+import { AuditPage } from "./pages/Audit";
+import { FindingPage } from "./pages/Finding";
+import { HomePage } from "./pages/Home";
+import { LoginPage } from "./pages/Login";
+import { NewAssessmentPage } from "./pages/NewAssessment";
+import { ProjectPage } from "./pages/Project";
+import { SystemPage } from "./pages/System";
+import { TargetPage } from "./pages/Target";
+
+function page(route: Route) {
+  switch (route.name) {
+    case "home":
+      return <HomePage />;
+    case "project":
+      return <ProjectPage id={route.id} />;
+    case "target":
+      return <TargetPage id={route.id} />;
+    case "new-assessment":
+      return <NewAssessmentPage targetId={route.targetId} />;
+    case "assessment":
+      return <AssessmentPage id={route.id} />;
+    case "finding":
+      return <FindingPage id={route.id} />;
+    case "audit":
+      return <AuditPage />;
+    case "system":
+      return <SystemPage />;
+    default:
+      return <p className="text-sm text-zinc-400">Página não encontrada.</p>;
+  }
+}
+
+export function App() {
+  const route = useRoute();
+  if (route.name === "login" || !getToken()) return <LoginPage />;
+  return <Layout>{page(route)}</Layout>;
+}

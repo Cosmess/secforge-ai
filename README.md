@@ -63,7 +63,31 @@ Para o canal browser, instale o extra e o Chromium: `uv sync --locked --all-extr
 
 ### Plataforma local (M3, em construção)
 
-Com o extra `server` (`uv sync --locked --all-extras` ou `pip install '.[server]'`), `secforge-ai serve` sobe a API REST em `http://127.0.0.1:3000/v1`, com a documentação OpenAPI em `/v1/docs`. Por ora, a plataforma executa só o laboratório (canais `inprocess`, `browser` e `promptfoo`). A UI chega na próxima entrega.
+Com o extra `server` (`uv sync --locked --all-extras` ou `pip install '.[server]'`), `secforge-ai serve` sobe a API REST em `http://127.0.0.1:3000/v1`, com a documentação OpenAPI em `/v1/docs`. Por ora, a plataforma executa só o laboratório (canais `inprocess`, `browser` e `promptfoo`).
+
+**Interface web** (React + Vite, servida pela própria API). Gere o build e aponte o `serve` para ele:
+
+```bash
+npm --prefix web ci && npm --prefix web run build      # Node 22.12+
+uv run secforge-ai serve --data-dir data --ui-dir web/dist
+# abra http://127.0.0.1:3000, cole o token mostrado no terminal e siga
+# "Sistema → Preparar avaliação do laboratório"
+```
+
+**Telas:**
+- primeiro acesso (token e diagnóstico);
+- projetos e alvos, com selo de ambiente;
+- escopo e autorização (registrar e revogar);
+- plano, com o que não executa e por quê, aprovado pelo hash;
+- execução ao vivo, com cancelamento;
+- limitações, cobertura e resultados, com falhas separadas de findings;
+- triagem com justificativa e histórico;
+- evidência como texto puro;
+- auditoria.
+
+Para desenvolver, rode `npm --prefix web run dev`, que encaminha `/v1` para a API em `127.0.0.1:3000`.
+
+Pela API, com `curl`:
 
 ```bash
 uv run secforge-ai serve --data-dir data        # mostra o token na primeira vez
@@ -101,7 +125,7 @@ curl -sNH "$H" localhost:3000/v1/assessments/<id>/events          # progresso ao
 | `secforge-ai lab serve --mode safe\|vulnerable` | Sobe o chat sintético em `127.0.0.1` para inspeção manual |
 | `secforge-ai report render <relatorio.json>` | Valida e renderiza um relatório `secforge-ai-assessment/v1` |
 | `secforge-ai schema export [--check]` | Gera ou confere os JSON Schemas dos contratos |
-| `secforge-ai serve [--data-dir DIR] [--port 3000]` | Sobe a API local em `127.0.0.1` e a fila de avaliações; na primeira vez, mostra o token de acesso |
+| `secforge-ai serve [--data-dir DIR] [--port 3000] [--ui-dir web/dist]` | Sobe a API local (e a interface, se o build for informado) em `127.0.0.1` e a fila de avaliações; na primeira vez, mostra o token de acesso |
 | `secforge-ai token rotate [--data-dir DIR]` | Revoga o token da API e emite outro |
 | `secforge-ai db upgrade\|status [--data-dir DIR]` | Cria, migra ou confere o banco SQLite da plataforma local (extra `server`; `SECFORGE_DATA_DIR`) |
 

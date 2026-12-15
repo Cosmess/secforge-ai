@@ -4,6 +4,21 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado (M3c)
+
+- Interface web (`web/`, React + Vite + Tailwind, servida pela API com `--ui-dir`). Telas:
+  - primeiro acesso, diagnóstico e teste de fumaça;
+  - projetos, alvos e autorizações;
+  - plano aprovado por hash;
+  - execução ao vivo e cancelamento;
+  - limitações, cobertura e resultados;
+  - findings com triagem e histórico;
+  - evidência como texto;
+  - auditoria.
+- Cliente TypeScript gerado do OpenAPI (`web/openapi.json`, `scripts/export_openapi.py`); token só na sessão da aba e no cabeçalho (ADR-0022).
+- API: `/v1/system` (diagnóstico), `/v1/findings/{id}/transitions`, `project_id` no alvo e respostas paginadas tipadas.
+- CI: job da interface (tipos, testes, build, `npm audit`) e E2E em Chromium contra `serve` real, sem violações de CSP.
+
 ### Adicionado (M3b)
 
 - `secforge-ai serve`: API REST local `/v1` (FastAPI) em `127.0.0.1:3000` com OpenAPI em `/v1/docs`. Inclui projetos, alvos, autorizações de escopo, prévia e criação de avaliações, resultados, findings com triagem, relatório JSON e Markdown, evidência, auditoria e segredos (ADR-0021).

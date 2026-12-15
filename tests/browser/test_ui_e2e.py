@@ -1,0 +1,116 @@
+"""Interface de ponta a ponta no Chromium, contra `secforge-ai serve` real (M3c).
+
+Exige o build da UI (`npm --prefix web run build`). Falha com qualquer erro de console,
+inclusive violação de CSP: a interface precisa funcionar sob `script-src 'self'`.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import socket
+import subprocess
+import sys
+import time
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+UI_DIR = ROOT / "web" / "dist"
+
+if not (UI_DIR / "index.html").is_file():
+    if os.environ.get("SECFORGE_REQUIRE_UI"):
+        raise RuntimeError("SECFORGE_REQUIRE_UI definido, mas web/dist não foi gerado")
+    pytest.skip("build da UI ausente (npm --prefix web run build)", allow_module_level=True)
+
+sync_api = pytest.importorskip("playwright.sync_api")
+pytestmark = pytest.mark.browser
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port: int = s.getsockname()[1]
+        return port
+
+
+@pytest.fixture
+def server(tmp_path: Path) -> Iterator[tuple[str, str]]:
+    port = _free_port()
+    stderr = tmp_path / "serve.err"
+    with stderr.open("w") as err:
+        proc = subprocess.Popen(  # noqa: S603 - argumentos fixos
+            [
+                sys.executable,
+                "-m",
+                "secforge.cli.app",
+                "serve",
+                "--data-dir",
+                str(tmp_path / "data"),
+                "--port",
+                str(port),
+                "--ui-dir",
+                str(UI_DIR),
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=err,
+        )
+    try:
+        base = f"http://127.0.0.1:{port}"
+        token = ""
+        for _ in range(100):
+            text = stderr.read_text()
+            match = re.search(r"guarde em local seguro\):\n\s+(\S+)", text)
+            if match and "Uvicorn running" in text:
+                token = match.group(1)
+                break
+            time.sleep(0.1)
+        assert token, stderr.read_text()
+        yield base, token
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
+
+
+def test_operator_flow_in_real_browser(server: tuple[str, str]) -> None:
+    base, token = server
+    expect = sync_api.expect
+    problems: list[str] = []
+    with sync_api.sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        page.on(
+            "console",
+            lambda m: (
+                problems.append(f"{m.type}: {m.text}") if m.type in {"error", "warning"} else None
+            ),
+        )
+        page.on("pageerror", lambda e: problems.append(f"pageerror: {e}"))
+
+        page.goto(base + "/")
+        page.get_by_label("Token da API").fill(token)
+        page.get_by_role("button", name="Entrar").click()
+        expect(page.get_by_text("pronto")).to_be_visible()
+
+        page.get_by_role("button", name="Preparar avaliação do laboratório").click()
+        page.get_by_label("Modo do laboratório").select_option("vulnerable")
+        page.get_by_role("button", name="Revisar plano").click()
+        expect(page.get_by_text("Testes (4 executam, 0 não)", exact=False)).to_be_visible()
+        page.get_by_role("button", name="Aprovar e executar").click()
+        expect(page.get_by_text("concluída")).to_be_visible(timeout=30_000)
+        expect(page.get_by_text("Cobertura por categoria")).to_be_visible()
+        expect(page.get_by_text("Findings (3)")).to_be_visible()
+
+        page.locator("a[href^='#/findings/']").first.click()
+        expect(page.get_by_test_id("evidence")).to_contain_text("controle negativo")
+        page.get_by_label("Novo estado").select_option("confirmed")
+        page.get_by_label("Justificativa").fill("reproduzido no laboratório")
+        page.get_by_role("button", name="Registrar decisão").click()
+        expect(page.get_by_text("“reproduzido no laboratório”")).to_be_visible()
+
+        page.get_by_role("button", name="Sair").click()
+        expect(page.get_by_role("heading", name="Primeiro acesso")).to_be_visible()
+        browser.close()
+    assert problems == []

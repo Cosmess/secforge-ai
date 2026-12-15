@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import json
 import platform
-import sys
 import time
 from datetime import UTC, datetime
 from enum import IntEnum, StrEnum
@@ -28,7 +27,7 @@ from secforge.adapters.base import BrowserSandboxError
 from secforge.catalog import Catalog, CatalogError, load_catalog
 from secforge.domain import AssessmentReport, Environment, TestStatus
 from secforge.evidence import UnsafePathError, write_evidence
-from secforge.lab import LAB_URL, LabChat, LabMode, lab_policy_engine, lab_scope_approval
+from secforge.lab import LabChat, LabMode
 from secforge.lab.checks import run_lab_checks
 from secforge.lab.runner import LabChannel, run_lab
 from secforge.reports import render_markdown
@@ -117,53 +116,15 @@ def _root(
 
 @app.command()
 def doctor() -> None:
-    """Diagnostica a instalação: Python, dependências, catálogo e política de escopo."""
-    checks: list[tuple[str, bool, str]] = []
+    """Diagnostica a instalação: Python, dependências, catálogo, política e extras."""
+    from secforge.diagnostics import run_checks  # noqa: PLC0415
 
-    py_ok = sys.version_info >= (3, 12)
-    checks.append(("Python >= 3.12", py_ok, platform.python_version()))
-
-    try:
-        import pydantic  # noqa: PLC0415
-        import yaml  # noqa: PLC0415
-
-        checks.append(
-            ("Dependências", True, f"pydantic {pydantic.VERSION}, pyyaml {yaml.__version__}")
-        )
-    except ImportError as exc:  # pragma: no cover - instalação quebrada
-        checks.append(("Dependências", False, str(exc)))
-
-    try:
-        catalog = load_catalog()
-        checks.append(
-            (
-                "Catálogo",
-                True,
-                f"v{catalog.version}: {len(catalog.testcases)} testcases, "
-                f"{len(catalog.probes)} probes",
-            )
-        )
-    except CatalogError as exc:
-        checks.append(("Catálogo", False, str(exc)))
-
-    engine = lab_policy_engine(extra_resolution={"example.com": ["93.184.215.14"]})
-    approval = lab_scope_approval()
-    lab_ok = engine.check_url(LAB_URL, approval).allowed
-    external_denied = not engine.check_url("https://example.com/", approval).allowed
-    checks.append(
-        (
-            "Política de escopo",
-            lab_ok and external_denied,
-            "laboratório permitido, destino externo negado"
-            if lab_ok and external_denied
-            else "comportamento inesperado da política",
-        )
-    )
-
-    for name, ok, detail in checks:
-        typer.echo(f"[{'OK' if ok else 'FALHA'}] {name}: {detail}")
+    checks = run_checks()
+    for check in checks:
+        label = "OK" if check.ok else ("FALHA" if check.required else "AVISO")
+        typer.echo(f"[{label}] {check.name}: {check.detail}")
     typer.echo(f"secforge-ai {__version__} em {platform.system()} {platform.machine()}")
-    if not all(ok for _, ok, _ in checks):
+    if not all(c.ok for c in checks if c.required):
         raise typer.Exit(int(ExitCode.CHECKS_FAILED))
 
 
@@ -496,6 +457,10 @@ def serve(
     promptfoo_bin: Annotated[
         str | None, typer.Option("--promptfoo-bin", envvar="SECFORGE_PROMPTFOO_BIN")
     ] = None,
+    ui_dir: Annotated[
+        Path | None,
+        typer.Option("--ui-dir", envvar="SECFORGE_UI_DIR", help="Build da interface (web/dist)."),
+    ] = None,
 ) -> None:
     """Sobe a API local e a fila de avaliações (ADR-0021)."""
     store = _open_store(data_dir)
@@ -524,6 +489,7 @@ def serve(
         allowed_hosts=frozenset(allowed_host or ()),
         promptfoo_bin=promptfoo_bin,
         browser_sandbox=browser_sandbox,
+        ui_dir=ui_dir,
     )
     typer.echo(f"SecForge AI em http://{host}:{port} (docs: /v1/docs)", err=True)
     uvicorn.run(

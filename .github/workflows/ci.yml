@@ -40,6 +40,10 @@ jobs:
         run: |
           npm install --no-fund --no-audit --prefix "$RUNNER_TEMP/promptfoo" promptfoo@0.128.0
           echo "SECFORGE_PROMPTFOO_BIN=$RUNNER_TEMP/promptfoo/node_modules/.bin/promptfoo" >> "$GITHUB_ENV"
+      - name: Build da interface (para o teste E2E)
+        run: |
+          npm --prefix web ci --ignore-scripts --no-audit --no-fund
+          npm --prefix web run build
       - name: Permitir user namespaces para o sandbox do Chromium (AppArmor do Ubuntu)
         run: |
           if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
@@ -56,6 +60,7 @@ jobs:
         env:
           SECFORGE_REQUIRE_BROWSER: "1"
           SECFORGE_REQUIRE_PROMPTFOO: "1"
+          SECFORGE_REQUIRE_UI: "1"
       - name: Smoke test da CLI
         run: |
           uv run secforge-ai --help
@@ -71,6 +76,32 @@ jobs:
           curl -fsS http://127.0.0.1:38080/v1/health
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:38080/v1/projects)" = 401
           kill %1
+
+  web:
+    name: Interface (web)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Dependências (lockfile, sem scripts de instalação)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Cliente da API em dia com web/openapi.json
+        run: npm run check:api
+      - name: Tipos
+        run: npm run typecheck
+      - name: Testes
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Auditoria de dependências
+        run: npm audit --audit-level=high
 
   container:
     name: Container (sandbox do Chromium)
