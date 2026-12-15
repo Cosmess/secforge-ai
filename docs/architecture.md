@@ -33,6 +33,7 @@ flowchart TD
 | Adaptadores | `secforge.adapters.*` | Falar com o alvo por um canal | domínio e um executor de rede injetado |
 | Engines | `secforge.engines.*` | Integrar Promptfoo, PyRIT e garak por processo isolado | domínio |
 | Evidência e relatório | `secforge.evidence`, `secforge.reports` | Redação, hash, armazenamento e exportação | domínio |
+| Persistência | `secforge.store` | SQLite, migrações, repositório, auditoria e segredos (extra `server`) | domínio, avaliação |
 | Interfaces | `secforge.api`, `secforge.cli`, `web/` | Entrada do operador | todas as anteriores |
 
 Regras verificadas por teste de arquitetura:
@@ -40,6 +41,7 @@ Regras verificadas por teste de arquitetura:
 - `secforge.domain` não importa FastAPI, Playwright, SDKs de LLM, SQLAlchemy nem clientes HTTP.
 - Adaptadores nunca recebem um cliente HTTP livre; recebem um **executor de rede** que consulta a política a cada conexão.
 - Interfaces são camadas finas; regra de negócio fica abaixo delas.
+- `secforge.assessment` não importa SQLAlchemy, Alembic nem FastAPI; a CLI básica não carrega o extra `server`.
 
 ## 3. Fluxo de uma avaliação
 
@@ -89,6 +91,26 @@ O escopo é um controle **determinístico e independente do LLM**:
 - **Persistência de jobs e checkpoints** permite retomar após reinício; após crash, uma interação ao alvo só é repetida se o estado for comprovadamente seguro.
 - **Progresso ao vivo** é mantido em memória e enviado por SSE; gravações no banco são em lote (por turno), nunca por token.
 - **Evidências** ficam em arquivos (`/data/evidence`), com hash, tamanho, tipo, nível de sanitização e TTL registrados no banco.
+- **Repositório único** (`secforge.store.Store`, ADR-0020): única porta de escrita. Cada transação grava o evento de auditoria junto. Escopo, idempotência, ciclo de vida da avaliação e triagem são aplicados ali, não na API.
+- **Segredos** cifrados com AES-256-GCM; a chave fica em `secret.key`, separada do banco (ADR-0019). O valor só sai para o executor.
+
+```mermaid
+stateDiagram-v2
+    [*] --> draft
+    draft --> planned
+    planned --> queued: aprovação do plano + escopo válido
+    planned --> expired
+    planned --> cancelled
+    queued --> running: escopo revalidado
+    queued --> cancelled
+    queued --> expired
+    running --> completed
+    running --> partial
+    running --> failed
+    running --> cancelling: cancelamento solicitado
+    cancelling --> cancelled: cancelamento efetivado
+    cancelling --> failed
+```
 
 ## 6. Catálogo, probes e avaliadores
 

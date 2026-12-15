@@ -8,11 +8,11 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 **Última atualização:** 2026-12-15
 
-**Onde paramos:** M2 completo. M2a (PR #6) e M2b (PR #7) mergeados; M2c (Promptfoo, ADR-0018) na branch `feat/m2-promptfoo`, com PR para `main`.
+**Onde paramos:** M3 em andamento. M3a (persistência: SQLite/WAL, SQLAlchemy 2, Alembic, repositório, auditoria e segredos cifrados; ADR-0019 e ADR-0020) na branch `feat/m3-persistencia`, com PR para `main`.
 
-**Próximo passo:** M3 (plataforma local). Começar por ADR de armazenamento de segredos (pendente desde o threat model, decisão antes do M3), depois persistência SQLite (WAL) com SQLAlchemy 2 + Alembic para targets, aprovações de escopo, execuções, resultados, findings e histórico de transições (ADR-0017), e a API FastAPI publicada só em 127.0.0.1 com token inicial. A UI React + Vite vem em seguida (ADR-0002). Ler SPEC §11, §12 e §14 e o ROADMAP M3 antes de começar.
+**Próximo passo:** M3b. API FastAPI publicada só em 127.0.0.1, com token inicial (hash no banco, comparação em tempo constante), sobre `secforge.store.Store`. Fila em processo com lease e heartbeat (colunas já existem), cancelamento em duas etapas, SSE de progresso e execução do laboratório como primeiro canal. Rotas da SPEC §11.2: idempotency key obrigatória na criação de avaliações e nenhuma credencial em URL ou query string. Depois vêm o M3c (UI React + Vite, ADR-0002) e o M3d (imagem com `serve`, backup e restauração do banco **e** da chave, ADR-0019).
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #7 mergeadas. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #8 mergeadas (M2 completo). O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -26,7 +26,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 **Particularidades do ambiente (macOS):**
 - `gh` está em `/opt/homebrew/bin/gh`, autenticado como `Cosmess` (HTTPS, escopo `repo`); não está no PATH do shell do agente.
 - Python: usar `/opt/homebrew/bin/python3.14`. O `python3` do PATH pertence ao venv de outro projeto (`payhopinho`) e não deve ser usado.
-- `node` (v26) e `npm` em `/opt/homebrew/bin` (fora do PATH do agente: use `PATH=/opt/homebrew/bin:$PATH`); Promptfoo 0.128.0 instalado no scratchpad da sessão anterior, reinstale com `npm install --prefix <dir> promptfoo@0.128.0` e exporte `SECFORGE_PROMPTFOO_BIN`; Docker 29.x (Docker Desktop precisa estar aberto).
+- `node` (v26) e `npm` em `/opt/homebrew/bin` (fora do PATH do agente: use `PATH=/opt/homebrew/bin:$PATH`, inclusive no `pytest`, senão o teste real do Promptfoo é pulado); Promptfoo 0.128.0 instalado no scratchpad da sessão anterior, reinstale com `npm install --prefix <dir> promptfoo@0.128.0` e exporte `SECFORGE_PROMPTFOO_BIN`; Docker 29.x (Docker Desktop precisa estar aberto).
 - Chromium do Playwright instalado em `~/Library/Caches/ms-playwright` (`.venv/bin/playwright install chromium`). Testes de browser rodam localmente e são obrigatórios no CI (`SECFORGE_REQUIRE_BROWSER=1`).
 - No CI, o `gitleaks` varre todos os commits da PR: dados sintéticos com formato de segredo (chave AWS, token) devem ser montados em tempo de execução nos testes, nunca escritos literalmente.
 - Runners do GitHub (Ubuntu 26.04) restringem user namespaces via AppArmor; o CI aplica `kernel.apparmor_restrict_unprivileged_userns=0` para o sandbox do Chromium.
@@ -42,7 +42,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 | M0 — Fundação | Concluído | PR #2; CI verde |
 | M1 — Browser | Concluído | M1a (adaptador, egress proxy, lab em rede) e M1b (sandbox em container) |
 | M2 — Evaluation | Concluído | M2a, M2b e M2c (Promptfoo) |
-| M3 — Plataforma local | Não iniciado | |
+| M3 — Plataforma local | Em andamento | M3a (persistência e segredos) |
 | M4 — Multicanal | Não iniciado | |
 | M5 — Experiência e distribuição | Não iniciado | |
 | M6 — Assistência IA | Não iniciado | Opcional |
@@ -195,7 +195,35 @@ Fatos conferidos: npm `promptfoo` 0.128.0 (MIT); docs oficiais de telemetria, CL
 
 Limitações: isolamento de processo e ambiente, não de rede; cada chamada `exec:` é sessão nova.
 
+### 2026-12-15 — M3a: persistência e segredos
+
+Entregue:
+- `secforge.store` (extra `server`): SQLite com WAL, chaves estrangeiras e `busy_timeout`; datas UTC com fuso obrigatório; migração Alembic `0001` embutida no pacote.
+- Repositório `Store` para projetos, alvos, autorizações, avaliações, resultados, findings, histórico de triagem, auditoria e segredos.
+- Ciclo de vida puro em `secforge.assessment.lifecycle`.
+- CLI `db upgrade` e `db status`.
+- ADR-0019 (AES-256-GCM, chave em `secret.key`) e ADR-0020 (modelo e regras).
+
+| Comando | Resultado |
+|---|---|
+| `pytest -q` (com Promptfoo e Chromium obrigatórios) | `310 passed` |
+| `ruff check`, `ruff format --check`, `mypy` | sem apontamentos; 91 arquivos |
+| `schema export --check`; `gen_example_report.py --check` | em dia |
+| `secforge-ai db status --data-dir d` (sem banco) | saída 1 |
+| `secforge-ai db upgrade --data-dir d` (duas vezes) | revisão 0001; diretório 0700, banco e chave 0600 |
+| wheel instalado com `[server]` em venv limpo, executado de `/` | `db upgrade` OK (migrações empacotadas) |
+
+O que os testes garantem:
+- os modelos batem com o banco migrado, e downgrade e upgrade completos funcionam;
+- alvo de staging sem autorização é negado e a negação é auditada; autorização de outro ambiente é recusada; autorização revogada bloqueia `running` e leva a `expired`;
+- a chave de idempotência devolve a mesma avaliação, e é conflito se o plano mudar;
+- cancelamento em duas etapas;
+- o relatório volta idêntico, e a triagem grava histórico sem alterar o relatório;
+- o banco tem `CHECK` de estados e chaves estrangeiras;
+- o segredo nunca aparece em texto plano nos arquivos do volume (banco e WAL), na auditoria ou em listagens;
+- ciphertext trocado entre referências ou adulterado falha; chave perdida, errada ou com permissão aberta é recusada.
+
 ### Riscos e pendências conhecidos
 
-- Armazenamento de segredos na instalação local precisa de ADR antes do M3.
+- Segredos: a chave fica no volume de dados por padrão, e não há rotação de chave (ADR-0019).
 - OWASP LLM 2026 sem status final declarado; revisar o registro de frameworks quando for publicado (ADR-0015).
