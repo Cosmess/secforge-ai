@@ -1,0 +1,116 @@
+"""Corpos de requisição e resposta da API v1. Estritos: campo desconhecido é 422."""
+
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from pydantic import Field, StringConstraints
+
+from secforge.domain import (
+    AssessmentState,
+    Channel,
+    Environment,
+    FindingState,
+    TestStatus,
+)
+from secforge.domain.base import AwareDatetime, Identifier, ShortText, StrictModel
+from secforge.domain.scope import Hostname, Port
+from secforge.lab.chat import LabMode
+from secforge.lab.runner import LabChannel
+from secforge.store.records import Actor, Justification
+
+
+class LabPlan(StrictModel):
+    """Plano de uma avaliação de laboratório. Canais reais chegam no M4."""
+
+    kind: Literal["lab"] = "lab"
+    channel: LabChannel = LabChannel.INPROCESS
+    mode: LabMode = LabMode.SAFE
+    not_applicable: dict[Identifier, ShortText] = Field(default_factory=dict, max_length=100)
+
+
+class CreateProject(StrictModel):
+    id: Identifier
+    name: ShortText
+    description: Annotated[str, StringConstraints(max_length=5000)] = ""
+
+
+class CreateTarget(StrictModel):
+    """Definição de alvo. Credenciais só por referência a um segredo já gravado."""
+
+    project_id: Identifier
+    id: Identifier
+    name: ShortText
+    channel: Channel
+    environment: Environment
+    base_url: Annotated[str, StringConstraints(min_length=1, max_length=2048)]
+    owner: ShortText
+    secret_refs: tuple[Identifier, ...] = ()
+
+
+class CreateScopeApproval(StrictModel):
+    id: Identifier
+    owner: ShortText
+    purpose: ShortText
+    environment: Environment
+    allowed_schemes: tuple[str, ...] = ("https",)
+    allowed_hosts: Annotated[tuple[Hostname, ...], Field(min_length=1, max_length=50)]
+    allowed_ports: tuple[Port, ...] = ()
+    allow_private_networks: bool = False
+    valid_from: AwareDatetime
+    valid_until: AwareDatetime
+
+
+class RevokeScopeApproval(StrictModel):
+    reason: ShortText
+
+
+class PlanPreviewRequest(StrictModel):
+    project_id: Identifier
+    target_id: Identifier
+    approval_id: Identifier | None = None
+    plan: LabPlan
+
+
+class PlannedTest(StrictModel):
+    test_id: Identifier
+    name: ShortText
+    will_run: bool
+    reason: ShortText | None = None
+
+
+class PlanPreview(StrictModel):
+    """O que será e o que não será testado, antes de qualquer interação (SPEC §12.1)."""
+
+    plan: LabPlan
+    plan_sha256: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+    tests: tuple[PlannedTest, ...]
+    limitations: tuple[ShortText, ...]
+
+
+class CreateAssessment(PlanPreviewRequest):
+    confirm_plan_sha256: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+    """Hash devolvido pela prévia: a aprovação humana se refere exatamente a este plano."""
+
+
+class ReviewFinding(StrictModel):
+    to: FindingState
+    justification: Justification
+    owner: ShortText | None = None
+    risk_expires_at: AwareDatetime | None = None
+
+
+class PutSecret(StrictModel):
+    value: Annotated[str, StringConstraints(min_length=1, max_length=16 * 1024)]
+    description: Annotated[str, StringConstraints(max_length=500)] = ""
+
+
+class AssessmentEvent(StrictModel):
+    """Evento de progresso enviado por SSE."""
+
+    type: Literal["state", "test.started", "test.finished"]
+    assessment_id: Identifier
+    state: AssessmentState | None = None
+    test_id: Identifier | None = None
+    status: TestStatus | None = None
+    actor: Actor | None = None

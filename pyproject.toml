@@ -36,7 +36,9 @@ browser = ["playwright>=1.66,<2"]
 server = [
     "alembic>=1.20,<2",
     "cryptography>=51,<52",
+    "fastapi>=0.168,<0.169",
     "sqlalchemy>=2.1,<2.2",
+    "uvicorn>=0.57,<0.58",
 ]
 
 [project.urls]
@@ -48,6 +50,7 @@ secforge-ai = "secforge.cli.app:main"
 
 [dependency-groups]
 dev = [
+    "httpx2>=2.18,<3",
     "mypy>=2.4,<3",
     "playwright>=1.66,<2",
     "pytest>=9.2,<10",

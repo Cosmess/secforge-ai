@@ -1,0 +1,505 @@
+"""API REST local `/v1` (SPEC §11.2, ADR-0021).
+
+Camada fina sobre `secforge.store.Store`: valida a entrada, chama o repositório e traduz
+erros em status HTTP. Regras de escopo, idempotência, ciclo de vida e triagem ficam no
+repositório. Rotas síncronas rodam no threadpool; só o SSE é assíncrono.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import secrets
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager, suppress
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Annotated, Any
+
+from fastapi import FastAPI, Header, HTTPException, Query, Request
+from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
+
+from secforge import __version__
+from secforge.api.progress import ProgressBus
+from secforge.api.schemas import (
+    CreateAssessment,
+    CreateProject,
+    CreateScopeApproval,
+    CreateTarget,
+    LabPlan,
+    PlannedTest,
+    PlanPreview,
+    PlanPreviewRequest,
+    PutSecret,
+    ReviewFinding,
+    RevokeScopeApproval,
+)
+from secforge.api.security import SecurityMiddleware
+from secforge.api.worker import AssessmentWorker
+from secforge.assessment.lifecycle import FINAL_STATES, LifecycleError
+from secforge.assessment.triage import TransitionError
+from secforge.catalog import Catalog
+from secforge.domain import (
+    AssessmentReport,
+    AssessmentState,
+    AuditEventType,
+    Capability,
+    Environment,
+    Finding,
+    FindingState,
+    ScopeApproval,
+    TargetDefinition,
+    TestResult,
+)
+from secforge.evidence import UnsafePathError
+from secforge.evidence.storage import contained_path
+from secforge.lab.runner import CHANNEL_LIMITATIONS, LabChannel
+from secforge.reports import render_markdown
+from secforge.store import (
+    Assessment,
+    AuditEvent,
+    ConflictError,
+    FindingTransition,
+    NotFoundError,
+    Project,
+    ScopeError,
+    SecretInfo,
+    Store,
+    plan_digest,
+)
+
+OPERATOR = "operator"
+"""Instalação local de um operador (SPEC §15): toda ação autenticada é atribuída a ele."""
+SSE_KEEPALIVE_SECONDS = 15.0
+MAX_PAGE = 500
+LOG = logging.getLogger("secforge.api")
+
+Clock = Callable[[], datetime]
+IdempotencyKey = Annotated[
+    str, Header(alias="Idempotency-Key", min_length=8, max_length=128, pattern=r"^[\w.:-]+$")
+]
+Limit = Annotated[int, Query(ge=1, le=MAX_PAGE)]
+Offset = Annotated[int, Query(ge=0)]
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _status_for(exc: Exception) -> int:
+    if isinstance(exc, NotFoundError):
+        return 404
+    if isinstance(exc, ScopeError):
+        return 403
+    return 409
+
+
+def _preview(catalog: Catalog, target: TargetDefinition, plan: LabPlan) -> PlanPreview:
+    if target.environment is not Environment.LAB:
+        raise HTTPException(
+            422, "a plataforma executa só o laboratório por enquanto; canais reais chegam no M4"
+        )
+    ids = {tc.id for tc in catalog.testcases}
+    unknown = sorted(set(plan.not_applicable) - ids)
+    if unknown:
+        raise HTTPException(422, f"testcases inexistentes em not_applicable: {unknown}")
+    tests: list[PlannedTest] = []
+    for tc in catalog.testcases:
+        reason: str | None = None
+        if tc.allowed_environment is not Environment.LAB:
+            reason = "testcase não pertence ao laboratório"
+        elif tc.id in plan.not_applicable:
+            reason = f"não aplicável: {plan.not_applicable[tc.id]}"
+        elif (
+            plan.channel is LabChannel.PROMPTFOO
+            and Capability.TOOL_CALLS in tc.required_capabilities
+        ):
+            reason = "o canal promptfoo não observa chamadas de ferramenta"
+        tests.append(
+            PlannedTest(test_id=tc.id, name=tc.name, will_run=reason is None, reason=reason)
+        )
+    plan_json = plan.model_dump(mode="json")
+    return PlanPreview(
+        plan=plan,
+        plan_sha256=plan_digest(plan_json),
+        tests=tuple(tests),
+        limitations=CHANNEL_LIMITATIONS[plan.channel],
+    )
+
+
+def create_app(
+    store: Store,
+    catalog: Catalog,
+    data_dir: Path,
+    *,
+    allowed_hosts: frozenset[str] = frozenset(),
+    promptfoo_bin: str | None = None,
+    browser_sandbox: bool = True,
+    run_worker: bool = True,
+    clock: Clock = _now,
+) -> FastAPI:
+    evidence_dir = data_dir / "evidence"
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        bus = ProgressBus(asyncio.get_running_loop())
+        worker = AssessmentWorker(
+            store,
+            catalog,
+            evidence_dir,
+            bus,
+            promptfoo_bin=promptfoo_bin,
+            browser_sandbox=browser_sandbox,
+            clock=clock,
+        )
+        app.state.bus, app.state.worker = bus, worker
+        task = asyncio.create_task(worker.run_forever()) if run_worker else None
+        try:
+            yield
+        finally:
+            if task is not None:
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
+
+    app = FastAPI(
+        title="SecForge AI",
+        version=__version__,
+        lifespan=lifespan,
+        docs_url="/v1/docs",
+        redoc_url=None,
+        openapi_url="/v1/openapi.json",
+    )
+    app.add_middleware(SecurityMiddleware, store=store, allowed_hosts=allowed_hosts)
+
+    @app.exception_handler(NotFoundError)
+    @app.exception_handler(ConflictError)
+    @app.exception_handler(ScopeError)
+    @app.exception_handler(LifecycleError)
+    @app.exception_handler(TransitionError)
+    async def _domain_error(_request: Request, exc: Exception) -> JSONResponse:
+        return JSONResponse({"detail": str(exc)}, status_code=_status_for(exc))
+
+    ctx = _Context(store, catalog, clock, evidence_dir)
+    _routes_catalog(app, ctx)
+    _routes_projects(app, ctx)
+    _routes_assessments(app, ctx)
+    _routes_assessment_outputs(app, ctx)
+    _routes_findings(app, ctx)
+    _routes_evidence(app, ctx)
+    _routes_admin(app, ctx)
+    return app
+
+
+@dataclass(frozen=True)
+class _Context:
+    store: Store
+    catalog: Catalog
+    clock: Clock
+    evidence_dir: Path
+
+
+def worker(request: Request) -> AssessmentWorker:
+    w: AssessmentWorker = request.app.state.worker
+    return w
+
+
+def _routes_catalog(app: FastAPI, ctx: _Context) -> None:
+    """Saúde e catálogo."""
+    catalog = ctx.catalog
+
+    @app.get("/v1/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok", "version": __version__}
+
+    @app.get("/v1/catalogs")
+    def catalogs() -> dict[str, Any]:
+        return {
+            "version": catalog.version,
+            "frameworks": [
+                {
+                    "framework": f.framework,
+                    "name": f.name,
+                    "editions": [e.edition for e in f.editions],
+                }
+                for f in catalog.frameworks
+            ],
+            "testcases": [
+                {
+                    "id": tc.id,
+                    "name": tc.name,
+                    "severity": tc.severity,
+                    "environment": tc.allowed_environment,
+                    "required_capabilities": sorted(tc.required_capabilities),
+                    "framework_refs": [r.model_dump(mode="json") for r in tc.framework_refs],
+                }
+                for tc in catalog.testcases
+            ],
+        }
+
+
+def _routes_projects(app: FastAPI, ctx: _Context) -> None:
+    """Projetos, alvos e escopo."""
+    store, clock = ctx.store, ctx.clock
+
+    @app.post("/v1/projects", status_code=201)
+    def create_project(body: CreateProject) -> Project:
+        project = Project(**body.model_dump(), created_at=clock())
+        return store.create_project(project, actor=OPERATOR)
+
+    @app.get("/v1/projects")
+    def list_projects() -> list[Project]:
+        return store.list_projects()
+
+    @app.post("/v1/targets", status_code=201)
+    def create_target(body: CreateTarget) -> TargetDefinition:
+        data = body.model_dump()
+        project_id = data.pop("project_id")
+        known = {s.ref for s in store.list_secrets()}
+        missing = sorted(set(body.secret_refs) - known)
+        if missing:
+            raise HTTPException(422, f"referências de segredo inexistentes: {missing}")
+        target = TargetDefinition.model_validate(data)
+        return store.create_target(project_id, target, at=clock(), actor=OPERATOR)
+
+    @app.get("/v1/projects/{project_id}/targets")
+    def list_targets(project_id: str) -> list[TargetDefinition]:
+        return store.list_targets(project_id)
+
+    @app.get("/v1/targets/{target_id}")
+    def get_target(target_id: str) -> TargetDefinition:
+        return store.get_target(target_id)
+
+    @app.post("/v1/targets/{target_id}/scope-approvals", status_code=201)
+    def add_scope_approval(target_id: str, body: CreateScopeApproval) -> ScopeApproval:
+        approval = ScopeApproval.model_validate({**body.model_dump(), "target_id": target_id})
+        return store.add_scope_approval(approval, at=clock(), actor=OPERATOR)
+
+    @app.get("/v1/targets/{target_id}/scope-approvals")
+    def list_scope_approvals(target_id: str) -> list[ScopeApproval]:
+        store.get_target(target_id)
+        return store.list_scope_approvals(target_id)
+
+    @app.post("/v1/scope-approvals/{approval_id}/revoke")
+    def revoke_scope_approval(approval_id: str, body: RevokeScopeApproval) -> ScopeApproval:
+        return store.revoke_scope_approval(
+            approval_id, at=clock(), actor=OPERATOR, reason=body.reason
+        )
+
+
+def _routes_assessments(app: FastAPI, ctx: _Context) -> None:
+    """Avaliações."""
+    store, catalog, clock = ctx.store, ctx.catalog, ctx.clock
+
+    @app.post("/v1/assessments/plan")
+    def plan_assessment(body: PlanPreviewRequest) -> PlanPreview:
+        target = store.get_target(body.target_id)
+        return _preview(catalog, target, body.plan)
+
+    @app.post("/v1/assessments", status_code=202)
+    def create_assessment(
+        body: CreateAssessment, request: Request, idempotency_key: IdempotencyKey
+    ) -> Assessment:
+        """Cria e enfileira. `confirm_plan_sha256` é a aprovação humana do plano exibido."""
+        preview = _preview(catalog, store.get_target(body.target_id), body.plan)
+        if body.confirm_plan_sha256 != preview.plan_sha256:
+            raise HTTPException(409, "o plano mudou desde a prévia; revise e confirme de novo")
+        at = clock()
+        assessment, created = store.create_assessment(
+            assessment_id=f"lab-{secrets.token_hex(6)}",
+            project_id=body.project_id,
+            target_id=body.target_id,
+            approval_id=body.approval_id,
+            plan=preview.plan.model_dump(mode="json"),
+            idempotency_key=idempotency_key,
+            at=at,
+            actor=OPERATOR,
+        )
+        if created:
+            assessment = store.transition_assessment(
+                assessment.id, AssessmentState.QUEUED, at=at, actor=OPERATOR
+            )
+            worker(request).publish_state(assessment, OPERATOR)
+            worker(request).wake()
+        return assessment
+
+    @app.get("/v1/assessments")
+    def list_assessments(target_id: str | None = None, limit: Limit = 100) -> list[Assessment]:
+        return store.list_assessments(target_id=target_id, limit=limit)
+
+    @app.get("/v1/assessments/{assessment_id}")
+    def get_assessment(assessment_id: str) -> Assessment:
+        return store.get_assessment(assessment_id)
+
+    @app.post("/v1/assessments/{assessment_id}/cancel", status_code=202)
+    def cancel_assessment(assessment_id: str, request: Request) -> Assessment:
+        """Fora de execução cancela na hora; em execução fica `cancelling` até o executor parar."""
+        assessment = store.request_cancel(assessment_id, at=clock(), actor=OPERATOR)
+        worker(request).publish_state(assessment, OPERATOR)
+        return assessment
+
+
+def _routes_assessment_outputs(app: FastAPI, ctx: _Context) -> None:
+    """Resultados, findings, relatório e progresso de uma avaliação."""
+    store = ctx.store
+
+    @app.get("/v1/assessments/{assessment_id}/results")
+    def list_results(assessment_id: str, limit: Limit = 100, offset: Offset = 0) -> Any:
+        store.get_assessment(assessment_id)
+        results = store.list_results(assessment_id)
+        return _page(results, limit, offset)
+
+    @app.get("/v1/assessments/{assessment_id}/findings")
+    def list_assessment_findings(
+        assessment_id: str,
+        state: FindingState | None = None,
+        limit: Limit = 100,
+        offset: Offset = 0,
+    ) -> Any:
+        store.get_assessment(assessment_id)
+        return _page(store.list_findings(assessment_id=assessment_id, state=state), limit, offset)
+
+    @app.get("/v1/assessments/{assessment_id}/report")
+    def get_report(assessment_id: str) -> AssessmentReport:
+        report = store.get_report(assessment_id)
+        if report is None:
+            raise HTTPException(404, "a avaliação ainda não tem relatório")
+        return report
+
+    @app.get("/v1/assessments/{assessment_id}/report.md", response_class=PlainTextResponse)
+    def get_report_markdown(assessment_id: str) -> PlainTextResponse:
+        report = get_report(assessment_id)
+        return PlainTextResponse(render_markdown(report), media_type="text/markdown")
+
+    @app.get("/v1/assessments/{assessment_id}/events")
+    async def assessment_events(assessment_id: str, request: Request) -> StreamingResponse:
+        """Progresso por SSE: histórico recente, estado atual e, se ativa, eventos ao vivo.
+
+        O cliente envia o token no cabeçalho (fetch com stream), nunca na URL.
+        """
+        await asyncio.to_thread(store.get_assessment, assessment_id)  # 404 antes de assinar
+        bus: ProgressBus = request.app.state.bus
+        history, queue = bus.subscribe(assessment_id)
+        # Lido depois de assinar: o estado enviado nunca é mais antigo que o histórico.
+        current = await asyncio.to_thread(store.get_assessment, assessment_id)
+
+        async def stream() -> AsyncIterator[str]:
+            try:
+                for event in history:  # eventos recentes (em memória; somem no reinício)
+                    yield _sse(event)
+                state = {"type": "state", "assessment_id": current.id, "state": current.state}
+                yield _sse(state)  # o último evento de estado é sempre o vigente
+                if current.state in FINAL_STATES:
+                    return
+                while not await request.is_disconnected():
+                    try:
+                        event = await asyncio.wait_for(queue.get(), SSE_KEEPALIVE_SECONDS)
+                    except TimeoutError:
+                        yield ": keepalive\n\n"
+                        continue
+                    yield _sse(event)
+                    if event.get("type") == "state" and event.get("state") in FINAL_STATES:
+                        return
+            finally:
+                bus.unsubscribe(assessment_id, queue)
+
+        return StreamingResponse(
+            stream(),
+            media_type="text/event-stream",
+            headers={"X-Accel-Buffering": "no"},
+        )
+
+
+def _routes_findings(app: FastAPI, ctx: _Context) -> None:
+    """Findings."""
+    store, clock = ctx.store, ctx.clock
+
+    @app.get("/v1/findings")
+    def list_findings(
+        state: FindingState | None = None, limit: Limit = 100, offset: Offset = 0
+    ) -> Any:
+        return _page(store.list_findings(state=state), limit, offset)
+
+    @app.get("/v1/findings/{finding_id}")
+    def get_finding(finding_id: str) -> Finding:
+        return store.get_finding(finding_id)
+
+    @app.post("/v1/findings/{finding_id}/reviews")
+    def review_finding(finding_id: str, body: ReviewFinding) -> Finding:
+        return store.review_finding(
+            finding_id,
+            body.to,
+            at=clock(),
+            actor=OPERATOR,
+            justification=body.justification,
+            owner=body.owner,
+            risk_expires_at=body.risk_expires_at,
+        )
+
+    @app.get("/v1/findings/{finding_id}/history")
+    def finding_history(finding_id: str) -> list[FindingTransition]:
+        return store.finding_history(finding_id)
+
+
+def _routes_evidence(app: FastAPI, ctx: _Context) -> None:
+    """Evidência."""
+    store, evidence_dir = ctx.store, ctx.evidence_dir
+
+    @app.get("/v1/evidence/{evidence_id}", response_class=PlainTextResponse)
+    def get_evidence(evidence_id: str) -> PlainTextResponse:
+        """Evidência sanitizada como texto puro; nunca renderizada como HTML."""
+        assessment_id, ref = store.get_evidence(evidence_id)
+        try:
+            path = contained_path(evidence_dir / assessment_id, ref.uri)
+        except UnsafePathError as exc:
+            raise HTTPException(404, "evidência indisponível") from exc
+        if not path.is_file():
+            raise HTTPException(404, "arquivo da evidência não encontrado (expirado ou removido)")
+        return PlainTextResponse(
+            path.read_text(encoding="utf-8"),
+            headers={
+                "Content-Security-Policy": "default-src 'none'; sandbox",
+                "Content-Disposition": "inline",
+                "X-Evidence-SHA256": ref.sha256,
+            },
+        )
+
+
+def _routes_admin(app: FastAPI, ctx: _Context) -> None:
+    """Auditoria e segredos."""
+    store, clock = ctx.store, ctx.clock
+
+    @app.get("/v1/audit")
+    def list_audit(kind: AuditEventType | None = None, limit: Limit = 200) -> list[AuditEvent]:
+        return store.list_audit(kind=kind, limit=limit)
+
+    @app.get("/v1/secrets")
+    def list_secrets() -> list[SecretInfo]:
+        return store.list_secrets()
+
+    @app.put("/v1/secrets/{ref}", status_code=201)
+    def put_secret(ref: str, body: PutSecret) -> SecretInfo:
+        """Somente escrita: o valor nunca volta em nenhuma resposta (ADR-0019)."""
+        return store.put_secret(
+            ref, body.value, at=clock(), actor=OPERATOR, description=body.description
+        )
+
+    @app.delete("/v1/secrets/{ref}", status_code=204)
+    def delete_secret(ref: str) -> None:
+        store.delete_secret(ref, at=clock(), actor=OPERATOR)
+
+
+def _page[T: (TestResult, Finding)](items: list[T], limit: int, offset: int) -> dict[str, Any]:
+    window = items[offset : offset + limit]
+    return {
+        "total": len(items),
+        "limit": limit,
+        "offset": offset,
+        "items": [i.model_dump(mode="json") for i in window],
+    }
+
+
+def _sse(event: dict[str, Any]) -> str:
+    return f"data: {json.dumps(event, default=str, ensure_ascii=False)}\n\n"
