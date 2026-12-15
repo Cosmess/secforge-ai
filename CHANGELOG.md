@@ -4,6 +4,17 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado (M3b)
+
+- `secforge-ai serve`: API REST local `/v1` (FastAPI) em `127.0.0.1:3000` com OpenAPI em `/v1/docs`. Inclui projetos, alvos, autorizações de escopo, prévia e criação de avaliações, resultados, findings com triagem, relatório JSON e Markdown, evidência, auditoria e segredos (ADR-0021).
+- Proteções da API:
+  - token Bearer (só o hash no banco) e `secforge-ai token rotate`;
+  - `Host` em allowlist contra DNS rebinding;
+  - escrita de outra origem recusada;
+  - limite de corpo e CSP restrita.
+- Fila em processo com lease, escopo revalidado entre testes, cancelamento cooperativo em duas etapas e recuperação após reinício sem repetir interações.
+- Progresso ao vivo por SSE.
+
 ### Adicionado (M3a)
 
 - Persistência local (`secforge.store`, extra `server`): SQLite em WAL com SQLAlchemy 2 e migrações Alembic embutidas; projetos, alvos, autorizações de escopo, avaliações, resultados, findings com histórico de triagem e auditoria (ADR-0020).

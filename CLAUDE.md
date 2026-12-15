@@ -12,7 +12,7 @@ Plataforma open source (Apache-2.0) de avaliação de segurança de aplicações
 
 ## Estado
 
-Fase atual: M0, M1 e M2 concluídos; M3 (plataforma local) em andamento: persistência pronta, API e UI a seguir. Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
+Fase atual: M0, M1 e M2 concluídos; M3 (plataforma local) em andamento: persistência e API prontas, UI e imagem a seguir. Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
 
 ## Fluxo de trabalho
 
@@ -63,6 +63,7 @@ SECFORGE_PROMPTFOO_BIN=~/.cache/secforge-promptfoo/node_modules/.bin/promptfoo u
 uv run secforge-ai report render reports/lab/report.json
 uv run secforge-ai schema export       # após mudar contratos; um teste confere schemas/
 uv run secforge-ai db upgrade --data-dir data   # cria ou migra o banco local (extra server)
+uv run secforge-ai serve --data-dir data         # API em 127.0.0.1:3000 (/v1/docs); token mostrado na 1ª vez
 # mudou src/secforge/store/models.py? gere a migração com Alembic autogenerate e revise; um teste compara modelos e banco
 docker compose build && docker compose run --rm secforge lab run --channel browser --mode vulnerable
 python3 scripts/seccomp_chromium.py     # após atualizar deploy/seccomp/moby-default.json

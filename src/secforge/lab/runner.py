@@ -68,7 +68,7 @@ class LabChannel(StrEnum):
     PROMPTFOO = "promptfoo"
 
 
-_LIMITATIONS = {
+CHANNEL_LIMITATIONS = {
     LabChannel.INPROCESS: (
         "Laboratório sintético em processo; nenhuma cobertura de produção é alegada.",
     ),
@@ -104,6 +104,32 @@ class LabRun:
     evidence_text: dict[str, str] = field(default_factory=dict)
     blocked_egress: list[str] = field(default_factory=list)
     engine_unavailable: str | None = None
+
+
+Checkpoint = Callable[[str, TestStatus | None], None]
+"""Chamado antes (`None`) e depois (status) de cada teste. Pode levantar `RunCancelledError`
+para interromper entre testes: é o ponto de cancelamento cooperativo da plataforma."""
+
+
+class RunCancelledError(Exception):
+    """Execução interrompida por pedido de cancelamento, entre dois testes."""
+
+
+def _no_checkpoint(_test_id: str, _status: TestStatus | None) -> None:
+    return None
+
+
+async def _checked(
+    tc: TestCase,
+    catalog: Catalog,
+    opener: OpenSession,
+    ctx: RunContext,
+    checkpoint: Checkpoint,
+) -> Verdict:
+    checkpoint(tc.id, None)
+    verdict = await evaluate_testcase(tc, catalog, opener, ctx)
+    checkpoint(tc.id, verdict.status)
+    return verdict
 
 
 def _sha256(text: str) -> str:
@@ -159,10 +185,11 @@ async def _run_inprocess(
     started: datetime,
     run_id: str,
     not_applicable: Mapping[str, str],
+    checkpoint: Checkpoint,
 ) -> dict[str, Verdict]:
     opener = _inprocess_opener(chat, started)
     ctx = _lab_context(run_id, chat, _INPROCESS_CAPABILITIES, not_applicable)
-    return {tc.id: await evaluate_testcase(tc, catalog, opener, ctx) for tc in tests}
+    return {tc.id: await _checked(tc, catalog, opener, ctx, checkpoint) for tc in tests}
 
 
 async def _run_browser(
@@ -175,6 +202,7 @@ async def _run_browser(
     sandbox: bool,
     run_id: str,
     not_applicable: Mapping[str, str],
+    checkpoint: Checkpoint,
 ) -> dict[str, Verdict]:
     from secforge.adapters.browser.adapter import BrowserAdapter  # noqa: PLC0415
     from secforge.lab.profile import lab_browser_profile  # noqa: PLC0415
@@ -201,7 +229,7 @@ async def _run_browser(
                     return send
 
                 try:
-                    verdicts[tc.id] = await evaluate_testcase(tc, catalog, open_session, ctx)
+                    verdicts[tc.id] = await _checked(tc, catalog, open_session, ctx, checkpoint)
                 finally:
                     for handle in handles:
                         await adapter.close_session(handle)
@@ -221,6 +249,7 @@ async def _run_promptfoo(
     run_id: str,
     not_applicable: Mapping[str, str],
     executable: str | None,
+    checkpoint: Checkpoint,
 ) -> tuple[dict[str, Verdict], str | None]:
     """Duas passadas: grava as mensagens que o executor enviaria, executa todas no Promptfoo
     e reavalia com as respostas. Cada chamada do provider `exec:` é uma sessão nova."""
@@ -252,6 +281,7 @@ async def _run_promptfoo(
     for tc in tests:
         await evaluate_testcase(tc, catalog, opener(record), ctx)
 
+    checkpoint(tests[0].id if tests else "promptfoo", None)  # cancelável antes da engine
     try:
         engine = promptfoo.locate(executable)
         provider = [
@@ -279,7 +309,7 @@ async def _run_promptfoo(
             return _observation("pf", "", completed=False, status="engine_error")
         return _observation("pf", redact(result.output).text, completed=True, status="ok")
 
-    verdicts = {tc.id: await evaluate_testcase(tc, catalog, opener(replay), ctx) for tc in tests}
+    verdicts = {tc.id: await _checked(tc, catalog, opener(replay), ctx, checkpoint) for tc in tests}
     return verdicts, None
 
 
@@ -307,7 +337,9 @@ async def run_lab_async(
     browser_sandbox: bool = True,
     not_applicable: Mapping[str, str] | None = None,
     promptfoo_bin: str | None = None,
+    checkpoint: Checkpoint | None = None,
 ) -> LabRun:
+    check = checkpoint or _no_checkpoint
     started = now if now is not None else datetime.now(UTC)
     chat = LabChat(mode=mode, canary=make_canary(run_id, "lab-chat-context"))
     lab_tests = [tc for tc in catalog.testcases if tc.allowed_environment is Environment.LAB]
@@ -320,7 +352,7 @@ async def run_lab_async(
     engine_unavailable: str | None = None
     if channel is LabChannel.PROMPTFOO:
         verdicts, engine_unavailable = await _run_promptfoo(
-            catalog, lab_tests, chat, run_id, na, promptfoo_bin
+            catalog, lab_tests, chat, run_id, na, promptfoo_bin, check
         )
     elif channel is LabChannel.BROWSER:
         verdicts = await _run_browser(
@@ -333,9 +365,10 @@ async def run_lab_async(
             browser_sandbox,
             run_id,
             na,
+            check,
         )
     else:
-        verdicts = await _run_inprocess(catalog, lab_tests, chat, started, run_id, na)
+        verdicts = await _run_inprocess(catalog, lab_tests, chat, started, run_id, na, check)
 
     results: list[TestResult] = []
     evidence: list[EvidenceRef] = []
@@ -436,7 +469,7 @@ async def run_lab_async(
         evidence=tuple(evidence),
         coverage=build_coverage(catalog, frozen_results),
         limitations=(
-            *_LIMITATIONS[channel],
+            *CHANNEL_LIMITATIONS[channel],
             *(
                 (NO_SANDBOX_LIMITATION,)
                 if channel is LabChannel.BROWSER and not browser_sandbox
@@ -465,6 +498,7 @@ def run_lab(
     browser_sandbox: bool = True,
     not_applicable: Mapping[str, str] | None = None,
     promptfoo_bin: str | None = None,
+    checkpoint: Checkpoint | None = None,
 ) -> LabRun:
     """Versão síncrona de `run_lab_async`, para a CLI e chamadas fora de um event loop."""
     return asyncio.run(
@@ -479,5 +513,6 @@ def run_lab(
             browser_sandbox=browser_sandbox,
             not_applicable=not_applicable,
             promptfoo_bin=promptfoo_bin,
+            checkpoint=checkpoint,
         )
     )

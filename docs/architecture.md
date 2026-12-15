@@ -92,6 +92,11 @@ O escopo é um controle **determinístico e independente do LLM**:
 - **Progresso ao vivo** é mantido em memória e enviado por SSE; gravações no banco são em lote (por turno), nunca por token.
 - **Evidências** ficam em arquivos (`/data/evidence`), com hash, tamanho, tipo, nível de sanitização e TTL registrados no banco.
 - **Repositório único** (`secforge.store.Store`, ADR-0020): única porta de escrita. Cada transação grava o evento de auditoria junto. Escopo, idempotência, ciclo de vida da avaliação e triagem são aplicados ali, não na API.
+- **API local** (`secforge.api`, ADR-0021):
+  - token Bearer, `Host` em allowlist contra DNS rebinding e CSP restrita;
+  - plano aprovado por hash e `Idempotency-Key`;
+  - fila com um executor numa thread, com lease, escopo revalidado entre testes e cancelamento cooperativo;
+  - progresso por SSE.
 - **Segredos** cifrados com AES-256-GCM; a chave fica em `secret.key`, separada do banco (ADR-0019). O valor só sai para o executor.
 
 ```mermaid

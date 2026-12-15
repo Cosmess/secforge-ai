@@ -56,10 +56,18 @@ def _on_connect(dbapi_connection: Any, _record: ConnectionPoolEntry) -> None:
 
 
 def prepare_data_dir(data_dir: Path) -> Path:
-    """Cria o diretório de dados restrito ao usuário (0700) e devolve o caminho do banco."""
+    """Cria o diretório de dados (0700) e o banco (0600) e devolve o caminho do banco."""
     data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.chmod(data_dir, 0o700)
-    return data_dir / DB_FILENAME
+    db_path = data_dir / DB_FILENAME
+    if not db_path.exists():
+        # Criado vazio com 0600 antes da primeira conexão: o SQLite cria -wal e -shm com o
+        # mesmo modo do arquivo principal.
+        os.close(os.open(db_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+    for path in (db_path, *(data_dir / f"{DB_FILENAME}{s}" for s in ("-wal", "-shm"))):
+        if path.exists():
+            path.chmod(0o600)
+    return db_path
 
 
 def create_db_engine(db_path: Path) -> Engine:
