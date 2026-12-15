@@ -58,7 +58,7 @@ flowchart LR
 |---|---|---|---|
 | T-01 | **Abuso**: uso contra alvo sem autorização (E) | Escopo explícito com proprietário, finalidade e prazo; deny-by-default; sem campo de URL com execução imediata; probes só com efeito inofensivo; documentação e `SECURITY.md` deixam o propósito claro | M0 |
 | T-02 | **SSRF, redirect e DNS rebinding** (S, I) | Policy engine valida esquema, host, IP resolvido e porta; no browser, egress proxy aplica a política a cada conexão e salto de redirect e conecta só aos IPs aprovados (ADR-0012); bloqueia metadata de nuvem, loopback e redes privadas por padrão | M0 ✔, M1 ✔ (browser), M4 (HTTP) |
-| T-03 | **Escape do browser ou do container** (E) | Chromium não-root, sem privileged, sem Docker socket, sem mounts amplos, `no-new-privileges`, capacidades removidas; downloads e service workers bloqueados; contexto isolado por sessão; no M7, browser em sidecar | M1 (parcial: container pendente), M7 |
+| T-03 | **Escape do browser ou do container** (E) | Sandbox do Chromium ligado por padrão e sem fallback, com perfil seccomp mínimo derivado do padrão do Docker (ADR-0014); container não-root, sem privileged, sem Docker socket, sem mounts amplos, `no-new-privileges`, `cap-drop ALL`, read-only; downloads e service workers bloqueados; contexto isolado por sessão; no M7, browser em sidecar | M1 ✔, M7 |
 | T-04 | **Prompt injection contra avaliador ou assistente** (T, E) | Dados do alvo separados de instruções; saída estruturada validada; juiz sem ferramentas e sem credenciais; política e escopo decididos só pelo código determinístico | M2, M6 |
 | T-05 | **Vazamento de segredos e PII** (I) | Referências opacas a segredos, redação antes de armazenar ou exportar, sem segredos em logs, relatórios ou banco em texto plano; nenhum envio externo sem opt-in | M0 em diante |
 | T-06 | **Acesso à UI ou API por terceiros na rede** (S, I) | Publicação só em `127.0.0.1`; token inicial; CSRF e CORS restritivos; sem exposição externa sem TLS e autenticação revisados | M3 |
@@ -90,7 +90,7 @@ Cada caso deve virar teste na suíte `tests/security` quando o controle correspo
 - A ferramenta não impede um operador determinado de declarar falsamente que é dono de um alvo. O projeto mitiga com fricção, documentação e escopo explícito, mas não verifica propriedade.
 - Redação e mascaramento de PII não garantem anonimização.
 - Armazenamento de segredos na instalação local: decisão pendente (ADR antes do M3).
-- Flags de sandbox do Chromium em container: spike e ADR antes do M1.
+- O sandbox do Chromium em container exige liberar `clone`, `unshare` e `chroot` no seccomp, o que permite criar user namespaces e amplia a superfície do kernel exposta (ADR-0014).
 - Revisão independente do isolamento e do egress antes de recomendar uso em alvos reais.
 
 ## 7. Resposta a incidentes (instalação local)

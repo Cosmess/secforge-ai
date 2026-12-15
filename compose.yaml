@@ -1,0 +1,20 @@
+# Uso: docker compose run --rm secforge lab run --channel browser --mode vulnerable
+# Relatórios ficam em ./reports (no Linux, o diretório precisa aceitar escrita do uid 10001).
+# Opções de segurança explicadas no ADR-0014.
+services:
+  secforge:
+    build: .
+    image: ${SECFORGE_IMAGE:-secforge-ai:local}
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+      - /home/secforge:size=64m
+    shm_size: 256m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=./deploy/seccomp/chromium.json
+    volumes:
+      - ./reports:/work/reports

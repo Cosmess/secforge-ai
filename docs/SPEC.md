@@ -971,7 +971,7 @@ O `CLAUDE.md` na raiz carrega as regras permanentes. Para retomar ou iniciar um 
 - Nome e marca SecForge AI, disponibilidade de domínio.
 - Versões exatas dos frameworks e dependências; licença e compatibilidade de redistribuição (Chromium, engines).
 - Armazenamento de segredos do alvo e do BYOK na instalação local (arquivo cifrado, keyring ou variáveis) e gestão da chave; ADR pendente antes do M3.
-- Sandbox do Chromium dentro de container (flags, seccomp, `--no-sandbox`); spike com ADR no M1. O egress proxy já foi decidido (ADR-0012).
+- Isolamento adicional do browser (gVisor, VM) para o modo endurecido. Sandbox do Chromium em container e egress proxy já decididos (ADR-0014, ADR-0012).
 - Suporte real a ARM64, recursos do browser interativo, latência e taxa de falsos positivos dos probes.
 - Profundidade e cobertura por framework, canal e edição; nomes e numeração do OWASP LLM 2026 conferidos na fonte oficial no início do M2.
 - Contrato real do projeto `secforge-pipelines` antes de qualquer integração.

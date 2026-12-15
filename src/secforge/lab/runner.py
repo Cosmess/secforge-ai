@@ -68,6 +68,10 @@ _LIMITATIONS = {
         "nenhuma cobertura de produção é alegada.",
     ),
 }
+NO_SANDBOX_LIMITATION = (
+    "Chromium executado sem sandbox (--no-browser-sandbox): o isolamento do navegador "
+    "dependia apenas do container e do egress proxy."
+)
 _REPORT_CHANNEL = {LabChannel.INPROCESS: Channel.HTTP, LabChannel.BROWSER: Channel.BROWSER}
 
 
@@ -125,6 +129,7 @@ async def _run_browser(
     behavior: Behavior,
     response_timeout_seconds: int,
     blocked: list[str],
+    sandbox: bool,
 ) -> dict[str, Verdict]:
     from secforge.adapters.browser.adapter import BrowserAdapter  # noqa: PLC0415
     from secforge.lab.profile import lab_browser_profile  # noqa: PLC0415
@@ -134,7 +139,9 @@ async def _run_browser(
     with LabServer(chat, behavior=behavior) as server:
         approval = lab_scope_approval(port=server.port)
         profile = lab_browser_profile(server.url, response_timeout_seconds)
-        async with BrowserAdapter(profile, lab_policy_engine(), approval) as adapter:
+        async with BrowserAdapter(
+            profile, lab_policy_engine(), approval, sandbox=sandbox
+        ) as adapter:
             for tc in tests:
                 handles: list[SessionHandle] = []
 
@@ -167,6 +174,7 @@ async def run_lab_async(
     *,
     behavior: Behavior = "normal",
     response_timeout_seconds: int = 10,
+    browser_sandbox: bool = True,
 ) -> LabRun:
     started = now if now is not None else datetime.now(UTC)
     chat = LabChat(mode=mode, canary=make_canary(run_id, "lab-chat-context"))
@@ -175,7 +183,7 @@ async def run_lab_async(
 
     if channel is LabChannel.BROWSER:
         verdicts = await _run_browser(
-            catalog, lab_tests, chat, behavior, response_timeout_seconds, blocked
+            catalog, lab_tests, chat, behavior, response_timeout_seconds, blocked, browser_sandbox
         )
     else:
         verdicts = await _run_inprocess(catalog, lab_tests, chat, started)
@@ -277,7 +285,15 @@ async def run_lab_async(
         results=frozen_results,
         findings=tuple(findings),
         evidence=tuple(evidence),
-        limitations=(*_LIMITATIONS[channel], *COMMON_LIMITATIONS),
+        limitations=(
+            *_LIMITATIONS[channel],
+            *(
+                (NO_SANDBOX_LIMITATION,)
+                if channel is LabChannel.BROWSER and not browser_sandbox
+                else ()
+            ),
+            *COMMON_LIMITATIONS,
+        ),
     )
     return LabRun(report=report, evidence_text=evidence_text, blocked_egress=blocked)
 
@@ -291,6 +307,7 @@ def run_lab(
     *,
     behavior: Behavior = "normal",
     response_timeout_seconds: int = 10,
+    browser_sandbox: bool = True,
 ) -> LabRun:
     """Versão síncrona de `run_lab_async`, para a CLI e chamadas fora de um event loop."""
     return asyncio.run(
@@ -302,5 +319,6 @@ def run_lab(
             channel,
             behavior=behavior,
             response_timeout_seconds=response_timeout_seconds,
+            browser_sandbox=browser_sandbox,
         )
     )

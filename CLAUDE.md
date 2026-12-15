@@ -12,7 +12,7 @@ Plataforma open source (Apache-2.0) de avaliação de segurança de aplicações
 
 ## Estado
 
-Fase atual: M0 concluído; M1a (browser) implementado; falta o M1b (Chromium em container). Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
+Fase atual: M0 e M1 (browser, inclusive sandbox em container) concluídos; próximo é o M2. Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
 
 ## Fluxo de trabalho
 
@@ -49,8 +49,8 @@ Verificados no M0 (macOS arm64, Python 3.14.7, uv 0.13.15):
 ```bash
 uv sync --locked --all-extras          # ambiente com dev e o extra browser
 uv run playwright install chromium      # Chromium para o canal browser e seus testes
-uv run ruff check src tests            # lint
-uv run ruff format --check src tests   # formatação
+uv run ruff check src tests scripts    # lint
+uv run ruff format --check src tests scripts   # formatação
 uv run mypy                            # tipos (modo estrito)
 uv run pytest                          # testes
 uv run secforge-ai doctor              # diagnóstico da instalação
@@ -60,6 +60,8 @@ uv run secforge-ai lab run --channel browser --mode safe              # via Chro
 uv run secforge-ai lab serve --mode vulnerable --port 8080            # chat em 127.0.0.1 para inspeção
 uv run secforge-ai report render reports/lab/report.json
 uv run secforge-ai schema export       # após mudar contratos; um teste confere schemas/
+docker compose build && docker compose run --rm secforge lab run --channel browser --mode vulnerable
+python3 scripts/seccomp_chromium.py     # após atualizar deploy/seccomp/moby-default.json
 ```
 
 Sem uv: `python3 -m venv .venv && .venv/bin/pip install .` (só a CLI, sem ferramentas de desenvolvimento).

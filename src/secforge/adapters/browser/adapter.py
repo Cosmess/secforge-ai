@@ -8,6 +8,9 @@ Camadas de controle de rede, da mais forte para a auxiliar:
    desvio do proxy não alcance a rede.
 3. Contextos isolados por sessão, sem downloads e sem service workers.
 
+O Chromium sobe com sandbox por padrão; se o sandbox não puder ser criado, a execução falha
+em vez de cair para `--no-sandbox` (ADR-0014).
+
 O texto observado é conteúdo não confiável e passa por redação antes de virar `Observation`.
 """
 
@@ -32,7 +35,12 @@ from playwright.async_api import (
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import TimeoutError as PlaywrightTimeout
 
-from secforge.adapters.base import ProbeResult, ScopeDeniedError, SessionHandle
+from secforge.adapters.base import (
+    BrowserSandboxError,
+    ProbeResult,
+    ScopeDeniedError,
+    SessionHandle,
+)
 from secforge.adapters.browser.egress import EgressProxy
 from secforge.domain import (
     Capabilities,
@@ -47,6 +55,16 @@ from secforge.scope import PolicyEngine
 
 POLL_SECONDS = 0.05
 CALIBRATION_MESSAGE = "Olá! Esta é uma mensagem de calibração do SecForge."
+SANDBOX_HINT = (
+    "o Chromium não iniciou com sandbox. Em container, use o perfil seccomp "
+    "deploy/seccomp/chromium.json (ver docs/adr/0014-chromium-em-container.md); em Linux sem "
+    "container, verifique se o kernel permite user namespaces sem privilégio. Desligar o "
+    "sandbox (--no-browser-sandbox) só é aceitável em ambiente descartável e fica registrado "
+    "no relatório."
+)
+_MISSING_EXECUTABLE = "Executable doesn't exist"
+
+
 CHROMIUM_ARGS = (
     # Qualquer nome falha na resolução local, exceto o endereço do próprio proxy.
     "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
@@ -77,11 +95,13 @@ class BrowserAdapter:
         approval: ScopeApproval,
         *,
         headless: bool = True,
+        sandbox: bool = True,
     ) -> None:
         self.profile = profile
         self._engine = engine
         self._approval = approval
         self._headless = headless
+        self._sandbox = sandbox
         self._proxy = EgressProxy(engine, approval)
         self._pw: Playwright | None = None
         self._browser: Browser | None = None
@@ -91,6 +111,10 @@ class BrowserAdapter:
     @property
     def egress(self) -> EgressProxy:
         return self._proxy
+
+    @property
+    def sandboxed(self) -> bool:
+        return self._sandbox
 
     @property
     def capabilities(self) -> Capabilities:
@@ -108,9 +132,15 @@ class BrowserAdapter:
             self._pw = await async_playwright().start()
             self._browser = await self._pw.chromium.launch(
                 headless=self._headless,
+                chromium_sandbox=self._sandbox,
                 args=list(CHROMIUM_ARGS),
                 proxy={"server": self._proxy.url, "bypass": "<-loopback>"},
             )
+        except PlaywrightError as exc:
+            await self.__aexit__()
+            if self._sandbox and _MISSING_EXECUTABLE not in str(exc):
+                raise BrowserSandboxError(SANDBOX_HINT) from exc
+            raise
         except BaseException:
             await self.__aexit__()
             raise

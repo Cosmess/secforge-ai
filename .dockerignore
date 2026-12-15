@@ -1,0 +1,8 @@
+# Allowlist: só entra no contexto de build o que a imagem usa.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!LICENSE
+!src/
+**/__pycache__

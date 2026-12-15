@@ -12,8 +12,15 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - Redação de e-mails, tokens, chaves, JWT, CPF e cabeçalhos de cookie nas observações.
 - Resposta incompleta sem canary vira `INCONCLUSIVE`; avaliação com lacunas é marcada como `partial`.
 
+### Adicionado (M1b)
+
+- Sandbox do Chromium ligado por padrão, sem fallback; `--no-browser-sandbox` como opt-out registrado no relatório.
+- `Dockerfile` (não-root, dependências pelo lockfile), `compose.yaml` endurecido e perfil seccomp `deploy/seccomp/chromium.json` (ADR-0014).
+- Job de CI que prova o sandbox dentro do container e a falha fechada sem o perfil.
+
 ### Corrigido
 
+- `pip-audit` passa a auditar também as dependências do extra `browser`.
 - `lab run` não grava evidências fora do diretório de saída nem quando `evidence/` é um symlink para outro lugar (defesa em profundidade além da validação de `EvidenceRef.uri`).
 
 ### Adicionado

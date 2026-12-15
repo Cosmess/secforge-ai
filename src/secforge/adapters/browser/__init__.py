@@ -1,1 +1,1 @@
-"""Adaptador de browser (Playwright)."""
+"""Adaptador de browser (Playwright). Importar só sob demanda: depende do extra `browser`."""
