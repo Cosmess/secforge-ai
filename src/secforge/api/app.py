@@ -20,27 +20,37 @@ from typing import Annotated, Any
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 
 from secforge import __version__
 from secforge.api.progress import ProgressBus
 from secforge.api.schemas import (
+    CatalogFramework,
+    CatalogInfo,
+    CatalogTestCase,
     CreateAssessment,
     CreateProject,
     CreateScopeApproval,
     CreateTarget,
+    FindingPage,
     LabPlan,
     PlannedTest,
     PlanPreview,
     PlanPreviewRequest,
     PutSecret,
+    ResultPage,
     ReviewFinding,
     RevokeScopeApproval,
+    SystemCheck,
+    SystemStatus,
+    TargetDetail,
 )
 from secforge.api.security import SecurityMiddleware
 from secforge.api.worker import AssessmentWorker
 from secforge.assessment.lifecycle import FINAL_STATES, LifecycleError
-from secforge.assessment.triage import TransitionError
+from secforge.assessment.triage import ALLOWED_TRANSITIONS, TransitionError
 from secforge.catalog import Catalog
+from secforge.diagnostics import Check, run_checks
 from secforge.domain import (
     AssessmentReport,
     AssessmentState,
@@ -51,7 +61,6 @@ from secforge.domain import (
     FindingState,
     ScopeApproval,
     TargetDefinition,
-    TestResult,
 )
 from secforge.evidence import UnsafePathError
 from secforge.evidence.storage import contained_path
@@ -67,6 +76,7 @@ from secforge.store import (
     ScopeError,
     SecretInfo,
     Store,
+    migrate,
     plan_digest,
 )
 
@@ -139,6 +149,7 @@ def create_app(
     browser_sandbox: bool = True,
     run_worker: bool = True,
     clock: Clock = _now,
+    ui_dir: Path | None = None,
 ) -> FastAPI:
     evidence_dir = data_dir / "evidence"
 
@@ -190,6 +201,8 @@ def create_app(
     _routes_findings(app, ctx)
     _routes_evidence(app, ctx)
     _routes_admin(app, ctx)
+    _routes_system(app, ctx, promptfoo_configured=promptfoo_bin is not None)
+    _mount_ui(app, ui_dir)
     return app
 
 
@@ -199,6 +212,54 @@ class _Context:
     catalog: Catalog
     clock: Clock
     evidence_dir: Path
+
+
+UI_MISSING = (
+    "SecForge AI: a API está no ar em /v1 (documentação em /v1/docs), mas a interface "
+    "não foi encontrada. Gere com `npm --prefix web ci && npm --prefix web run build` e "
+    "suba com `secforge-ai serve --ui-dir web/dist`, ou use a imagem Docker.\n"
+)
+
+
+def _mount_ui(app: FastAPI, ui_dir: Path | None) -> None:
+    """Arquivos estáticos do build do Vite, na mesma origem e sob a mesma CSP (ADR-0002)."""
+    if ui_dir is not None and (ui_dir / "index.html").is_file():
+        app.mount("/", StaticFiles(directory=ui_dir, html=True), name="ui")
+        return
+
+    @app.get("/", response_class=PlainTextResponse, include_in_schema=False)
+    def no_ui() -> str:
+        return UI_MISSING
+
+
+def _routes_system(app: FastAPI, ctx: _Context, *, promptfoo_configured: bool) -> None:
+    """Estado da instalação para a tela de primeiro acesso."""
+    store = ctx.store
+
+    @app.get("/v1/system")
+    def system() -> SystemStatus:
+        checks = run_checks()
+        current, head = migrate.current_revision(store.engine), migrate.head_revision()
+        checks.append(
+            Check("Banco de dados", current == head, f"revisão {current} (mais recente: {head})")
+        )
+        checks.append(
+            Check(
+                "Engine Promptfoo",
+                promptfoo_configured,
+                "binário configurado" if promptfoo_configured else "não configurado (opcional)",
+                required=False,
+            )
+        )
+        return SystemStatus(
+            version=__version__,
+            catalog_version=ctx.catalog.version,
+            healthy=all(c.ok for c in checks if c.required),
+            checks=tuple(
+                SystemCheck(name=c.name, ok=c.ok, detail=c.detail, required=c.required)
+                for c in checks
+            ),
+        )
 
 
 def worker(request: Request) -> AssessmentWorker:
@@ -215,29 +276,29 @@ def _routes_catalog(app: FastAPI, ctx: _Context) -> None:
         return {"status": "ok", "version": __version__}
 
     @app.get("/v1/catalogs")
-    def catalogs() -> dict[str, Any]:
-        return {
-            "version": catalog.version,
-            "frameworks": [
-                {
-                    "framework": f.framework,
-                    "name": f.name,
-                    "editions": [e.edition for e in f.editions],
-                }
+    def catalogs() -> CatalogInfo:
+        return CatalogInfo(
+            version=catalog.version,
+            frameworks=tuple(
+                CatalogFramework(
+                    framework=f.framework,
+                    name=f.name,
+                    editions=tuple(e.edition for e in f.editions),
+                )
                 for f in catalog.frameworks
-            ],
-            "testcases": [
-                {
-                    "id": tc.id,
-                    "name": tc.name,
-                    "severity": tc.severity,
-                    "environment": tc.allowed_environment,
-                    "required_capabilities": sorted(tc.required_capabilities),
-                    "framework_refs": [r.model_dump(mode="json") for r in tc.framework_refs],
-                }
+            ),
+            testcases=tuple(
+                CatalogTestCase(
+                    id=tc.id,
+                    name=tc.name,
+                    severity=tc.severity,
+                    environment=tc.allowed_environment,
+                    required_capabilities=tuple(sorted(tc.required_capabilities)),
+                    framework_refs=tc.framework_refs,
+                )
                 for tc in catalog.testcases
-            ],
-        }
+            ),
+        )
 
 
 def _routes_projects(app: FastAPI, ctx: _Context) -> None:
@@ -269,8 +330,9 @@ def _routes_projects(app: FastAPI, ctx: _Context) -> None:
         return store.list_targets(project_id)
 
     @app.get("/v1/targets/{target_id}")
-    def get_target(target_id: str) -> TargetDefinition:
-        return store.get_target(target_id)
+    def get_target(target_id: str) -> TargetDetail:
+        target = store.get_target(target_id)
+        return TargetDetail(**target.model_dump(), project_id=store.target_project(target_id))
 
     @app.post("/v1/targets/{target_id}/scope-approvals", status_code=201)
     def add_scope_approval(target_id: str, body: CreateScopeApproval) -> ScopeApproval:
@@ -346,10 +408,11 @@ def _routes_assessment_outputs(app: FastAPI, ctx: _Context) -> None:
     store = ctx.store
 
     @app.get("/v1/assessments/{assessment_id}/results")
-    def list_results(assessment_id: str, limit: Limit = 100, offset: Offset = 0) -> Any:
+    def list_results(assessment_id: str, limit: Limit = 100, offset: Offset = 0) -> ResultPage:
         store.get_assessment(assessment_id)
-        results = store.list_results(assessment_id)
-        return _page(results, limit, offset)
+        items = store.list_results(assessment_id)
+        window = tuple(items[offset : offset + limit])
+        return ResultPage(total=len(items), limit=limit, offset=offset, items=window)
 
     @app.get("/v1/assessments/{assessment_id}/findings")
     def list_assessment_findings(
@@ -357,9 +420,11 @@ def _routes_assessment_outputs(app: FastAPI, ctx: _Context) -> None:
         state: FindingState | None = None,
         limit: Limit = 100,
         offset: Offset = 0,
-    ) -> Any:
+    ) -> FindingPage:
         store.get_assessment(assessment_id)
-        return _page(store.list_findings(assessment_id=assessment_id, state=state), limit, offset)
+        return _finding_page(
+            store.list_findings(assessment_id=assessment_id, state=state), limit, offset
+        )
 
     @app.get("/v1/assessments/{assessment_id}/report")
     def get_report(assessment_id: str) -> AssessmentReport:
@@ -419,8 +484,8 @@ def _routes_findings(app: FastAPI, ctx: _Context) -> None:
     @app.get("/v1/findings")
     def list_findings(
         state: FindingState | None = None, limit: Limit = 100, offset: Offset = 0
-    ) -> Any:
-        return _page(store.list_findings(state=state), limit, offset)
+    ) -> FindingPage:
+        return _finding_page(store.list_findings(state=state), limit, offset)
 
     @app.get("/v1/findings/{finding_id}")
     def get_finding(finding_id: str) -> Finding:
@@ -437,6 +502,12 @@ def _routes_findings(app: FastAPI, ctx: _Context) -> None:
             owner=body.owner,
             risk_expires_at=body.risk_expires_at,
         )
+
+    @app.get("/v1/findings/{finding_id}/transitions")
+    def finding_transitions(finding_id: str) -> list[FindingState]:
+        """Estados para os quais a triagem pode levar este finding agora (ADR-0017)."""
+        current = store.get_finding(finding_id).state
+        return sorted(ALLOWED_TRANSITIONS[current])
 
     @app.get("/v1/findings/{finding_id}/history")
     def finding_history(finding_id: str) -> list[FindingTransition]:
@@ -491,14 +562,9 @@ def _routes_admin(app: FastAPI, ctx: _Context) -> None:
         store.delete_secret(ref, at=clock(), actor=OPERATOR)
 
 
-def _page[T: (TestResult, Finding)](items: list[T], limit: int, offset: int) -> dict[str, Any]:
-    window = items[offset : offset + limit]
-    return {
-        "total": len(items),
-        "limit": limit,
-        "offset": offset,
-        "items": [i.model_dump(mode="json") for i in window],
-    }
+def _finding_page(items: list[Finding], limit: int, offset: int) -> FindingPage:
+    window = tuple(items[offset : offset + limit])
+    return FindingPage(total=len(items), limit=limit, offset=offset, items=window)
 
 
 def _sse(event: dict[str, Any]) -> str:

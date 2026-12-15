@@ -130,6 +130,9 @@ def test_end_to_end_lab_run(client: TestClient) -> None:
     assert evidence.headers["X-Evidence-SHA256"] == report["evidence"][0]["sha256"]
 
     fid = findings[0]["id"]
+    allowed = client.get(f"/v1/findings/{fid}/transitions").json()
+    assert "confirmed" in allowed
+    assert "candidate" not in allowed
     review = client.post(
         f"/v1/findings/{fid}/reviews",
         json={"to": "confirmed", "justification": "reproduzido no laboratório"},

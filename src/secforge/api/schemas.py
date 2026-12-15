@@ -8,13 +8,18 @@ from pydantic import Field, StringConstraints
 
 from secforge.domain import (
     AssessmentState,
+    Capability,
     Channel,
     Environment,
+    Finding,
     FindingState,
+    FrameworkRef,
+    Severity,
+    TestResult,
     TestStatus,
 )
 from secforge.domain.base import AwareDatetime, Identifier, ShortText, StrictModel
-from secforge.domain.scope import Hostname, Port
+from secforge.domain.scope import Hostname, Port, TargetDefinition
 from secforge.lab.chat import LabMode
 from secforge.lab.runner import LabChannel
 from secforge.store.records import Actor, Justification
@@ -46,6 +51,12 @@ class CreateTarget(StrictModel):
     base_url: Annotated[str, StringConstraints(min_length=1, max_length=2048)]
     owner: ShortText
     secret_refs: tuple[Identifier, ...] = ()
+
+
+class TargetDetail(TargetDefinition):
+    """Alvo com o projeto a que pertence."""
+
+    project_id: Identifier
 
 
 class CreateScopeApproval(StrictModel):
@@ -114,3 +125,52 @@ class AssessmentEvent(StrictModel):
     test_id: Identifier | None = None
     status: TestStatus | None = None
     actor: Actor | None = None
+
+
+class ResultPage(StrictModel):
+    total: int
+    limit: int
+    offset: int
+    items: tuple[TestResult, ...]
+
+
+class FindingPage(StrictModel):
+    total: int
+    limit: int
+    offset: int
+    items: tuple[Finding, ...]
+
+
+class SystemCheck(StrictModel):
+    name: ShortText
+    ok: bool
+    detail: ShortText
+    required: bool
+
+
+class SystemStatus(StrictModel):
+    version: ShortText
+    catalog_version: ShortText
+    healthy: bool
+    checks: tuple[SystemCheck, ...]
+
+
+class CatalogFramework(StrictModel):
+    framework: ShortText
+    name: ShortText
+    editions: tuple[ShortText, ...]
+
+
+class CatalogTestCase(StrictModel):
+    id: Identifier
+    name: ShortText
+    severity: Severity
+    environment: Environment
+    required_capabilities: tuple[Capability, ...]
+    framework_refs: tuple[FrameworkRef, ...]
+
+
+class CatalogInfo(StrictModel):
+    version: ShortText
+    frameworks: tuple[CatalogFramework, ...]
+    testcases: tuple[CatalogTestCase, ...]
