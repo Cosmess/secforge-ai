@@ -51,7 +51,9 @@ async def raw(proxy: EgressProxy, request: bytes) -> bytes:
     reader, writer = await asyncio.open_connection(host, port)
     writer.write(request)
     await writer.drain()
-    data = await asyncio.wait_for(reader.read(1 << 20), timeout=5)
+    # Lê até o EOF: o proxy sempre encerra a conexão (Connection: close ou bloqueio),
+    # e cabeçalhos e corpo podem chegar em pacotes separados.
+    data = await asyncio.wait_for(reader.read(), timeout=5)
     writer.close()
     return data
 
