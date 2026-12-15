@@ -13,7 +13,7 @@ Prioridade inicial: **M0, M1 e M2** (CLI, chat local e relatório) antes da UI c
 - [x] Laboratório determinístico com fixtures sintéticas (chat seguro e inseguro) e canary por execução
 - [x] CLI: `--help`, `doctor`, `catalog list`, `lab validate`, `lab run`, `report render`, `schema export`
 - [x] Teste de arquitetura: `domain` sem dependências de FastAPI, Playwright e SDKs de LLM
-- [ ] CI no GitHub Actions (lint, tipos, testes, auditoria, varredura de segredos), actions fixadas por SHA
+- [x] CI no GitHub Actions (lint, tipos, testes, auditoria, varredura de segredos), actions fixadas por SHA
 - [x] Registrar comandos reais em `CLAUDE.md` e resultados em `docs/progress.md`
 
 ## M1 — Browser

@@ -8,11 +8,11 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 **Última atualização:** 2026-12-15
 
-**Onde paramos:** M0 implementado na branch `feat/m0-fundacao`, com PR para `main`. Localmente passam lint, formatação, mypy estrito, 142 testes e os smoke tests da CLI. Falta confirmar o CI verde no GitHub, marcar a caixa de CI no `ROADMAP.md` e fazer o merge (o usuário autorizou PR e merge pelo agente).
+**Onde paramos:** M0 concluído e mergeado em `main` (PR #2). CI verde no GitHub: lint, tipos, 142 testes em Python 3.12 e 3.14, smoke test da CLI, pip-audit e gitleaks.
 
 **Próximo passo:** M1 (browser) em `feat/m1-browser`. Começar pelo spike do Chromium em container (sandbox, seccomp, egress) com ADR próprio, conforme `ROADMAP.md`. O executor de rede do M1 deve usar `PolicyEngine.check_url` a cada navegação, redirect e subrequest, e conectar apenas aos IPs devolvidos em `Decision.resolved_ips`.
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PR #1 (documentação) mergeada. O usuário autorizou o agente a abrir e mergear PRs.
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PR #1 (documentação) e PR #2 (M0) mergeadas. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -35,7 +35,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 | Marco | Estado | Observação |
 |---|---|---|
 | Fundação documental | Concluída | Documentos, ADRs e arquivos de comunidade; sem código |
-| M0 — Fundação | Implementado | PR `feat/m0-fundacao`; CI do GitHub a confirmar |
+| M0 — Fundação | Concluído | PR #2; CI verde |
 | M1 — Browser | Não iniciado | |
 | M2 — Evaluation | Não iniciado | |
 | M3 — Plataforma local | Não iniciado | |
@@ -74,6 +74,7 @@ Comandos executados e resultados (macOS arm64, Python 3.14.7, uv 0.13.15):
 | `secforge-ai schema export --check` | `5 schemas atualizados` |
 | `uvx pip-audit==2.10.1 --strict -r <export de runtime>` | `No known vulnerabilities found` |
 | `pip install .` em cópia limpa, executando de `/` | `lab validate` 13/13 (catálogo empacotado corretamente) |
+| CI do GitHub (run 49609924486) | 4 jobs verdes; `142 passed` em Python 3.12 e 3.14; `13/13` no smoke test |
 
 Problemas encontrados e corrigidos durante o M0:
 
