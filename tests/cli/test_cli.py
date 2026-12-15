@@ -51,7 +51,7 @@ def test_catalog_list_table_and_json() -> None:
 def test_lab_validate_passes() -> None:
     result = runner.invoke(app, ["lab", "validate"])
     assert result.exit_code == ExitCode.OK, result.output
-    assert "13/13" in result.output
+    assert "19/19" in result.output
 
 
 @pytest.mark.parametrize(
@@ -62,7 +62,7 @@ def test_lab_run_exit_codes_and_outputs(tmp_path: Path, mode: str, code: ExitCod
     assert result.exit_code == code, result.output
     assert (tmp_path / "report.json").is_file()
     assert (tmp_path / "report.md").is_file()
-    assert len(list((tmp_path / "evidence").glob("*.txt"))) == 2
+    assert len(list((tmp_path / "evidence").glob("*.txt"))) == 4
 
     rendered = runner.invoke(app, ["report", "render", str(tmp_path / "report.json")])
     assert rendered.exit_code == ExitCode.OK

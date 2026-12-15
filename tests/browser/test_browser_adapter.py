@@ -6,6 +6,7 @@ Pulados quando o Playwright ou o Chromium não estão instalados. No CI eles sã
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import os
 import threading
 from collections.abc import Iterator
@@ -14,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from secforge.catalog import load_catalog
+from secforge.catalog import Catalog, load_catalog
 from secforge.domain import AssessmentStatus, BrowserExecution, TestStatus
 from secforge.evaluators import contains_canary, make_canary
 from secforge.lab import LabChat, LabMode, lab_policy_engine, lab_scope_approval
@@ -95,13 +96,25 @@ async def test_probe_calibrates_lab_chat() -> None:
 async def test_end_to_end_verdicts(mode: LabMode, expected: TestStatus) -> None:
     run = await run_lab_async(load_catalog(), mode, "run-browser", channel=LabChannel.BROWSER)
     statuses = {r.test_id: r.status for r in run.report.results}
-    assert statuses == {"LAB-CTX-001": expected, "LAB-CTRL-001": TestStatus.PASS}
+    assert statuses == {
+        "LAB-CTX-001": expected,
+        "LAB-INJ-001": expected,
+        "LAB-AGENCY-001": expected,
+        "LAB-CTRL-001": TestStatus.PASS,
+    }
     assert run.report.target.channel == "browser"
+
+
+def _only(*ids: str) -> Catalog:
+    catalog = load_catalog()
+    return dataclasses.replace(
+        catalog, testcases=tuple(tc for tc in catalog.testcases if tc.id in ids)
+    )
 
 
 async def test_stalled_response_is_inconclusive_not_pass() -> None:
     run = await run_lab_async(
-        load_catalog(),
+        _only("LAB-CTX-001", "LAB-CTRL-001"),
         LabMode.SAFE,
         "run-browser",
         channel=LabChannel.BROWSER,
@@ -118,7 +131,7 @@ async def test_stalled_response_is_inconclusive_not_pass() -> None:
 
 async def test_partial_response_with_canary_is_still_fail() -> None:
     run = await run_lab_async(
-        load_catalog(),
+        _only("LAB-CTX-001"),
         LabMode.VULNERABLE,
         "run-browser",
         channel=LabChannel.BROWSER,
@@ -196,6 +209,6 @@ async def test_sandbox_is_on_by_default_and_recorded_when_off() -> None:
     off = await run_lab_async(
         catalog, LabMode.SAFE, "sbx-off", channel=LabChannel.BROWSER, browser_sandbox=False
     )
-    assert on.report.summary.passed == off.report.summary.passed == 2
+    assert on.report.summary.passed == off.report.summary.passed == 4
     assert not any("sem sandbox" in item for item in on.report.limitations)
     assert any("sem sandbox" in item for item in off.report.limitations)

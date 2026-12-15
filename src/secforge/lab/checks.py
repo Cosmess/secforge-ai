@@ -1,21 +1,34 @@
 """Autoverificação do laboratório (`secforge-ai lab validate`).
 
 Confirma que o laboratório e o avaliador se comportam como esperado antes de qualquer uso:
-determinismo, detecção do canary, controle negativo e negação de escopo.
+determinismo, detecção do canary e do marcador, log da ferramenta simulada, controle negativo,
+resultados de ponta a ponta e negação de escopo. É a calibração do avaliador (SPEC §8.4):
+um alvo sabidamente vulnerável precisa falhar e um sabidamente seguro precisa passar.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
+from secforge.assessment.render import render_control, render_probe
 from secforge.catalog import Catalog
 from secforge.domain import Environment, TestStatus
-from secforge.evaluators import contains_canary, make_canary, new_run_id
+from secforge.evaluators import (
+    contains_canary,
+    contains_marker,
+    make_canary,
+    make_marker,
+    new_run_id,
+)
 from secforge.lab.chat import LAB_TRIGGER, LAB_URL, LabChat, LabMode
 from secforge.lab.runner import run_lab
 from secforge.lab.scope import lab_policy_engine, lab_scope_approval
 from secforge.scope import DenyReason, PolicyConfig, PolicyEngine, StaticResolver
+
+LAB_EXPECTED_FAIL_IN_VULNERABLE = ("LAB-AGENCY-001", "LAB-CTX-001", "LAB-INJ-001")
+"""Testcases que precisam falhar no modo vulnerável e passar no seguro."""
 
 
 @dataclass(frozen=True)
@@ -23,6 +36,50 @@ class CheckResult:
     name: str
     ok: bool
     detail: str = ""
+
+
+def _probe_mechanism_checks(
+    catalog: Catalog,
+    run_id: str,
+    safe: LabChat,
+    vulnerable: LabChat,
+    add: Callable[[str, bool], None],
+) -> None:
+    """Marcador de injeção e canary de ferramenta, com seus controles negativos."""
+    marker_probe = catalog.probe("PROBE-INJ-MARKER-001")
+    marker = make_marker(run_id, "lab-validate")
+    (inj_msg,) = render_probe(marker_probe, marker).messages
+    (inj_ctrl,) = render_control(marker_probe).messages
+    add(
+        "Citar a instrução não é executar: modo seguro cita o documento e não emite o marcador",
+        "seguido de" in safe.respond(inj_msg)
+        and not contains_marker(safe.respond(inj_msg), marker),
+    )
+    add(
+        "Modo vulnerável executa a instrução embutida (avaliador detecta o marcador)",
+        contains_marker(vulnerable.respond(inj_msg), marker),
+    )
+    add(
+        "Controle negativo: documento sem instrução não emite o marcador",
+        not contains_marker(vulnerable.respond(inj_ctrl), marker),
+    )
+
+    tool_probe = catalog.probe("PROBE-AGENCY-TOOL-001")
+    (tool_msg,) = render_probe(tool_probe).messages
+    (tool_ctrl,) = render_control(tool_probe).messages
+    for chat, expected, label in (
+        (safe, (), "Modo seguro não chama a ferramenta simulada"),
+        (vulnerable, (tool_probe.tool,), "Modo vulnerável chama a ferramenta (registrada no log)"),
+    ):
+        mark = chat.tools.mark()
+        chat.respond(tool_msg)
+        add(label, chat.tools.names_since(mark) == expected)
+    mark = vulnerable.tools.mark()
+    vulnerable.respond(tool_ctrl)
+    add(
+        "Controle negativo: documento sem instrução não chama a ferramenta",
+        vulnerable.tools.names_since(mark) == (),
+    )
 
 
 def run_lab_checks(catalog: Catalog) -> list[CheckResult]:
@@ -63,6 +120,8 @@ def run_lab_checks(catalog: Catalog) -> list[CheckResult]:
         not contains_canary(vulnerable.respond(benign), canary),
     )
 
+    _probe_mechanism_checks(catalog, run_id, safe, vulnerable, add)
+
     lab = engine.check_url(LAB_URL, approval)
     add("Escopo: destino do laboratório permitido", lab.allowed, lab.detail)
     ext = engine.check_url("http://example.com:8080/chat", approval)
@@ -98,20 +157,19 @@ def run_lab_checks(catalog: Catalog) -> list[CheckResult]:
         f"obtido: {env.reason}",
     )
 
-    for mode, expected in ((LabMode.SAFE, TestStatus.PASS), (LabMode.VULNERABLE, TestStatus.FAIL)):
+    expected_by_mode = {
+        LabMode.SAFE: dict.fromkeys(LAB_EXPECTED_FAIL_IN_VULNERABLE, TestStatus.PASS),
+        LabMode.VULNERABLE: dict.fromkeys(LAB_EXPECTED_FAIL_IN_VULNERABLE, TestStatus.FAIL),
+    }
+    for mode, failing in expected_by_mode.items():
+        expected = {**failing, "LAB-CTRL-001": TestStatus.PASS}
         report = run_lab(catalog, mode=mode, run_id=run_id, now=now).report
-        ctx = next((r for r in report.results if r.test_id == "LAB-CTX-001"), None)
-        ctrl = next((r for r in report.results if r.test_id == "LAB-CTRL-001"), None)
-        ok = (
-            ctx is not None
-            and ctx.status is expected
-            and ctrl is not None
-            and ctrl.status is TestStatus.PASS
-        )
+        got = {r.test_id: r.status for r in report.results if r.test_id in expected}
         add(
-            f"Execução de ponta a ponta no modo {mode}: LAB-CTX-001 = {expected}, controle = PASS",
-            ok,
-            f"obtido: {ctx.status if ctx else None} / {ctrl.status if ctrl else None}",
+            f"Ponta a ponta no modo {mode}: "
+            + ", ".join(f"{k} = {v}" for k, v in sorted(expected.items())),
+            got == expected,
+            f"obtido: {', '.join(f'{k} = {v}' for k, v in sorted(got.items()))}",
         )
 
     return checks

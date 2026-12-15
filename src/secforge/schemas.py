@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from secforge.domain import (
     AssessmentReport,
     BrowserProfile,
+    Framework,
     Probe,
     ScopeApproval,
     TargetDefinition,
@@ -24,6 +25,7 @@ SCHEMA_BASE_URI = "https://github.com/Cosmess/secforge-ai/schemas"
 SCHEMAS: dict[str, type[BaseModel]] = {
     "assessment-report.v1.json": AssessmentReport,
     "browser-profile.v1.json": BrowserProfile,
+    "framework.v1.json": Framework,
     "probe.v1.json": Probe,
     "scope-approval.v1.json": ScopeApproval,
     "target.v1.json": TargetDefinition,

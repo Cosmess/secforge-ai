@@ -31,3 +31,17 @@ def test_example_report_is_valid() -> None:
     raw = (ROOT / "examples" / "lab-report.json").read_text(encoding="utf-8")
     report = AssessmentReport.model_validate_json(raw)
     assert report.schema_version == "secforge-ai-assessment/v1"
+
+
+def test_example_report_is_reproducible() -> None:
+    import importlib.util  # noqa: PLC0415
+
+    spec = importlib.util.spec_from_file_location(
+        "gen_example_report", ROOT / "scripts" / "gen_example_report.py"
+    )
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    current = (ROOT / "examples" / "lab-report.json").read_text(encoding="utf-8")
+    assert current == module.render(), "rode scripts/gen_example_report.py"
