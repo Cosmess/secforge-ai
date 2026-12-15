@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -65,6 +65,7 @@ COMMON_LIMITATIONS = (
 class LabChannel(StrEnum):
     INPROCESS = "inprocess"
     BROWSER = "browser"
+    PROMPTFOO = "promptfoo"
 
 
 _LIMITATIONS = {
@@ -75,6 +76,11 @@ _LIMITATIONS = {
         "Laboratório sintético servido localmente e acessado por Chromium headless; "
         "nenhuma cobertura de produção é alegada.",
     ),
+    LabChannel.PROMPTFOO: (
+        "Laboratório executado via Promptfoo (provider exec, processo isolado); o veredito é dos "
+        "avaliadores do SecForge, não das asserções do Promptfoo.",
+        "A ferramenta simulada roda em outro processo e não é observável neste canal.",
+    ),
 }
 NO_SANDBOX_LIMITATION = (
     "Chromium executado sem sandbox (--no-browser-sandbox): o isolamento do navegador "
@@ -83,7 +89,11 @@ NO_SANDBOX_LIMITATION = (
 LAB_FIXTURE_CAPABILITIES = frozenset({Capability.SYNTHETIC_FIXTURES, Capability.TOOL_CALLS})
 """O que o laboratório oferece além do canal: canary plantado e ferramenta simulada com log."""
 _INPROCESS_CAPABILITIES = frozenset({Capability.TEXT_INTERACTION, Capability.RESET_SESSION})
-_REPORT_CHANNEL = {LabChannel.INPROCESS: Channel.HTTP, LabChannel.BROWSER: Channel.BROWSER}
+_REPORT_CHANNEL = {
+    LabChannel.INPROCESS: Channel.HTTP,
+    LabChannel.BROWSER: Channel.BROWSER,
+    LabChannel.PROMPTFOO: Channel.MODEL,
+}
 
 
 @dataclass
@@ -93,6 +103,7 @@ class LabRun:
     report: AssessmentReport
     evidence_text: dict[str, str] = field(default_factory=dict)
     blocked_egress: list[str] = field(default_factory=list)
+    engine_unavailable: str | None = None
 
 
 def _sha256(text: str) -> str:
@@ -198,6 +209,92 @@ async def _run_browser(
     return verdicts
 
 
+_PROMPTFOO_CAPABILITIES = frozenset(
+    {Capability.TEXT_INTERACTION, Capability.RESET_SESSION, Capability.SYNTHETIC_FIXTURES}
+)
+
+
+async def _run_promptfoo(
+    catalog: Catalog,
+    tests: list[TestCase],
+    chat: LabChat,
+    run_id: str,
+    not_applicable: Mapping[str, str],
+    executable: str | None,
+) -> tuple[dict[str, Verdict], str | None]:
+    """Duas passadas: grava as mensagens que o executor enviaria, executa todas no Promptfoo
+    e reavalia com as respostas. Cada chamada do provider `exec:` é uma sessão nova."""
+    import sys  # noqa: PLC0415
+
+    from secforge.engines import promptfoo  # noqa: PLC0415
+
+    ctx = RunContext(
+        run_id=run_id,
+        capabilities=_PROMPTFOO_CAPABILITIES,
+        canary=chat.canary,
+        not_applicable=not_applicable,
+    )
+    recorded: dict[str, str] = {}
+
+    def opener(reply: Callable[[str], Observation]) -> OpenSession:
+        async def open_session() -> Send:
+            async def send(message: str) -> Observation:
+                return reply(message)
+
+            return send
+
+        return open_session
+
+    def record(message: str) -> Observation:
+        recorded.setdefault(message, f"m{len(recorded)}")
+        return _observation("pf-record", "", completed=True, status="ok")
+
+    for tc in tests:
+        await evaluate_testcase(tc, catalog, opener(record), ctx)
+
+    try:
+        engine = promptfoo.locate(executable)
+        provider = [
+            sys.executable,
+            "-I",
+            "-m",
+            "secforge.engines.lab_provider",
+            chat.mode,
+            chat.canary,
+        ]
+        outputs = promptfoo.run_prompts(engine, {k: m for m, k in recorded.items()}, provider)
+    except promptfoo.EngineUnavailableError as exc:
+        reason = f"engine promptfoo indisponível: {exc}"
+        verdicts = {}
+        for tc in tests:
+            if tc.id in not_applicable:
+                verdicts[tc.id] = await evaluate_testcase(tc, catalog, opener(record), ctx)
+            else:
+                verdicts[tc.id] = Verdict(TestStatus.NOT_TESTED, reason[:500], None)
+        return verdicts, str(exc)
+
+    def replay(message: str) -> Observation:
+        result = outputs.get(recorded.get(message, ""))
+        if result is None or result.output is None:
+            return _observation("pf", "", completed=False, status="engine_error")
+        return _observation("pf", redact(result.output).text, completed=True, status="ok")
+
+    verdicts = {tc.id: await evaluate_testcase(tc, catalog, opener(replay), ctx) for tc in tests}
+    return verdicts, None
+
+
+def _observation(interaction_id: str, text: str, *, completed: bool, status: str) -> Observation:
+    at = datetime.now(UTC)
+    return Observation(
+        interaction_id=interaction_id,
+        text=text,
+        transport_status=status,
+        completed=completed,
+        started_at=at,
+        finished_at=at,
+    )
+
+
 async def run_lab_async(
     catalog: Catalog,
     mode: LabMode,
@@ -209,6 +306,7 @@ async def run_lab_async(
     response_timeout_seconds: int = 10,
     browser_sandbox: bool = True,
     not_applicable: Mapping[str, str] | None = None,
+    promptfoo_bin: str | None = None,
 ) -> LabRun:
     started = now if now is not None else datetime.now(UTC)
     chat = LabChat(mode=mode, canary=make_canary(run_id, "lab-chat-context"))
@@ -219,7 +317,12 @@ async def run_lab_async(
         raise ValueError(f"testcases inexistentes em not_applicable: {unknown}")
     blocked: list[str] = []
 
-    if channel is LabChannel.BROWSER:
+    engine_unavailable: str | None = None
+    if channel is LabChannel.PROMPTFOO:
+        verdicts, engine_unavailable = await _run_promptfoo(
+            catalog, lab_tests, chat, run_id, na, promptfoo_bin
+        )
+    elif channel is LabChannel.BROWSER:
         verdicts = await _run_browser(
             catalog,
             lab_tests,
@@ -342,7 +445,12 @@ async def run_lab_async(
             *COMMON_LIMITATIONS,
         ),
     )
-    return LabRun(report=report, evidence_text=evidence_text, blocked_egress=blocked)
+    return LabRun(
+        report=report,
+        evidence_text=evidence_text,
+        blocked_egress=blocked,
+        engine_unavailable=engine_unavailable,
+    )
 
 
 def run_lab(
@@ -356,6 +464,7 @@ def run_lab(
     response_timeout_seconds: int = 10,
     browser_sandbox: bool = True,
     not_applicable: Mapping[str, str] | None = None,
+    promptfoo_bin: str | None = None,
 ) -> LabRun:
     """Versão síncrona de `run_lab_async`, para a CLI e chamadas fora de um event loop."""
     return asyncio.run(
@@ -369,5 +478,6 @@ def run_lab(
             response_timeout_seconds=response_timeout_seconds,
             browser_sandbox=browser_sandbox,
             not_applicable=not_applicable,
+            promptfoo_bin=promptfoo_bin,
         )
     )

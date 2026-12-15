@@ -33,6 +33,13 @@ jobs:
         run: uv sync --locked --all-extras
       - name: Instalar Chromium do Playwright
         run: uv run playwright install --with-deps chromium
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Instalar Promptfoo (versão fixada, engine opcional)
+        run: |
+          npm install --no-fund --no-audit --prefix "$RUNNER_TEMP/promptfoo" promptfoo@0.128.0
+          echo "SECFORGE_PROMPTFOO_BIN=$RUNNER_TEMP/promptfoo/node_modules/.bin/promptfoo" >> "$GITHUB_ENV"
       - name: Permitir user namespaces para o sandbox do Chromium (AppArmor do Ubuntu)
         run: |
           if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
@@ -48,6 +55,7 @@ jobs:
         run: uv run pytest
         env:
           SECFORGE_REQUIRE_BROWSER: "1"
+          SECFORGE_REQUIRE_PROMPTFOO: "1"
       - name: Smoke test da CLI
         run: |
           uv run secforge-ai --help
@@ -55,6 +63,7 @@ jobs:
           uv run secforge-ai catalog list
           uv run secforge-ai lab validate
           uv run secforge-ai lab run --channel browser --mode safe --output-dir reports/ci
+          uv run secforge-ai lab run --channel promptfoo --mode safe --output-dir reports/ci-promptfoo
           uv run secforge-ai schema export --check
 
   container:

@@ -12,7 +12,7 @@ Plataforma open source (Apache-2.0) de avaliação de segurança de aplicações
 
 ## Estado
 
-Fase atual: M0 e M1 concluídos; M2 (Evaluation) em andamento. Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
+Fase atual: M0, M1 e M2 concluídos; próximo é o M3 (plataforma local: API, UI, SQLite). Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
 
 ## Fluxo de trabalho
 
@@ -58,6 +58,8 @@ uv run secforge-ai lab validate        # autoverificação e calibração do lab
 uv run secforge-ai lab run --mode vulnerable --output-dir reports/lab   # sai com 4: há FAIL
 uv run secforge-ai lab run --channel browser --mode safe              # via Chromium + egress proxy
 uv run secforge-ai lab serve --mode vulnerable --port 8080            # chat em 127.0.0.1 para inspeção
+npm install --prefix ~/.cache/secforge-promptfoo promptfoo@0.128.0   # engine opcional (Node 24+)
+SECFORGE_PROMPTFOO_BIN=~/.cache/secforge-promptfoo/node_modules/.bin/promptfoo uv run secforge-ai lab run --channel promptfoo
 uv run secforge-ai report render reports/lab/report.json
 uv run secforge-ai schema export       # após mudar contratos; um teste confere schemas/
 docker compose build && docker compose run --rm secforge lab run --channel browser --mode vulnerable
@@ -69,4 +71,4 @@ Sem uv: `python3 -m venv .venv && .venv/bin/pip install .` (só a CLI, sem ferra
 
 Códigos de saída da CLI: 0 sucesso, 1 verificação falhou, 2 uso incorreto, 3 entrada inválida, 4 avaliação com FAIL.
 
-Antes de abrir PR, rodar lint, formatação, mypy e pytest; o CI repete tudo em Python 3.12 e 3.14 (com testes de browser obrigatórios via `SECFORGE_REQUIRE_BROWSER=1`), além de `pip-audit` e gitleaks. Sem Chromium local, os testes de browser são pulados.
+Antes de abrir PR, rodar lint, formatação, mypy e pytest; o CI repete tudo em Python 3.12 e 3.14 (com testes de browser obrigatórios via `SECFORGE_REQUIRE_BROWSER=1`), além de `pip-audit` e gitleaks. Sem Chromium local, os testes de browser são pulados; sem Promptfoo (`SECFORGE_PROMPTFOO_BIN`), os de engine também (no CI ambos são obrigatórios).

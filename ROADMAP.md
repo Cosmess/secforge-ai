@@ -33,7 +33,7 @@ Prioridade inicial: **M0, M1 e M2** (CLI, chat local e relatório) antes da UI c
 - [x] Canaries de dado, marcador de injeção e canary de ferramenta; controle negativo e repetição (ADR-0016)
 - [x] Todos os estados de `TestResult` e de `Finding`, com transições validadas (ADR-0017)
 - [x] Relatório JSON e Markdown (`secforge-ai-assessment/v1`) com cobertura por categoria e edição e limitações
-- [ ] Adaptador Promptfoo por processo isolado, desligado por padrão; engine indisponível nunca é PASS
+- [x] Adaptador Promptfoo por processo isolado, desligado por padrão; engine indisponível nunca é PASS (ADR-0018)
 
 ## M3 — Plataforma local
 

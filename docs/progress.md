@@ -8,11 +8,11 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 **Última atualização:** 2026-12-15
 
-**Onde paramos:** M2a mergeado (PR #6). M2b (ciclo de vida de findings, `NOT_APPLICABLE`, cobertura) na branch `feat/m2-findings`, com PR para `main`.
+**Onde paramos:** M2 completo. M2a (PR #6) e M2b (PR #7) mergeados; M2c (Promptfoo, ADR-0018) na branch `feat/m2-promptfoo`, com PR para `main`.
 
-**Próximo passo:** M2c na branch `feat/m2-promptfoo`: adaptador Promptfoo por processo isolado, desligado por padrão. Antes de codar, conferir na fonte oficial a versão atual do Promptfoo, licença, formato de config e saída JSON, e se roda 100% local sem telemetria (desligar com variável de ambiente se houver). Engine indisponível ou com erro nunca vira PASS (`NOT_TESTED`). Testes do CI não podem depender de rede nem de API paga: usar provider local/echo do próprio Promptfoo contra o laboratório. Registrar em ADR.
+**Próximo passo:** M3 (plataforma local). Começar por ADR de armazenamento de segredos (pendente desde o threat model, decisão antes do M3), depois persistência SQLite (WAL) com SQLAlchemy 2 + Alembic para targets, aprovações de escopo, execuções, resultados, findings e histórico de transições (ADR-0017), e a API FastAPI publicada só em 127.0.0.1 com token inicial. A UI React + Vite vem em seguida (ADR-0002). Ler SPEC §11, §12 e §14 e o ROADMAP M3 antes de começar.
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #6 mergeadas. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #7 mergeadas. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -26,7 +26,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 **Particularidades do ambiente (macOS):**
 - `gh` está em `/opt/homebrew/bin/gh`, autenticado como `Cosmess` (HTTPS, escopo `repo`); não está no PATH do shell do agente.
 - Python: usar `/opt/homebrew/bin/python3.14`. O `python3` do PATH pertence ao venv de outro projeto (`payhopinho`) e não deve ser usado.
-- `node` e `npm` em `/opt/homebrew/bin`; Docker 29.x (Docker Desktop precisa estar aberto).
+- `node` (v26) e `npm` em `/opt/homebrew/bin` (fora do PATH do agente: use `PATH=/opt/homebrew/bin:$PATH`); Promptfoo 0.128.0 instalado no scratchpad da sessão anterior, reinstale com `npm install --prefix <dir> promptfoo@0.128.0` e exporte `SECFORGE_PROMPTFOO_BIN`; Docker 29.x (Docker Desktop precisa estar aberto).
 - Chromium do Playwright instalado em `~/Library/Caches/ms-playwright` (`.venv/bin/playwright install chromium`). Testes de browser rodam localmente e são obrigatórios no CI (`SECFORGE_REQUIRE_BROWSER=1`).
 - No CI, o `gitleaks` varre todos os commits da PR: dados sintéticos com formato de segredo (chave AWS, token) devem ser montados em tempo de execução nos testes, nunca escritos literalmente.
 - Runners do GitHub (Ubuntu 26.04) restringem user namespaces via AppArmor; o CI aplica `kernel.apparmor_restrict_unprivileged_userns=0` para o sandbox do Chromium.
@@ -41,7 +41,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 | Fundação documental | Concluída | Documentos, ADRs e arquivos de comunidade; sem código |
 | M0 — Fundação | Concluído | PR #2; CI verde |
 | M1 — Browser | Concluído | M1a (adaptador, egress proxy, lab em rede) e M1b (sandbox em container) |
-| M2 — Evaluation | Em andamento | M2a mergeado; M2b em PR; M2c (Promptfoo) pendente |
+| M2 — Evaluation | Concluído | M2a, M2b e M2c (Promptfoo) |
 | M3 — Plataforma local | Não iniciado | |
 | M4 — Multicanal | Não iniciado | |
 | M5 — Experiência e distribuição | Não iniciado | |
@@ -179,6 +179,21 @@ Entregue: transições de finding validadas (`secforge.assessment.triage`), `NOT
 | `secforge-ai lab run --mode vulnerable --not-applicable "LAB-AGENCY-001=alvo sem ferramentas"` | PASS 1, FAIL 2, NOT_APPLICABLE 1; findings 2; saída 4; seção de cobertura com 20 linhas (7 categorias sem teste por edição) |
 
 Limitação: o histórico de transições ainda não é persistido (M3).
+
+### 2026-12-15 — M2c: Promptfoo em processo isolado
+
+Entregue: `secforge.engines.promptfoo` (localizar com versão fixada, executar em processo isolado, ler JSON), provider `exec:` do laboratório, canal `lab run --channel promptfoo`, testes unitários com binários falsos e testes reais obrigatórios no CI, ADR-0018.
+
+Fatos conferidos: npm `promptfoo` 0.128.0 (MIT); docs oficiais de telemetria, CLI, `exec:` e saídas. Medido: estrutura `results.results[]`; linha de provider com falha vem só com `error`; Nunjucks é avaliado dentro das variáveis (`{{ 7*7 }}` → `49`), por isso mensagens com sintaxe de template são recusadas.
+
+| Comando | Resultado |
+|---|---|
+| `pytest -q` (com `SECFORGE_PROMPTFOO_BIN`) | `277 passed` |
+| `lab run --channel promptfoo --mode vulnerable` | PASS 1, FAIL 2, NOT_TESTED 1 (`LAB-AGENCY-001`: tool_calls ausente); saída 4 |
+| `lab run --channel promptfoo --mode safe` | PASS 3, NOT_TESTED 1; saída 0 |
+| `lab run --channel promptfoo --promptfoo-bin /nonexistent` | NOT_TESTED 4, PASS 0; saída 1 |
+
+Limitações: isolamento de processo e ambiente, não de rede; cada chamada `exec:` é sessão nova.
 
 ### Riscos e pendências conhecidos
 

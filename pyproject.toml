@@ -85,5 +85,8 @@ pythonpath = ["."]
 addopts = "-ra --strict-markers --strict-config"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-markers = ["browser: exige Playwright e Chromium instalados"]
+markers = [
+    "browser: exige Playwright e Chromium instalados",
+    "engine: testes com engines externas reais (Promptfoo)",
+]
 xfail_strict = true
