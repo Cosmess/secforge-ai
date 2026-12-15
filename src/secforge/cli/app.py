@@ -15,6 +15,7 @@ import json
 import platform
 import sys
 import time
+from datetime import UTC, datetime
 from enum import IntEnum, StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
@@ -87,6 +88,8 @@ app.add_typer(lab_app, name="lab")
 app.add_typer(report_app, name="report")
 app.add_typer(schema_app, name="schema")
 app.add_typer(db_app, name="db")
+token_app = typer.Typer(help="Token de acesso à API local.", no_args_is_help=True)
+app.add_typer(token_app, name="token")
 
 
 def _fail(message: str, code: ExitCode) -> typer.Exit:
@@ -451,6 +454,82 @@ def db_status(data_dir: DataDirOption = Path("data")) -> None:
     if current != head:
         typer.echo("execute: secforge-ai db upgrade", err=True)
         raise typer.Exit(int(ExitCode.CHECKS_FAILED))
+
+
+def _print_token(token: str) -> None:
+    typer.echo(
+        "\nToken da API (mostrado só agora; guarde em local seguro):\n"
+        f"  {token}\n"
+        "Envie em 'Authorization: Bearer <token>'. Para trocar: secforge-ai token rotate\n",
+        err=True,
+    )
+
+
+@token_app.command("rotate")
+def token_rotate(data_dir: DataDirOption = Path("data")) -> None:
+    """Revoga os tokens atuais e emite um novo."""
+    store = _open_store(data_dir)
+    token = store.rotate_api_token(at=datetime.now(UTC), actor="cli")
+    store.close()
+    _print_token(token)
+
+
+@app.command()
+def serve(
+    data_dir: DataDirOption = Path("data"),
+    host: Annotated[
+        str, typer.Option(envvar="SECFORGE_HOST", help="Interface de escuta.")
+    ] = "127.0.0.1",
+    port: Annotated[int, typer.Option(envvar="SECFORGE_PORT", min=1, max=65535)] = 3000,
+    allowed_host: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--allowed-host",
+            envvar="SECFORGE_ALLOWED_HOSTS",
+            help="Host extra aceito no cabeçalho Host (além de 127.0.0.1 e localhost).",
+        ),
+    ] = None,
+    browser_sandbox: Annotated[
+        bool,
+        typer.Option("--browser-sandbox/--no-browser-sandbox", envvar="SECFORGE_BROWSER_SANDBOX"),
+    ] = True,
+    promptfoo_bin: Annotated[
+        str | None, typer.Option("--promptfoo-bin", envvar="SECFORGE_PROMPTFOO_BIN")
+    ] = None,
+) -> None:
+    """Sobe a API local e a fila de avaliações (ADR-0021)."""
+    store = _open_store(data_dir)
+    try:
+        import uvicorn  # noqa: PLC0415 - extra opcional
+
+        from secforge.api import create_app  # noqa: PLC0415
+    except ImportError as exc:
+        raise _fail(SERVER_MISSING, ExitCode.CHECKS_FAILED) from exc
+    try:
+        catalog = load_catalog()
+    except CatalogError as exc:
+        raise _fail(str(exc), ExitCode.INVALID_INPUT) from exc
+    if host not in {"127.0.0.1", "localhost", "::1"}:
+        typer.echo(
+            f"aviso: escutando em {host}. A API só deve ficar acessível pela própria máquina; "
+            "no Docker, publique a porta em 127.0.0.1.",
+            err=True,
+        )
+    if not store.has_api_token():
+        _print_token(store.rotate_api_token(at=datetime.now(UTC), actor="serve"))
+    app_ = create_app(
+        store,
+        catalog,
+        data_dir,
+        allowed_hosts=frozenset(allowed_host or ()),
+        promptfoo_bin=promptfoo_bin,
+        browser_sandbox=browser_sandbox,
+    )
+    typer.echo(f"SecForge AI em http://{host}:{port} (docs: /v1/docs)", err=True)
+    uvicorn.run(
+        app_, host=host, port=port, server_header=False, proxy_headers=False, log_level="info"
+    )
+    store.close()
 
 
 def main() -> None:

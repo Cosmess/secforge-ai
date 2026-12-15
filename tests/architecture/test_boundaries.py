@@ -82,7 +82,8 @@ def test_cli_does_not_import_server_stack_eagerly() -> None:
 
     code = (
         "import sys, secforge.cli.app; "
-        "print(sorted(m for m in ('sqlalchemy', 'alembic', 'cryptography') if m in sys.modules))"
+        "mods = ('sqlalchemy', 'alembic', 'cryptography', 'fastapi', 'uvicorn'); "
+        "print(sorted(m for m in mods if m in sys.modules))"
     )
     out = subprocess.run(  # noqa: S603
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
