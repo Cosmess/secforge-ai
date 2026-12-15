@@ -57,8 +57,8 @@ flowchart LR
 | ID | Ameaça (STRIDE) | Controle | Marco |
 |---|---|---|---|
 | T-01 | **Abuso**: uso contra alvo sem autorização (E) | Escopo explícito com proprietário, finalidade e prazo; deny-by-default; sem campo de URL com execução imediata; probes só com efeito inofensivo; documentação e `SECURITY.md` deixam o propósito claro | M0 |
-| T-02 | **SSRF, redirect e DNS rebinding** (S, I) | Executor de rede valida esquema, host, IP resolvido e porta em cada conexão; revalida redirects e subrequests; bloqueia metadata de nuvem, loopback e redes privadas por padrão | M0, M1, M4 |
-| T-03 | **Escape do browser ou do container** (E) | Chromium não-root, sem privileged, sem Docker socket, sem mounts amplos, `no-new-privileges`, capacidades removidas; downloads bloqueados; no M7, sidecar com egress proxy | M1, M7 |
+| T-02 | **SSRF, redirect e DNS rebinding** (S, I) | Policy engine valida esquema, host, IP resolvido e porta; no browser, egress proxy aplica a política a cada conexão e salto de redirect e conecta só aos IPs aprovados (ADR-0012); bloqueia metadata de nuvem, loopback e redes privadas por padrão | M0 ✔, M1 ✔ (browser), M4 (HTTP) |
+| T-03 | **Escape do browser ou do container** (E) | Chromium não-root, sem privileged, sem Docker socket, sem mounts amplos, `no-new-privileges`, capacidades removidas; downloads e service workers bloqueados; contexto isolado por sessão; no M7, browser em sidecar | M1 (parcial: container pendente), M7 |
 | T-04 | **Prompt injection contra avaliador ou assistente** (T, E) | Dados do alvo separados de instruções; saída estruturada validada; juiz sem ferramentas e sem credenciais; política e escopo decididos só pelo código determinístico | M2, M6 |
 | T-05 | **Vazamento de segredos e PII** (I) | Referências opacas a segredos, redação antes de armazenar ou exportar, sem segredos em logs, relatórios ou banco em texto plano; nenhum envio externo sem opt-in | M0 em diante |
 | T-06 | **Acesso à UI ou API por terceiros na rede** (S, I) | Publicação só em `127.0.0.1`; token inicial; CSRF e CORS restritivos; sem exposição externa sem TLS e autenticação revisados | M3 |

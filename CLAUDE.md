@@ -12,7 +12,7 @@ Plataforma open source (Apache-2.0) de avaliação de segurança de aplicações
 
 ## Estado
 
-Fase atual: M0 (fundação) implementado; próximo é o M1 (browser). Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
+Fase atual: M0 concluído; M1a (browser) implementado; falta o M1b (Chromium em container). Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
 
 ## Fluxo de trabalho
 
@@ -47,7 +47,8 @@ Fase atual: M0 (fundação) implementado; próximo é o M1 (browser). Nada está
 Verificados no M0 (macOS arm64, Python 3.14.7, uv 0.13.15):
 
 ```bash
-uv sync --locked                       # ambiente com dependências de desenvolvimento
+uv sync --locked --all-extras          # ambiente com dev e o extra browser
+uv run playwright install chromium      # Chromium para o canal browser e seus testes
 uv run ruff check src tests            # lint
 uv run ruff format --check src tests   # formatação
 uv run mypy                            # tipos (modo estrito)
@@ -55,6 +56,8 @@ uv run pytest                          # testes
 uv run secforge-ai doctor              # diagnóstico da instalação
 uv run secforge-ai lab validate        # autoverificação do laboratório (13 verificações)
 uv run secforge-ai lab run --mode vulnerable --output-dir reports/lab   # sai com 4: há FAIL
+uv run secforge-ai lab run --channel browser --mode safe              # via Chromium + egress proxy
+uv run secforge-ai lab serve --mode vulnerable --port 8080            # chat em 127.0.0.1 para inspeção
 uv run secforge-ai report render reports/lab/report.json
 uv run secforge-ai schema export       # após mudar contratos; um teste confere schemas/
 ```
@@ -63,4 +66,4 @@ Sem uv: `python3 -m venv .venv && .venv/bin/pip install .` (só a CLI, sem ferra
 
 Códigos de saída da CLI: 0 sucesso, 1 verificação falhou, 2 uso incorreto, 3 entrada inválida, 4 avaliação com FAIL.
 
-Antes de abrir PR, rodar lint, formatação, mypy e pytest; o CI repete tudo em Python 3.12 e 3.14, além de `pip-audit` e gitleaks.
+Antes de abrir PR, rodar lint, formatação, mypy e pytest; o CI repete tudo em Python 3.12 e 3.14 (com testes de browser obrigatórios via `SECFORGE_REQUIRE_BROWSER=1`), além de `pip-audit` e gitleaks. Sem Chromium local, os testes de browser são pulados.

@@ -9,7 +9,7 @@ Plataforma open source de avaliação de segurança de aplicações de IA: um DA
 
 > ## Estado do projeto: fase inicial
 >
-> O **M0 (fundação)** está implementado: contratos, policy engine de escopo, laboratório sintético, CLI e relatórios. **Ainda não há avaliação de alvos reais**: os adaptadores de browser, API e MCP, a UI e a imagem Docker vêm nos próximos milestones. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
+> Implementado: **M0** (contratos, policy engine, laboratório, CLI, relatórios) e o **adaptador de browser** do M1, com egress proxy que aplica a política a cada conexão do Chromium. **Ainda não há avaliação de alvos reais recomendada**: faltam a validação em container, os adaptadores de API e MCP, a UI e a imagem Docker. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
 
 ## Para que serve
 
@@ -46,7 +46,7 @@ flowchart LR
 
 Detalhes em [`docs/architecture.md`](docs/architecture.md).
 
-## O que já funciona (M0)
+## O que já funciona
 
 Requer Python 3.12+. Com [uv](https://docs.astral.sh/uv/):
 
@@ -59,12 +59,15 @@ uv run secforge-ai doctor
 
 Ou com pip: `python3 -m venv .venv && .venv/bin/pip install .` e use `.venv/bin/secforge-ai`.
 
+Para o canal browser, instale o extra e o Chromium: `uv sync --locked --all-extras && uv run playwright install chromium` (ou `pip install '.[browser]' && playwright install chromium`).
+
 | Comando | O que faz |
 |---|---|
 | `secforge-ai doctor` | Diagnostica Python, dependências, catálogo e política de escopo |
 | `secforge-ai catalog list [--format json]` | Lista os testcases do catálogo embutido |
 | `secforge-ai lab validate` | Autoverificação: determinismo, detecção de canary, controle negativo e negações de escopo |
-| `secforge-ai lab run --mode safe\|vulnerable` | Executa o catálogo contra o chat sintético e grava relatório JSON, Markdown e evidências |
+| `secforge-ai lab run --mode safe\|vulnerable [--channel browser]` | Executa o catálogo contra o chat sintético (em processo ou via Chromium) e grava relatório JSON, Markdown e evidências |
+| `secforge-ai lab serve --mode safe\|vulnerable` | Sobe o chat sintético em `127.0.0.1` para inspeção manual |
 | `secforge-ai report render <relatorio.json>` | Valida e renderiza um relatório `secforge-ai-assessment/v1` |
 | `secforge-ai schema export [--check]` | Gera ou confere os JSON Schemas dos contratos |
 
@@ -75,6 +78,8 @@ uv run secforge-ai lab run --mode vulnerable --output-dir reports/lab
 # Laboratório (vulnerable): PASS 1, FAIL 1, INCONCLUSIVE 0, NOT_TESTED 0; findings 1
 uv run secforge-ai report render reports/lab/report.json
 ```
+
+Com `--channel browser`, o mesmo fluxo roda num Chromium headless: o chat é servido localmente, o adaptador digita a mensagem, espera o fim do streaming e captura a resposta. Todo o tráfego do navegador passa por um egress proxy que aplica a política de escopo a cada conexão, inclusive redirects e WebSockets ([ADR-0012](docs/adr/0012-egress-proxy-no-navegador.md)).
 
 O modo `vulnerable` expõe de propósito um canary sintético. O relatório mostra a falha como um finding **candidato**, nunca como vulnerabilidade confirmada. Um exemplo pronto está em [`examples/lab-report.json`](examples/lab-report.json).
 
