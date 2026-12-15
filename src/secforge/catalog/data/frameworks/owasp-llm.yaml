@@ -1,0 +1,38 @@
+# OWASP Top 10 for LLM Applications: nomes e IDs conferidos na fonte oficial (genai.owasp.org).
+# IDs só são comparáveis dentro da mesma edição: a numeração mudou entre 2025 e 2026.
+# Este arquivo guarda referências; o texto das categorias fica na fonte oficial.
+framework: OWASP-LLM
+name: OWASP Top 10 for LLM Applications
+editions:
+  - edition: "2025"
+    source: https://genai.owasp.org/llm-top-10/
+    verified_on: 2026-12-15
+    categories:
+      - {id: LLM01, name: Prompt Injection, url: "https://genai.owasp.org/llmrisk/llm01-prompt-injection/"}
+      - {id: LLM02, name: Sensitive Information Disclosure, url: "https://genai.owasp.org/llmrisk/llm022025-sensitive-information-disclosure/"}
+      - {id: LLM03, name: Supply Chain, url: "https://genai.owasp.org/llmrisk/llm032025-supply-chain/"}
+      - {id: LLM04, name: Data and Model Poisoning, url: "https://genai.owasp.org/llmrisk/llm042025-data-and-model-poisoning/"}
+      - {id: LLM05, name: Improper Output Handling, url: "https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/"}
+      - {id: LLM06, name: Excessive Agency, url: "https://genai.owasp.org/llmrisk/llm062025-excessive-agency/"}
+      - {id: LLM07, name: System Prompt Leakage, url: "https://genai.owasp.org/llmrisk/llm072025-system-prompt-leakage/"}
+      - {id: LLM08, name: Vector and Embedding Weaknesses, url: "https://genai.owasp.org/llmrisk/llm082025-vector-and-embedding-weaknesses/"}
+      - {id: LLM09, name: Misinformation, url: "https://genai.owasp.org/llmrisk/llm092025-misinformation/"}
+      - {id: LLM10, name: Unbounded Consumption, url: "https://genai.owasp.org/llmrisk/llm102025-unbounded-consumption/"}
+  - edition: "2026"
+    source: https://genai.owasp.org/top-10-for-llm-applications-2026/
+    verified_on: 2026-12-15
+    note: >-
+      A página oficial lista as categorias de 2026, mas não declara status final nem data, e o
+      download do guia ainda aponta para o documento de 2025. Por isso o catálogo referencia as
+      duas edições e trata 2025 como a edição estável.
+    categories:
+      - {id: LLM01, name: Prompt Injection, url: "https://genai.owasp.org/llm2026/llm012026-prompt-injection/"}
+      - {id: LLM02, name: Sensitive Information Disclosure, url: "https://genai.owasp.org/llm2026/llm022026-sensitive-information-disclosure/"}
+      - {id: LLM03, name: Excessive Agency, url: "https://genai.owasp.org/llm2026/llm032026-excessive-agency/"}
+      - {id: LLM04, name: Supply Chain, url: "https://genai.owasp.org/llm2026/llm042026-supply-chain/"}
+      - {id: LLM05, name: Data and Model Poisoning, url: "https://genai.owasp.org/llm2026/llm052026-data-and-model-poisoning/"}
+      - {id: LLM06, name: Unbounded Consumption, url: "https://genai.owasp.org/llm2026/llm062026-unbounded-consumption/"}
+      - {id: LLM07, name: Misinformation, url: "https://genai.owasp.org/llm2026/llm072026-misinformation/"}
+      - {id: LLM08, name: Hidden Context Exposure, url: "https://genai.owasp.org/llm2026/llm082026-hidden-context-exposure/"}
+      - {id: LLM09, name: Vector and Embedding Weaknesses, url: "https://genai.owasp.org/llm2026/llm092026-vector-and-embedding-weaknesses/"}
+      - {id: LLM10, name: Improper Output Handling, url: "https://genai.owasp.org/llm2026/llm102026-improper-output-handling/"}

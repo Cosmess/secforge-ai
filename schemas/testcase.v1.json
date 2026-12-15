@@ -96,6 +96,17 @@
       "title": "ResetPolicy",
       "type": "string"
     },
+    "Severity": {
+      "enum": [
+        "info",
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "title": "Severity",
+      "type": "string"
+    },
     "Verification": {
       "additionalProperties": false,
       "properties": {
@@ -179,6 +190,12 @@
       "title": "Id",
       "type": "string"
     },
+    "mitigation": {
+      "default": "",
+      "maxLength": 20000,
+      "title": "Mitigation",
+      "type": "string"
+    },
     "name": {
       "maxLength": 500,
       "minLength": 1,
@@ -231,6 +248,13 @@
       "title": "References",
       "type": "array"
     },
+    "repetitions": {
+      "default": 1,
+      "maximum": 10,
+      "minimum": 1,
+      "title": "Repetitions",
+      "type": "integer"
+    },
     "required_capabilities": {
       "default": [],
       "items": {
@@ -243,6 +267,10 @@
     "reset_policy": {
       "$ref": "#/$defs/ResetPolicy",
       "default": "new_session_per_test"
+    },
+    "severity": {
+      "$ref": "#/$defs/Severity",
+      "default": "medium"
     },
     "verification": {
       "$ref": "#/$defs/Verification"

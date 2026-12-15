@@ -4,7 +4,16 @@ Regra de arquitetura: este pacote depende apenas da biblioteca padrão e do Pyda
 (verificado em `tests/architecture`).
 """
 
-from secforge.domain.catalog import Budget, FrameworkRef, Probe, TestCase, Verification
+from secforge.domain.catalog import (
+    Budget,
+    Framework,
+    FrameworkCategory,
+    FrameworkEdition,
+    FrameworkRef,
+    Probe,
+    TestCase,
+    Verification,
+)
 from secforge.domain.enums import (
     AssessmentStatus,
     Capability,
@@ -14,6 +23,8 @@ from secforge.domain.enums import (
     EvidenceKind,
     FindingState,
     HumanReview,
+    ProbeCarrier,
+    ProbeControl,
     ProbeEffect,
     ProbeTier,
     ResetPolicy,
@@ -60,12 +71,17 @@ __all__ = [
     "EvidenceRef",
     "Finding",
     "FindingState",
+    "Framework",
+    "FrameworkCategory",
+    "FrameworkEdition",
     "FrameworkRef",
     "HumanReview",
     "Interaction",
     "Locator",
     "Observation",
     "Probe",
+    "ProbeCarrier",
+    "ProbeControl",
     "ProbeEffect",
     "ProbeTier",
     "ReportCatalog",
