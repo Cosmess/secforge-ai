@@ -25,6 +25,7 @@ web/dist/
 *.db-wal
 *.db-shm
 evidence/
+/reports/
 
 # Editor e sistema
 .DS_Store
