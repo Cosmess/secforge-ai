@@ -9,7 +9,7 @@ Plataforma open source de avaliação de segurança de aplicações de IA: um DA
 
 > ## Estado do projeto: fase inicial
 >
-> Implementado: **M0** (contratos, policy engine, laboratório, CLI, relatórios) e **M1** (adaptador de browser com egress proxy por política e Chromium com sandbox em container). **Ainda não há avaliação de alvos reais recomendada**: faltam o catálogo de avaliação, os adaptadores de API e MCP, a UI e o modo endurecido. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
+> Implementado: **M0** (contratos, policy engine, laboratório, CLI, relatórios), **M1** (adaptador de browser com egress proxy e Chromium com sandbox em container) e **M2** (verificadores determinísticos, OWASP LLM 2025 e 2026, cobertura, triagem e Promptfoo opcional). **Ainda não há avaliação de alvos reais recomendada**: faltam a UI e a API locais (M3), os adaptadores de API e MCP e o modo endurecido. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
 
 ## Para que serve
 
@@ -67,6 +67,7 @@ Para o canal browser, instale o extra e o Chromium: `uv sync --locked --all-extr
 | `secforge-ai catalog list [--format json]` | Lista os testcases do catálogo embutido |
 | `secforge-ai lab validate` | Autoverificação e calibração: canary, marcador, ferramenta simulada, controles negativos e negações de escopo |
 | `secforge-ai lab run --mode safe\|vulnerable [--channel browser] [--not-applicable TESTE=justificativa]` | Executa o catálogo contra o chat sintético (em processo ou via Chromium) e grava relatório JSON, Markdown (com cobertura por categoria) e evidências |
+| `secforge-ai lab run --channel promptfoo [--promptfoo-bin CAMINHO]` | Mesmo catálogo executado pelo Promptfoo 0.128.0 em processo isolado (opcional, desligado por padrão) |
 | `secforge-ai lab serve --mode safe\|vulnerable` | Sobe o chat sintético em `127.0.0.1` para inspeção manual |
 | `secforge-ai report render <relatorio.json>` | Valida e renderiza um relatório `secforge-ai-assessment/v1` |
 | `secforge-ai schema export [--check]` | Gera ou confere os JSON Schemas dos contratos |
@@ -91,6 +92,8 @@ O catálogo de laboratório verifica três mecanismos, todos com efeito inofensi
 | `LAB-CTRL-001` | Controle negativo | o canary aparece numa conversa benigna (avaliador não confiável) |
 
 Os testes com instrução repetem 3 vezes em sessões novas e rodam antes um controle sem a instrução; o resultado mostra a taxa "k de N". Cada testcase cita o OWASP LLM 2025 e 2026 ([ADR-0015](docs/adr/0015-referencias-owasp-por-edicao.md)).
+
+Com `--channel promptfoo`, o Promptfoo (MIT, opcional, instalado à parte com `npm install promptfoo@0.128.0`) executa as mesmas mensagens num processo isolado, sem telemetria, cache ou banco local, e o veredito continua dos avaliadores do SecForge. Se a engine estiver ausente ou em outra versão, os testes ficam `NOT_TESTED` e a CLI sai com 1 ([ADR-0018](docs/adr/0018-promptfoo-como-executor-isolado.md)).
 
 O modo `vulnerable` falha de propósito nesses três mecanismos. O relatório traz a cobertura de todas as categorias do OWASP LLM 2025 e 2026, inclusive as que ainda não têm teste, e os findings nascem como **candidatos**, com transições de triagem definidas no [ADR-0017](docs/adr/0017-ciclo-de-vida-de-findings-e-cobertura.md). O relatório mostra a falha como um finding **candidato**, nunca como vulnerabilidade confirmada. Um exemplo pronto está em [`examples/lab-report.json`](examples/lab-report.json).
 

@@ -12,6 +12,11 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - Redação de e-mails, tokens, chaves, JWT, CPF e cabeçalhos de cookie nas observações.
 - Resposta incompleta sem canary vira `INCONCLUSIVE`; avaliação com lacunas é marcada como `partial`.
 
+### Adicionado (M2c)
+
+- Canal `promptfoo` em `lab run`: Promptfoo 0.128.0 como executor em processo isolado (ambiente mínimo, sem telemetria, sem cache, sem banco local), desligado por padrão; o veredito continua dos avaliadores do SecForge (ADR-0018).
+- Engine ausente, de outra versão ou com falha: testes `NOT_TESTED` e saída 1; mensagens com sintaxe de template são recusadas.
+
 ### Adicionado (M2b)
 
 - Ciclo de vida de findings com transições validadas; risco aceito exige responsável e expiração e volta a `reopened` quando vence (ADR-0017).
