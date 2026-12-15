@@ -97,6 +97,7 @@ O escopo é um controle **determinístico e independente do LLM**:
   - plano aprovado por hash e `Idempotency-Key`;
   - fila com um executor numa thread, com lease, escopo revalidado entre testes e cancelamento cooperativo;
   - progresso por SSE.
+- **Interface** (`web/`, ADR-0022): React + Vite com cliente gerado do OpenAPI, token só na sessão da aba e no cabeçalho, e roteamento por hash. O build é servido pela própria API sob a mesma CSP estrita.
 - **Segredos** cifrados com AES-256-GCM; a chave fica em `secret.key`, separada do banco (ADR-0019). O valor só sai para o executor.
 
 ```mermaid

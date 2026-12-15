@@ -12,7 +12,7 @@ Plataforma open source (Apache-2.0) de avaliação de segurança de aplicações
 
 ## Estado
 
-Fase atual: M0, M1 e M2 concluídos; M3 (plataforma local) em andamento: persistência e API prontas, UI e imagem a seguir. Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
+Fase atual: M0, M1 e M2 concluídos; M3 (plataforma local) em andamento: persistência, API e UI prontas; falta a imagem (M3d). Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
 
 ## Fluxo de trabalho
 
@@ -38,7 +38,7 @@ Fase atual: M0, M1 e M2 concluídos; M3 (plataforma local) em andamento: persist
 
 - Núcleo em Python (Pydantic, Typer, pytest, Ruff, tipagem estrita). `secforge.domain` não importa FastAPI, Playwright nem SDKs de LLM.
 - Persistência em SQLite (WAL) via SQLAlchemy 2 e Alembic; execução assíncrona em processo (ADR-0004).
-- UI em React + TypeScript + Vite, servida pela API (ADR-0002).
+- UI em React + TypeScript + Vite, servida pela API (ADR-0002, ADR-0022). Sem `dangerouslySetInnerHTML`, sem estilo ou script inline (CSP); token só em `sessionStorage` e no cabeçalho.
 - Dependências com versão fixa e lockfile; nada de `latest` em release.
 - Código, identificadores e contratos em inglês; documentação em português.
 
@@ -63,7 +63,10 @@ SECFORGE_PROMPTFOO_BIN=~/.cache/secforge-promptfoo/node_modules/.bin/promptfoo u
 uv run secforge-ai report render reports/lab/report.json
 uv run secforge-ai schema export       # após mudar contratos; um teste confere schemas/
 uv run secforge-ai db upgrade --data-dir data   # cria ou migra o banco local (extra server)
-uv run secforge-ai serve --data-dir data         # API em 127.0.0.1:3000 (/v1/docs); token mostrado na 1ª vez
+uv run secforge-ai serve --data-dir data --ui-dir web/dist   # API + UI em 127.0.0.1:3000; token na 1ª vez
+npm --prefix web ci && npm --prefix web run build     # build da UI (Node 22.12+)
+npm --prefix web run typecheck && npm --prefix web test   # tipos e testes da UI
+uv run python scripts/export_openapi.py && npm --prefix web run gen:api   # após mudar a API; testes conferem
 # mudou src/secforge/store/models.py? gere a migração com Alembic autogenerate e revise; um teste compara modelos e banco
 docker compose build && docker compose run --rm secforge lab run --channel browser --mode vulnerable
 python3 scripts/seccomp_chromium.py     # após atualizar deploy/seccomp/moby-default.json

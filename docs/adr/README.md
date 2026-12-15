@@ -5,7 +5,7 @@ Cada decisão relevante é registrada em um ADR numerado, com contexto, decisão
 | ADR | Título | Estado |
 |---|---|---|
 | [0001](0001-registrar-decisoes-de-arquitetura.md) | Registrar decisões de arquitetura | Aceito |
-| [0002](0002-ui-react-vite-servida-pela-api.md) | UI em React + Vite servida pela API | Aceito |
+| [0002](0002-ui-react-vite-servida-pela-api.md) | UI em React + Vite servida pela API | Aceito (detalhes de implementação: ADR-0022) |
 | [0003](0003-monorepo-com-pacote-python-unico.md) | Monorepo com pacote Python único | Aceito |
 | [0004](0004-sqlite-e-fila-em-processo.md) | SQLite e fila em processo | Aceito |
 | [0005](0005-imagem-unica-e-modo-endurecido.md) | Imagem única e modo endurecido | Aceito (sandbox do Chromium em container: ADR-0014) |
@@ -25,3 +25,4 @@ Cada decisão relevante é registrada em um ADR numerado, com contexto, decisão
 | [0019](0019-armazenamento-de-segredos.md) | Armazenamento de segredos na instalação local | Aceito |
 | [0020](0020-persistencia-e-ciclo-de-vida-da-avaliacao.md) | Modelo de persistência e ciclo de vida da avaliação | Aceito |
 | [0021](0021-api-local-token-e-fila.md) | API local, token inicial e fila em processo | Aceito |
+| [0022](0022-interface-cliente-gerado-e-token-na-sessao.md) | Interface com cliente gerado, token na sessão e roteamento por hash | Aceito |
