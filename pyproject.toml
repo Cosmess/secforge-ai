@@ -33,6 +33,11 @@ dependencies = [
 
 [project.optional-dependencies]
 browser = ["playwright>=1.66,<2"]
+server = [
+    "alembic>=1.20,<2",
+    "cryptography>=51,<52",
+    "sqlalchemy>=2.1,<2.2",
+]
 
 [project.urls]
 Homepage = "https://github.com/Cosmess/secforge-ai"
@@ -68,6 +73,7 @@ ignore = ["PLR0911", "PLR0913", "PLR0917", "PLR2004"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "PLR2004", "S105", "S106"]
+"src/secforge/store/migrations/versions/**" = ["E501"]  # gerado pelo Alembic e revisado
 
 [tool.mypy]
 python_version = "3.12"

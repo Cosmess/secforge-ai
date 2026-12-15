@@ -4,6 +4,13 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado (M3a)
+
+- Persistência local (`secforge.store`, extra `server`): SQLite em WAL com SQLAlchemy 2 e migrações Alembic embutidas; projetos, alvos, autorizações de escopo, avaliações, resultados, findings com histórico de triagem e auditoria (ADR-0020).
+- Ciclo de vida da avaliação com cancelamento solicitado e efetivado separados, revalidação de escopo antes de enfileirar e rodar, e idempotência por plano.
+- Segredos cifrados com AES-256-GCM, chave separada do banco e valor nunca devolvido em listagens ou auditoria (ADR-0019).
+- `secforge-ai db upgrade` e `secforge-ai db status`.
+
 ### Adicionado (M1a)
 
 - Adaptador de browser com Playwright (`--channel browser`), perfis com localizadores estruturados (`schemas/browser-profile.v1.json`).

@@ -89,7 +89,7 @@ Cada caso deve virar teste na suíte `tests/security` quando o controle correspo
 - O browser no mesmo container (modo padrão) tem isolamento mais fraco que o sidecar; por isso alvos reais só são recomendados no modo endurecido (M7).
 - A ferramenta não impede um operador determinado de declarar falsamente que é dono de um alvo. O projeto mitiga com fricção, documentação e escopo explícito, mas não verifica propriedade.
 - Redação e mascaramento de PII não garantem anonimização.
-- Armazenamento de segredos na instalação local: decisão pendente (ADR antes do M3).
+- Segredos na instalação local (ADR-0019): AES-256-GCM com a chave no volume de dados por padrão. Quem lê o volume inteiro lê os segredos; para mitigar, a chave pode ficar em um Docker secret e o disco do host deve ser cifrado. Rotação da chave ainda não existe.
 - O sandbox do Chromium em container exige liberar `clone`, `unshare` e `chroot` no seccomp, o que permite criar user namespaces e amplia a superfície do kernel exposta (ADR-0014).
 - Revisão independente do isolamento e do egress antes de recomendar uso em alvos reais.
 

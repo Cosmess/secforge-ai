@@ -12,7 +12,7 @@ Plataforma open source (Apache-2.0) de avaliação de segurança de aplicações
 
 ## Estado
 
-Fase atual: M0, M1 e M2 concluídos; próximo é o M3 (plataforma local: API, UI, SQLite). Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
+Fase atual: M0, M1 e M2 concluídos; M3 (plataforma local) em andamento: persistência pronta, API e UI a seguir. Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
 
 ## Fluxo de trabalho
 
@@ -47,7 +47,7 @@ Fase atual: M0, M1 e M2 concluídos; próximo é o M3 (plataforma local: API, UI
 Verificados no M0 (macOS arm64, Python 3.14.7, uv 0.13.15):
 
 ```bash
-uv sync --locked --all-extras          # ambiente com dev e o extra browser
+uv sync --locked --all-extras          # ambiente com dev e os extras browser e server
 uv run playwright install chromium      # Chromium para o canal browser e seus testes
 uv run ruff check src tests scripts    # lint
 uv run ruff format --check src tests scripts   # formatação
@@ -62,6 +62,8 @@ npm install --prefix ~/.cache/secforge-promptfoo promptfoo@0.128.0   # engine op
 SECFORGE_PROMPTFOO_BIN=~/.cache/secforge-promptfoo/node_modules/.bin/promptfoo uv run secforge-ai lab run --channel promptfoo
 uv run secforge-ai report render reports/lab/report.json
 uv run secforge-ai schema export       # após mudar contratos; um teste confere schemas/
+uv run secforge-ai db upgrade --data-dir data   # cria ou migra o banco local (extra server)
+# mudou src/secforge/store/models.py? gere a migração com Alembic autogenerate e revise; um teste compara modelos e banco
 docker compose build && docker compose run --rm secforge lab run --channel browser --mode vulnerable
 python3 scripts/seccomp_chromium.py     # após atualizar deploy/seccomp/moby-default.json
 uv run python scripts/gen_example_report.py   # após mudar catálogo ou relatório; um teste confere examples/

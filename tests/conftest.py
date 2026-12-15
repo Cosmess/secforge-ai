@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 
 from secforge.domain import Environment, ScopeApproval
+from secforge.store import Store
 
 NOW = datetime(2026, 12, 15, 12, 0, tzinfo=UTC)
 PUBLIC_IP = "93.184.215.14"
@@ -36,3 +39,11 @@ def make_approval(**overrides: object) -> ScopeApproval:
 @pytest.fixture
 def approval() -> ScopeApproval:
     return make_approval()
+
+
+@pytest.fixture
+def store(tmp_path: Path) -> Iterator[Store]:
+    """Banco migrado e chave de segredos novos, num diretório temporário."""
+    s = Store.open(tmp_path / "data")
+    yield s
+    s.close()

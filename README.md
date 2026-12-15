@@ -61,6 +61,14 @@ Ou com pip: `python3 -m venv .venv && .venv/bin/pip install .` e use `.venv/bin/
 
 Para o canal browser, instale o extra e o Chromium: `uv sync --locked --all-extras && uv run playwright install chromium` (ou `pip install '.[browser]' && playwright install chromium`).
 
+A plataforma local (M3, em construção) usa o extra `server` (`pip install '.[server]'`). Por enquanto, ele traz a persistência:
+
+- SQLite em WAL com migrações;
+- auditoria de cada escrita;
+- segredos cifrados com AES-256-GCM, com a chave em `secret.key`, separada do banco.
+
+Guarde `secret.key` junto com o backup do banco: sem a chave, os segredos não podem ser recuperados ([ADR-0019](docs/adr/0019-armazenamento-de-segredos.md)). API e UI chegam nas próximas entregas.
+
 | Comando | O que faz |
 |---|---|
 | `secforge-ai doctor` | Diagnostica Python, dependências, catálogo e política de escopo |
@@ -71,6 +79,7 @@ Para o canal browser, instale o extra e o Chromium: `uv sync --locked --all-extr
 | `secforge-ai lab serve --mode safe\|vulnerable` | Sobe o chat sintético em `127.0.0.1` para inspeção manual |
 | `secforge-ai report render <relatorio.json>` | Valida e renderiza um relatório `secforge-ai-assessment/v1` |
 | `secforge-ai schema export [--check]` | Gera ou confere os JSON Schemas dos contratos |
+| `secforge-ai db upgrade\|status [--data-dir DIR]` | Cria, migra ou confere o banco SQLite da plataforma local (extra `server`; `SECFORGE_DATA_DIR`) |
 
 Exemplo de ponta a ponta no laboratório (nenhuma rede é usada; o chat roda em processo):
 

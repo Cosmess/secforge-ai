@@ -15,7 +15,9 @@ from secforge.domain.catalog import (
     Verification,
 )
 from secforge.domain.enums import (
+    AssessmentState,
     AssessmentStatus,
+    AuditEventType,
     Capability,
     Channel,
     Confidence,
@@ -57,7 +59,9 @@ from secforge.domain.scope import ScopeApproval, TargetDefinition
 __all__ = [
     "REPORT_SCHEMA_VERSION",
     "AssessmentReport",
+    "AssessmentState",
     "AssessmentStatus",
+    "AuditEventType",
     "BrowserAuthentication",
     "BrowserExecution",
     "BrowserProfile",

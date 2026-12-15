@@ -188,3 +188,31 @@ def test_lab_run_promptfoo_unavailable_is_never_pass(tmp_path: Path) -> None:
     assert result.exit_code == ExitCode.CHECKS_FAILED, result.output
     assert "PASS 0" in result.output
     assert "NOT_TESTED 4" in result.output
+
+
+def test_db_upgrade_then_status(tmp_path: Path) -> None:
+    data = tmp_path / "data"
+    missing = runner.invoke(app, ["db", "status", "--data-dir", str(data)])
+    assert missing.exit_code == ExitCode.CHECKS_FAILED
+    up = runner.invoke(app, ["db", "upgrade", "--data-dir", str(data)])
+    assert up.exit_code == ExitCode.OK, up.output
+    assert "revisão 0001" in up.output
+    again = runner.invoke(app, ["db", "upgrade", "--data-dir", str(data)])
+    assert again.exit_code == ExitCode.OK  # idempotente
+    status = runner.invoke(app, ["db", "status", "--data-dir", str(data)])
+    assert status.exit_code == ExitCode.OK
+    assert "revisão atual: 0001" in status.output
+
+
+def test_db_upgrade_refuses_lost_key(tmp_path: Path) -> None:
+    from secforge.store import Store  # noqa: PLC0415
+    from tests.conftest import NOW  # noqa: PLC0415
+
+    data = tmp_path / "data"
+    store = Store.open(data)
+    store.put_secret("k", "valor-sintetico", at=NOW, actor="op")
+    store.close()
+    (data / "secret.key").unlink()
+    result = runner.invoke(app, ["db", "upgrade", "--data-dir", str(data)])
+    assert result.exit_code == ExitCode.CHECKS_FAILED
+    assert "não encontrada" in result.output
