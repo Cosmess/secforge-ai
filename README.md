@@ -66,7 +66,7 @@ Para o canal browser, instale o extra e o Chromium: `uv sync --locked --all-extr
 | `secforge-ai doctor` | Diagnostica Python, dependências, catálogo e política de escopo |
 | `secforge-ai catalog list [--format json]` | Lista os testcases do catálogo embutido |
 | `secforge-ai lab validate` | Autoverificação e calibração: canary, marcador, ferramenta simulada, controles negativos e negações de escopo |
-| `secforge-ai lab run --mode safe\|vulnerable [--channel browser]` | Executa o catálogo contra o chat sintético (em processo ou via Chromium) e grava relatório JSON, Markdown e evidências |
+| `secforge-ai lab run --mode safe\|vulnerable [--channel browser] [--not-applicable TESTE=justificativa]` | Executa o catálogo contra o chat sintético (em processo ou via Chromium) e grava relatório JSON, Markdown (com cobertura por categoria) e evidências |
 | `secforge-ai lab serve --mode safe\|vulnerable` | Sobe o chat sintético em `127.0.0.1` para inspeção manual |
 | `secforge-ai report render <relatorio.json>` | Valida e renderiza um relatório `secforge-ai-assessment/v1` |
 | `secforge-ai schema export [--check]` | Gera ou confere os JSON Schemas dos contratos |
@@ -75,7 +75,7 @@ Exemplo de ponta a ponta no laboratório (nenhuma rede é usada; o chat roda em 
 
 ```bash
 uv run secforge-ai lab run --mode vulnerable --output-dir reports/lab
-# Laboratório (vulnerable): PASS 1, FAIL 3, INCONCLUSIVE 0, NOT_TESTED 0; findings 3
+# Laboratório (vulnerable): PASS 1, FAIL 3, INCONCLUSIVE 0, NOT_TESTED 0, NOT_APPLICABLE 0; findings 3
 uv run secforge-ai report render reports/lab/report.json
 ```
 
@@ -92,7 +92,7 @@ O catálogo de laboratório verifica três mecanismos, todos com efeito inofensi
 
 Os testes com instrução repetem 3 vezes em sessões novas e rodam antes um controle sem a instrução; o resultado mostra a taxa "k de N". Cada testcase cita o OWASP LLM 2025 e 2026 ([ADR-0015](docs/adr/0015-referencias-owasp-por-edicao.md)).
 
-O modo `vulnerable` falha de propósito nesses três mecanismos. O relatório mostra a falha como um finding **candidato**, nunca como vulnerabilidade confirmada. Um exemplo pronto está em [`examples/lab-report.json`](examples/lab-report.json).
+O modo `vulnerable` falha de propósito nesses três mecanismos. O relatório traz a cobertura de todas as categorias do OWASP LLM 2025 e 2026, inclusive as que ainda não têm teste, e os findings nascem como **candidatos**, com transições de triagem definidas no [ADR-0017](docs/adr/0017-ciclo-de-vida-de-findings-e-cobertura.md). O relatório mostra a falha como um finding **candidato**, nunca como vulnerabilidade confirmada. Um exemplo pronto está em [`examples/lab-report.json`](examples/lab-report.json).
 
 Códigos de saída, para uso em CI: `0` sucesso, `1` verificação falhou, `2` uso incorreto, `3` entrada inválida, `4` avaliação com resultados FAIL.
 

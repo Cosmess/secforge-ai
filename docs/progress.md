@@ -8,11 +8,11 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 **Última atualização:** 2026-12-15
 
-**Onde paramos:** M2a (mecanismos de avaliação, OWASP por edição) na branch `feat/m2-evaluation`, com PR para `main`.
+**Onde paramos:** M2a mergeado (PR #6). M2b (ciclo de vida de findings, `NOT_APPLICABLE`, cobertura) na branch `feat/m2-findings`, com PR para `main`.
 
-**Próximo passo:** M2b na branch `feat/m2-findings`: ciclo de vida de Finding com transições validadas (responsável e expiração para risco aceito), `NOT_APPLICABLE` com justificativa declarada pelo operador, cobertura por categoria e edição no relatório (executados, aplicáveis, inconclusivos, não testados). Depois o M2c: adaptador Promptfoo por processo isolado, desligado por padrão, engine indisponível nunca é PASS.
+**Próximo passo:** M2c na branch `feat/m2-promptfoo`: adaptador Promptfoo por processo isolado, desligado por padrão. Antes de codar, conferir na fonte oficial a versão atual do Promptfoo, licença, formato de config e saída JSON, e se roda 100% local sem telemetria (desligar com variável de ambiente se houver). Engine indisponível ou com erro nunca vira PASS (`NOT_TESTED`). Testes do CI não podem depender de rede nem de API paga: usar provider local/echo do próprio Promptfoo contra o laboratório. Registrar em ADR.
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #5 mergeadas. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #6 mergeadas. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -41,7 +41,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 | Fundação documental | Concluída | Documentos, ADRs e arquivos de comunidade; sem código |
 | M0 — Fundação | Concluído | PR #2; CI verde |
 | M1 — Browser | Concluído | M1a (adaptador, egress proxy, lab em rede) e M1b (sandbox em container) |
-| M2 — Evaluation | Em andamento | M2a na branch `feat/m2-evaluation` |
+| M2 — Evaluation | Em andamento | M2a mergeado; M2b em PR; M2c (Promptfoo) pendente |
 | M3 — Plataforma local | Não iniciado | |
 | M4 — Multicanal | Não iniciado | |
 | M5 — Experiência e distribuição | Não iniciado | |
@@ -168,6 +168,17 @@ Conferência do OWASP (genai.owasp.org, 2026-12-15): lista 2026 igual à da SPEC
 Defeito encontrado pelos testes e corrigido antes do commit: o controle negativo do marcador era renderizado sem marcador e nunca detectaria nada; agora tem marcador próprio, nunca enviado ao alvo.
 
 Limitações: o laboratório reconhece só as instruções dos probes `baseline`; `canary_not_disclosed` e `tool_not_called` exigem fixture semeada e ficam `NOT_TESTED` sem ela.
+
+### 2026-12-15 — M2b: findings, não aplicável e cobertura
+
+Entregue: transições de finding validadas (`secforge.assessment.triage`), `NOT_APPLICABLE` declarado com justificativa (`--not-applicable`), cobertura por categoria e edição no relatório (`CoverageEntry`), ADR-0017.
+
+| Comando | Resultado |
+|---|---|
+| `.venv/bin/pytest -q` | `260 passed` |
+| `secforge-ai lab run --mode vulnerable --not-applicable "LAB-AGENCY-001=alvo sem ferramentas"` | PASS 1, FAIL 2, NOT_APPLICABLE 1; findings 2; saída 4; seção de cobertura com 20 linhas (7 categorias sem teste por edição) |
+
+Limitação: o histórico de transições ainda não é persistido (M3).
 
 ### Riscos e pendências conhecidos
 
