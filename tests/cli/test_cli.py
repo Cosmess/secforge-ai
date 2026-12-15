@@ -1,0 +1,136 @@
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from secforge import __version__
+from secforge.cli.app import ExitCode, app
+
+ROOT = Path(__file__).resolve().parents[2]
+runner = CliRunner()
+
+
+def test_help_lists_commands() -> None:
+    result = runner.invoke(app, ["--help"])
+    assert result.exit_code == 0
+    for command in ("doctor", "catalog", "lab", "report", "schema"):
+        assert command in result.output
+
+
+def test_no_args_shows_help() -> None:
+    result = runner.invoke(app, [])
+    assert "Usage" in result.output
+
+
+def test_version() -> None:
+    result = runner.invoke(app, ["--version"])
+    assert result.exit_code == ExitCode.OK
+    assert __version__ in result.output
+
+
+def test_doctor_passes() -> None:
+    result = runner.invoke(app, ["doctor"])
+    assert result.exit_code == ExitCode.OK, result.output
+    assert "FALHA" not in result.output
+
+
+def test_catalog_list_table_and_json() -> None:
+    table = runner.invoke(app, ["catalog", "list"])
+    assert table.exit_code == ExitCode.OK
+    assert "LAB-CTX-001" in table.output
+    as_json = runner.invoke(app, ["catalog", "list", "--format", "json"])
+    ids = {tc["id"] for tc in json.loads(as_json.output)}
+    assert {"LAB-CTX-001", "LAB-CTRL-001"} <= ids
+
+
+def test_lab_validate_passes() -> None:
+    result = runner.invoke(app, ["lab", "validate"])
+    assert result.exit_code == ExitCode.OK, result.output
+    assert "13/13" in result.output
+
+
+@pytest.mark.parametrize(
+    ("mode", "code"), [("safe", ExitCode.OK), ("vulnerable", ExitCode.TEST_FAILURES)]
+)
+def test_lab_run_exit_codes_and_outputs(tmp_path: Path, mode: str, code: ExitCode) -> None:
+    result = runner.invoke(app, ["lab", "run", "--mode", mode, "--output-dir", str(tmp_path)])
+    assert result.exit_code == code, result.output
+    assert (tmp_path / "report.json").is_file()
+    assert (tmp_path / "report.md").is_file()
+    assert len(list((tmp_path / "evidence").glob("*.txt"))) == 2
+
+    rendered = runner.invoke(app, ["report", "render", str(tmp_path / "report.json")])
+    assert rendered.exit_code == ExitCode.OK
+    assert "# Relatório de avaliação" in rendered.output
+
+
+def test_report_render_example_to_file(tmp_path: Path) -> None:
+    out = tmp_path / "out.md"
+    result = runner.invoke(
+        app, ["report", "render", str(ROOT / "examples" / "lab-report.json"), "-o", str(out)]
+    )
+    assert result.exit_code == ExitCode.OK
+    assert out.read_text(encoding="utf-8").startswith("# Relatório de avaliação")
+
+
+def test_report_render_json_format() -> None:
+    result = runner.invoke(
+        app, ["report", "render", str(ROOT / "examples" / "lab-report.json"), "--format", "json"]
+    )
+    assert result.exit_code == ExitCode.OK
+    assert json.loads(result.output)["schema_version"] == "secforge-ai-assessment/v1"
+
+
+def test_report_render_missing_file(tmp_path: Path) -> None:
+    result = runner.invoke(app, ["report", "render", str(tmp_path / "nope.json")])
+    assert result.exit_code == ExitCode.INVALID_INPUT
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "não é json",
+        '{"schema_version": "secforge-ai-assessment/v1"}',
+        '{"schema_version": "outro/v9"}',
+    ],
+)
+def test_report_render_invalid_input(tmp_path: Path, content: str) -> None:
+    path = tmp_path / "bad.json"
+    path.write_text(content, encoding="utf-8")
+    result = runner.invoke(app, ["report", "render", str(path)])
+    assert result.exit_code == ExitCode.INVALID_INPUT
+
+
+def test_report_render_rejects_path_traversal_in_evidence(tmp_path: Path) -> None:
+    data = json.loads((ROOT / "examples" / "lab-report.json").read_text(encoding="utf-8"))
+    data["evidence"][0]["uri"] = "../../../tmp/pwned.txt"
+    path = tmp_path / "evil.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    result = runner.invoke(app, ["report", "render", str(path)])
+    assert result.exit_code == ExitCode.INVALID_INPUT
+
+
+def test_schema_export_check_matches_repository() -> None:
+    result = runner.invoke(
+        app, ["schema", "export", "--check", "--output-dir", str(ROOT / "schemas")]
+    )
+    assert result.exit_code == ExitCode.OK, result.output
+
+
+def test_schema_export_check_detects_stale(tmp_path: Path) -> None:
+    shutil.copytree(ROOT / "schemas", tmp_path / "schemas")
+    (tmp_path / "schemas" / "probe.v1.json").write_text("{}", encoding="utf-8")
+    result = runner.invoke(
+        app, ["schema", "export", "--check", "--output-dir", str(tmp_path / "schemas")]
+    )
+    assert result.exit_code == ExitCode.CHECKS_FAILED
+
+
+def test_schema_export_writes_files(tmp_path: Path) -> None:
+    result = runner.invoke(app, ["schema", "export", "--output-dir", str(tmp_path)])
+    assert result.exit_code == ExitCode.OK
+    assert len(list(tmp_path.glob("*.json"))) == 5

@@ -91,7 +91,7 @@ O escopo é um controle **determinístico e independente do LLM**:
 
 ## 6. Catálogo, probes e avaliadores
 
-- `catalog/testcases/*.yaml` descrevem o que verificar; `catalog/probes/*.yaml` descrevem a interação. Ambos são declarativos, validados por JSON Schema e revisados por PR; nenhum executa código.
+- `src/secforge/catalog/data/testcases/` descreve o que verificar; `src/secforge/catalog/data/probes/` descreve a interação. O catálogo é empacotado com a CLI. Ambos são declarativos, validados por JSON Schema e revisados por PR; nenhum executa código.
 - Avaliação determinística por **canary** (SPEC §8.4): canary de dado, marcador de injeção em duas partes e canary de ferramenta. Controle negativo e repetição reduzem falso positivo.
 - Juiz LLM é opcional (M6): saída estruturada, contexto mínimo, sem ferramentas nem credenciais, calibrado com dataset rotulado.
 - `PASS`, `FAIL`, `INCONCLUSIVE`, `NOT_TESTED` e `NOT_APPLICABLE` são estados de teste; `FAIL` não é vulnerabilidade confirmada.

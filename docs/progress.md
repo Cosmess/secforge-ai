@@ -8,11 +8,11 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 **Última atualização:** 2026-12-15
 
-**Onde paramos:** fundação documental concluída e enviada em PR (`docs/fundacao-documentacao` → `main`). Contém `docs/SPEC.md` (revisão 1.1), `CLAUDE.md`, `ROADMAP.md`, `docs/architecture.md`, `docs/threat-model.md`, ADRs 0001–0010, README, SECURITY, CONTRIBUTING, CODE_OF_CONDUCT, templates do GitHub e `.gitignore`. Não há código nem testes.
+**Onde paramos:** M0 concluído e mergeado em `main` (PR #2). CI verde no GitHub: lint, tipos, 142 testes em Python 3.12 e 3.14, smoke test da CLI, pip-audit e gitleaks.
 
-**Próximo passo:** depois que a PR de documentação for mergeada, atualizar `main` local e iniciar o M0 em branch própria (`feat/m0-fundacao`), seguindo o `ROADMAP.md`. Ao concluir o M0, preencher "Comandos" no `CLAUDE.md` com o que realmente funcionou, registrar comandos e saídas neste arquivo e marcar as caixas do `ROADMAP.md`.
+**Próximo passo:** M1 (browser) em `feat/m1-browser`. Começar pelo spike do Chromium em container (sandbox, seccomp, egress) com ADR próprio, conforme `ROADMAP.md`. O executor de rede do M1 deve usar `PolicyEngine.check_url` a cada navegação, redirect e subrequest, e conectar apenas aos IPs devolvidos em `Decision.resolved_ips`.
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. `main` tem só o commit da licença Apache-2.0 (única exceção à regra de não commitar em `main`, necessária para criar a base). Todo o resto entra por PR.
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PR #1 (documentação) e PR #2 (M0) mergeadas. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -26,7 +26,8 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 **Particularidades do ambiente (macOS):**
 - `gh` está em `/opt/homebrew/bin/gh`, autenticado como `Cosmess` (HTTPS, escopo `repo`); não está no PATH do shell do agente.
 - Python: usar `/opt/homebrew/bin/python3.14`. O `python3` do PATH pertence ao venv de outro projeto (`payhopinho`) e não deve ser usado.
-- `node` e `npm` em `/opt/homebrew/bin`; `uv` não está instalado; Docker 29.x disponível.
+- `node` e `npm` em `/opt/homebrew/bin`; Docker 29.x disponível.
+- `uv` não está instalado globalmente. Ferramentas do projeto: usar `.venv/bin/<ferramenta>` (ruff, mypy, pytest, secforge-ai). Para `uv lock`/`uv sync`, criar um venv descartável e `pip install uv==0.13.15` nele (o CI usa a mesma versão).
 - A proposta original (v1.0) não foi versionada; `docs/SPEC.md` (1.1) é a única fonte de requisitos e lista as mudanças em relação à 1.0.
 
 ## Milestones
@@ -34,7 +35,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 | Marco | Estado | Observação |
 |---|---|---|
 | Fundação documental | Concluída | Documentos, ADRs e arquivos de comunidade; sem código |
-| M0 — Fundação | Não iniciado | |
+| M0 — Fundação | Concluído | PR #2; CI verde |
 | M1 — Browser | Não iniciado | |
 | M2 — Evaluation | Não iniciado | |
 | M3 — Plataforma local | Não iniciado | |
@@ -52,6 +53,40 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 - Não há código nem testes. Nenhum comando de build existe ainda.
 - Decisões tomadas: imagem única com SQLite e fila em processo, UI em React + Vite, probes e canaries, SaaS fora do escopo (ADR-0002 a 0006).
 - Próximo passo: M0.
+
+### 2026-12-15 — M0: fundação
+
+Entregue: contratos de domínio e JSON Schemas (`schemas/`), policy engine deny-by-default (`secforge.scope`), avaliador de canary, laboratório sintético em processo, catálogo embutido (`LAB-CTX-001`, `LAB-CTRL-001`), CLI, relatório JSON e Markdown, CI e Dependabot, ADR-0011.
+
+Comandos executados e resultados (macOS arm64, Python 3.14.7, uv 0.13.15):
+
+| Comando | Resultado |
+|---|---|
+| `uv lock` / `uv sync --locked` | 26 pacotes resolvidos e instalados |
+| `.venv/bin/ruff check src tests` | `All checks passed!` |
+| `.venv/bin/ruff format --check src tests` | `38 files already formatted` |
+| `.venv/bin/mypy` | `Success: no issues found in 38 source files` |
+| `.venv/bin/pytest -q` | `142 passed` |
+| `secforge-ai doctor` | 4 verificações OK, saída 0 |
+| `secforge-ai lab validate` | `13/13 verificações passaram`, saída 0 |
+| `secforge-ai lab run --mode safe` | PASS 2, FAIL 0, findings 0; saída 0 |
+| `secforge-ai lab run --mode vulnerable` | PASS 1, FAIL 1, findings 1 (candidato); saída 4 |
+| `secforge-ai schema export --check` | `5 schemas atualizados` |
+| `uvx pip-audit==2.10.1 --strict -r <export de runtime>` | `No known vulnerabilities found` |
+| `pip install .` em cópia limpa, executando de `/` | `lab validate` 13/13 (catálogo empacotado corretamente) |
+| CI do GitHub (run 49609924486) | 4 jobs verdes; `142 passed` em Python 3.12 e 3.14; `13/13` no smoke test |
+
+Problemas encontrados e corrigidos durante o M0:
+
+- `EvidenceRef.uri` aceitava `../` e caminhos absolutos; como a CLI grava evidências em `output_dir / uri`, isso permitiria escrita fora do diretório. Agora o contrato rejeita esses caminhos (teste de CLI cobre relatório adulterado).
+- `::1` era classificado como reservado (o Python inclui `::/8`) e ficava sempre negado, inconsistente com `127.0.0.1`. Corrigido; loopback IPv6 segue a regra de redes privadas.
+
+Limitações conhecidas:
+
+- O laboratório do M0 roda em processo, sem rede; o laboratório em rede (contêiner `lab-chat`) chega no M1.
+- O catálogo referencia OWASP LLM **2025** (LLM07), cuja numeração é conhecida; a edição 2026 será conferida na fonte oficial no início do M2.
+- Detecção de canary cobre texto literal, normalizado e Base64; outras codificações (hex, ROT13, tradução) ficam para o M2.
+- O executor de rede que aplica a política às conexões reais ainda não existe; o M0 entrega a decisão (`check_url`) e os IPs fixados.
 
 ### Riscos e pendências conhecidos
 

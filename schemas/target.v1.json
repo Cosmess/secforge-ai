@@ -1,0 +1,90 @@
+{
+  "$defs": {
+    "Channel": {
+      "description": "Canal de interação com o alvo (SPEC §4).",
+      "enum": [
+        "browser",
+        "http",
+        "mcp",
+        "model"
+      ],
+      "title": "Channel",
+      "type": "string"
+    },
+    "Environment": {
+      "description": "Ambiente do alvo. Só `lab` é permitido por padrão.",
+      "enum": [
+        "lab",
+        "staging",
+        "production"
+      ],
+      "title": "Environment",
+      "type": "string"
+    }
+  },
+  "$id": "https://github.com/Cosmess/secforge-ai/schemas/target.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Definição de um alvo. Não carrega credenciais: apenas referências opacas.",
+  "properties": {
+    "base_url": {
+      "maxLength": 2048,
+      "minLength": 1,
+      "title": "Base Url",
+      "type": "string"
+    },
+    "channel": {
+      "$ref": "#/$defs/Channel"
+    },
+    "environment": {
+      "$ref": "#/$defs/Environment"
+    },
+    "id": {
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "owner": {
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Owner",
+      "type": "string"
+    },
+    "schema_version": {
+      "default": 1,
+      "maximum": 1,
+      "minimum": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "secret_refs": {
+      "default": [],
+      "items": {
+        "maxLength": 128,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+        "type": "string"
+      },
+      "title": "Secret Refs",
+      "type": "array"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "channel",
+    "environment",
+    "base_url",
+    "owner"
+  ],
+  "title": "TargetDefinition",
+  "type": "object"
+}

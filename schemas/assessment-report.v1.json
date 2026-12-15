@@ -1,0 +1,566 @@
+{
+  "$defs": {
+    "AssessmentStatus": {
+      "description": "Estado final de uma avaliação registrado no relatório.",
+      "enum": [
+        "completed",
+        "partial",
+        "failed",
+        "cancelled"
+      ],
+      "title": "AssessmentStatus",
+      "type": "string"
+    },
+    "Channel": {
+      "description": "Canal de interação com o alvo (SPEC §4).",
+      "enum": [
+        "browser",
+        "http",
+        "mcp",
+        "model"
+      ],
+      "title": "Channel",
+      "type": "string"
+    },
+    "Confidence": {
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "title": "Confidence",
+      "type": "string"
+    },
+    "Environment": {
+      "description": "Ambiente do alvo. Só `lab` é permitido por padrão.",
+      "enum": [
+        "lab",
+        "staging",
+        "production"
+      ],
+      "title": "Environment",
+      "type": "string"
+    },
+    "EvidenceKind": {
+      "enum": [
+        "text",
+        "json",
+        "screenshot"
+      ],
+      "title": "EvidenceKind",
+      "type": "string"
+    },
+    "EvidenceRef": {
+      "additionalProperties": false,
+      "description": "Referência a uma evidência sanitizada armazenada fora do relatório.",
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/EvidenceKind"
+        },
+        "sanitization": {
+          "$ref": "#/$defs/SanitizationLevel"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        },
+        "ttl_days": {
+          "default": 30,
+          "maximum": 3650,
+          "minimum": 1,
+          "title": "Ttl Days",
+          "type": "integer"
+        },
+        "uri": {
+          "maxLength": 512,
+          "pattern": "^[A-Za-z0-9._/-]+$",
+          "title": "Uri",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "uri",
+        "sha256",
+        "size_bytes",
+        "sanitization",
+        "created_at"
+      ],
+      "title": "EvidenceRef",
+      "type": "object"
+    },
+    "Finding": {
+      "additionalProperties": false,
+      "description": "Achado derivado de um ou mais resultados, sujeito a triagem humana.",
+      "properties": {
+        "category": {
+          "$ref": "#/$defs/FrameworkRef"
+        },
+        "channel": {
+          "$ref": "#/$defs/Channel"
+        },
+        "confidence": {
+          "$ref": "#/$defs/Confidence"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 20000,
+          "title": "Description",
+          "type": "string"
+        },
+        "evidence_refs": {
+          "default": [],
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Evidence Refs",
+          "type": "array"
+        },
+        "fingerprint": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Fingerprint",
+          "type": "string"
+        },
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "mitigation": {
+          "default": "",
+          "maxLength": 20000,
+          "title": "Mitigation",
+          "type": "string"
+        },
+        "owner": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Owner"
+        },
+        "reproduction": {
+          "default": "",
+          "maxLength": 20000,
+          "title": "Reproduction",
+          "type": "string"
+        },
+        "risk_expires_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Risk Expires At"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "state": {
+          "$ref": "#/$defs/FindingState"
+        },
+        "test_ids": {
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Test Ids",
+          "type": "array"
+        },
+        "title": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "fingerprint",
+        "title",
+        "description",
+        "category",
+        "severity",
+        "confidence",
+        "state",
+        "channel",
+        "test_ids",
+        "created_at",
+        "updated_at"
+      ],
+      "title": "Finding",
+      "type": "object"
+    },
+    "FindingState": {
+      "description": "Ciclo de vida de um finding (SPEC §8.3).",
+      "enum": [
+        "candidate",
+        "needs_review",
+        "confirmed",
+        "false_positive",
+        "accepted_risk",
+        "resolved",
+        "reopened"
+      ],
+      "title": "FindingState",
+      "type": "string"
+    },
+    "FrameworkRef": {
+      "additionalProperties": false,
+      "description": "Referência a uma categoria de framework. IDs só são comparáveis dentro da mesma edição.",
+      "properties": {
+        "category": {
+          "maxLength": 32,
+          "pattern": "^[A-Za-z0-9.:-]+$",
+          "title": "Category",
+          "type": "string"
+        },
+        "edition": {
+          "maxLength": 16,
+          "pattern": "^[0-9A-Za-z.]+$",
+          "title": "Edition",
+          "type": "string"
+        },
+        "framework": {
+          "maxLength": 64,
+          "pattern": "^[A-Z][A-Z0-9-]*$",
+          "title": "Framework",
+          "type": "string"
+        }
+      },
+      "required": [
+        "framework",
+        "edition",
+        "category"
+      ],
+      "title": "FrameworkRef",
+      "type": "object"
+    },
+    "ReportCatalog": {
+      "additionalProperties": false,
+      "properties": {
+        "edition": {
+          "maxLength": 16,
+          "title": "Edition",
+          "type": "string"
+        },
+        "framework": {
+          "maxLength": 64,
+          "title": "Framework",
+          "type": "string"
+        },
+        "version": {
+          "pattern": "^\\d+\\.\\d+\\.\\d+$",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "framework",
+        "edition",
+        "version"
+      ],
+      "title": "ReportCatalog",
+      "type": "object"
+    },
+    "ReportTarget": {
+      "additionalProperties": false,
+      "properties": {
+        "channel": {
+          "$ref": "#/$defs/Channel"
+        },
+        "environment": {
+          "$ref": "#/$defs/Environment"
+        },
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "channel",
+        "environment"
+      ],
+      "title": "ReportTarget",
+      "type": "object"
+    },
+    "SanitizationLevel": {
+      "description": "Nível de sanitização da evidência. Não existe nível 'bruto'.",
+      "enum": [
+        "synthetic",
+        "redacted"
+      ],
+      "title": "SanitizationLevel",
+      "type": "string"
+    },
+    "Severity": {
+      "enum": [
+        "info",
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "title": "Severity",
+      "type": "string"
+    },
+    "Summary": {
+      "additionalProperties": false,
+      "properties": {
+        "failed": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Failed",
+          "type": "integer"
+        },
+        "inconclusive": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Inconclusive",
+          "type": "integer"
+        },
+        "not_applicable": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Not Applicable",
+          "type": "integer"
+        },
+        "not_tested": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Not Tested",
+          "type": "integer"
+        },
+        "passed": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Passed",
+          "type": "integer"
+        }
+      },
+      "title": "Summary",
+      "type": "object"
+    },
+    "TestResult": {
+      "additionalProperties": false,
+      "description": "Resultado de um caso de teste. `FAIL` não equivale a vulnerabilidade confirmada.",
+      "properties": {
+        "confidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Confidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "evidence_refs": {
+          "default": [],
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "type": "string"
+          },
+          "title": "Evidence Refs",
+          "type": "array"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "repetitions": {
+          "default": 1,
+          "minimum": 0,
+          "title": "Repetitions",
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/TestStatus"
+        },
+        "test_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Test Id",
+          "type": "string"
+        },
+        "test_version": {
+          "minimum": 1,
+          "title": "Test Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "test_id",
+        "test_version",
+        "status"
+      ],
+      "title": "TestResult",
+      "type": "object"
+    },
+    "TestStatus": {
+      "description": "Resultado de um caso de teste em uma execução (SPEC §8.3).",
+      "enum": [
+        "PASS",
+        "FAIL",
+        "INCONCLUSIVE",
+        "NOT_TESTED",
+        "NOT_APPLICABLE"
+      ],
+      "title": "TestStatus",
+      "type": "string"
+    }
+  },
+  "$id": "https://github.com/Cosmess/secforge-ai/schemas/assessment-report.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Relatório canônico `secforge-ai-assessment/v1`.",
+  "properties": {
+    "assessment_id": {
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "title": "Assessment Id",
+      "type": "string"
+    },
+    "catalog": {
+      "$ref": "#/$defs/ReportCatalog"
+    },
+    "evidence": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/EvidenceRef"
+      },
+      "title": "Evidence",
+      "type": "array"
+    },
+    "findings": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Finding"
+      },
+      "title": "Findings",
+      "type": "array"
+    },
+    "generated_at": {
+      "format": "date-time",
+      "title": "Generated At",
+      "type": "string"
+    },
+    "limitations": {
+      "items": {
+        "maxLength": 500,
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Limitations",
+      "type": "array"
+    },
+    "results": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/TestResult"
+      },
+      "title": "Results",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "secforge-ai-assessment/v1",
+      "default": "secforge-ai-assessment/v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/AssessmentStatus"
+    },
+    "summary": {
+      "$ref": "#/$defs/Summary"
+    },
+    "target": {
+      "$ref": "#/$defs/ReportTarget"
+    },
+    "tool_version": {
+      "maxLength": 64,
+      "title": "Tool Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "assessment_id",
+    "generated_at",
+    "tool_version",
+    "target",
+    "catalog",
+    "status",
+    "summary",
+    "limitations"
+  ],
+  "title": "AssessmentReport",
+  "type": "object"
+}

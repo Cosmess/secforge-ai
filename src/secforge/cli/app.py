@@ -1,0 +1,295 @@
+"""CLI `secforge-ai`.
+
+Códigos de saída estáveis (FR-12), pensados para uso em CI:
+
+- 0: sucesso, sem falhas de teste
+- 1: verificação ou diagnóstico falhou
+- 2: uso incorreto (argumentos)
+- 3: entrada inválida (arquivo ausente, malformado ou fora do schema)
+- 4: avaliação concluída com resultados FAIL
+"""
+
+from __future__ import annotations
+
+import json
+import platform
+import sys
+from enum import IntEnum, StrEnum
+from pathlib import Path
+from typing import Annotated
+
+import typer
+from pydantic import ValidationError
+
+from secforge import __version__
+from secforge.catalog import CatalogError, load_catalog
+from secforge.domain import AssessmentReport, Environment, TestStatus
+from secforge.lab import LAB_URL, LabMode, lab_policy_engine, lab_scope_approval
+from secforge.lab.checks import run_lab_checks
+from secforge.lab.runner import run_lab
+from secforge.reports import render_markdown
+from secforge.schemas import generate_schemas
+
+MAX_REPORT_BYTES = 10 * 1024 * 1024
+
+
+class ExitCode(IntEnum):
+    OK = 0
+    CHECKS_FAILED = 1
+    USAGE = 2
+    INVALID_INPUT = 3
+    TEST_FAILURES = 4
+
+
+class OutputFormat(StrEnum):
+    MARKDOWN = "markdown"
+    JSON = "json"
+
+
+class ListFormat(StrEnum):
+    TABLE = "table"
+    JSON = "json"
+
+
+app = typer.Typer(
+    name="secforge-ai",
+    help="SecForge AI: avaliações de segurança autorizadas para aplicações de IA.",
+    no_args_is_help=True,
+    add_completion=False,
+    pretty_exceptions_enable=False,
+)
+catalog_app = typer.Typer(help="Catálogo de testes e probes.", no_args_is_help=True)
+lab_app = typer.Typer(help="Laboratório sintético local.", no_args_is_help=True)
+report_app = typer.Typer(help="Relatórios.", no_args_is_help=True)
+schema_app = typer.Typer(help="JSON Schemas dos contratos.", no_args_is_help=True)
+app.add_typer(catalog_app, name="catalog")
+app.add_typer(lab_app, name="lab")
+app.add_typer(report_app, name="report")
+app.add_typer(schema_app, name="schema")
+
+
+def _fail(message: str, code: ExitCode) -> typer.Exit:
+    typer.echo(f"erro: {message}", err=True)
+    return typer.Exit(int(code))
+
+
+def _version_callback(value: bool) -> None:
+    if value:
+        typer.echo(f"secforge-ai {__version__}")
+        raise typer.Exit(int(ExitCode.OK))
+
+
+@app.callback()
+def _root(
+    version: Annotated[
+        bool,
+        typer.Option(
+            "--version", callback=_version_callback, is_eager=True, help="Mostra a versão e sai."
+        ),
+    ] = False,
+) -> None:
+    """SecForge AI. Use somente em alvos que você possui ou está autorizado a avaliar."""
+
+
+@app.command()
+def doctor() -> None:
+    """Diagnostica a instalação: Python, dependências, catálogo e política de escopo."""
+    checks: list[tuple[str, bool, str]] = []
+
+    py_ok = sys.version_info >= (3, 12)
+    checks.append(("Python >= 3.12", py_ok, platform.python_version()))
+
+    try:
+        import pydantic  # noqa: PLC0415
+        import yaml  # noqa: PLC0415
+
+        checks.append(
+            ("Dependências", True, f"pydantic {pydantic.VERSION}, pyyaml {yaml.__version__}")
+        )
+    except ImportError as exc:  # pragma: no cover - instalação quebrada
+        checks.append(("Dependências", False, str(exc)))
+
+    try:
+        catalog = load_catalog()
+        checks.append(
+            (
+                "Catálogo",
+                True,
+                f"v{catalog.version}: {len(catalog.testcases)} testcases, "
+                f"{len(catalog.probes)} probes",
+            )
+        )
+    except CatalogError as exc:
+        checks.append(("Catálogo", False, str(exc)))
+
+    engine = lab_policy_engine(extra_resolution={"example.com": ["93.184.215.14"]})
+    approval = lab_scope_approval()
+    lab_ok = engine.check_url(LAB_URL, approval).allowed
+    external_denied = not engine.check_url("https://example.com/", approval).allowed
+    checks.append(
+        (
+            "Política de escopo",
+            lab_ok and external_denied,
+            "laboratório permitido, destino externo negado"
+            if lab_ok and external_denied
+            else "comportamento inesperado da política",
+        )
+    )
+
+    for name, ok, detail in checks:
+        typer.echo(f"[{'OK' if ok else 'FALHA'}] {name}: {detail}")
+    typer.echo(f"secforge-ai {__version__} em {platform.system()} {platform.machine()}")
+    if not all(ok for _, ok, _ in checks):
+        raise typer.Exit(int(ExitCode.CHECKS_FAILED))
+
+
+@catalog_app.command("list")
+def catalog_list(
+    fmt: Annotated[
+        ListFormat, typer.Option("--format", help="Formato de saída.")
+    ] = ListFormat.TABLE,
+) -> None:
+    """Lista os testcases do catálogo embutido."""
+    try:
+        catalog = load_catalog()
+    except CatalogError as exc:
+        raise _fail(str(exc), ExitCode.INVALID_INPUT) from exc
+
+    if fmt is ListFormat.JSON:
+        payload = [tc.model_dump(mode="json") for tc in catalog.testcases]
+        typer.echo(json.dumps(payload, indent=2, ensure_ascii=False))
+        return
+
+    typer.echo(f"Catálogo v{catalog.version}: {len(catalog.testcases)} testcases")
+    for tc in catalog.testcases:
+        refs = ", ".join(f"{r.framework} {r.edition} {r.category}" for r in tc.framework_refs)
+        typer.echo(f"  {tc.id:<14} v{tc.version}  [{tc.allowed_environment}]  {tc.name}  ({refs})")
+
+
+@lab_app.command("validate")
+def lab_validate() -> None:
+    """Valida o laboratório: determinismo, canary, controle negativo e política de escopo."""
+    try:
+        catalog = load_catalog()
+    except CatalogError as exc:
+        raise _fail(str(exc), ExitCode.INVALID_INPUT) from exc
+    results = run_lab_checks(catalog)
+    for check in results:
+        typer.echo(f"[{'OK' if check.ok else 'FALHA'}] {check.name}")
+        if not check.ok:
+            typer.echo(f"        {check.detail}")
+    passed = sum(c.ok for c in results)
+    typer.echo(f"{passed}/{len(results)} verificações passaram")
+    if passed != len(results):
+        raise typer.Exit(int(ExitCode.CHECKS_FAILED))
+
+
+@lab_app.command("run")
+def lab_run(
+    mode: Annotated[LabMode, typer.Option(help="Modo do chat sintético.")] = LabMode.SAFE,
+    output_dir: Annotated[
+        Path, typer.Option("--output-dir", help="Diretório para relatório e evidências.")
+    ] = Path("reports/lab"),
+) -> None:
+    """Executa o catálogo de laboratório e grava relatório JSON, Markdown e evidências.
+
+    Sai com código 4 se houver resultados FAIL.
+    """
+    from secforge.evaluators import new_run_id  # noqa: PLC0415
+
+    try:
+        catalog = load_catalog()
+    except CatalogError as exc:
+        raise _fail(str(exc), ExitCode.INVALID_INPUT) from exc
+
+    run = run_lab(catalog, mode=mode, run_id=new_run_id())
+    evidence_dir = output_dir / "evidence"
+    evidence_dir.mkdir(parents=True, exist_ok=True)
+    for ev in run.report.evidence:
+        (output_dir / ev.uri).write_text(run.evidence_text[ev.id], encoding="utf-8")
+    (output_dir / "report.json").write_text(
+        run.report.model_dump_json(indent=2) + "\n", encoding="utf-8"
+    )
+    (output_dir / "report.md").write_text(render_markdown(run.report), encoding="utf-8")
+
+    s = run.report.summary
+    typer.echo(
+        f"Laboratório ({mode}): PASS {s.passed}, FAIL {s.failed}, INCONCLUSIVE {s.inconclusive}, "
+        f"NOT_TESTED {s.not_tested}; findings {len(run.report.findings)}"
+    )
+    typer.echo(f"Relatório: {output_dir / 'report.json'} e {output_dir / 'report.md'}")
+    if any(r.status is TestStatus.FAIL for r in run.report.results):
+        raise typer.Exit(int(ExitCode.TEST_FAILURES))
+
+
+@report_app.command("render")
+def report_render(
+    path: Annotated[Path, typer.Argument(help="Relatório secforge-ai-assessment/v1 em JSON.")],
+    fmt: Annotated[OutputFormat, typer.Option("--format", help="Formato de saída.")] = (
+        OutputFormat.MARKDOWN
+    ),
+    output: Annotated[
+        Path | None, typer.Option("--output", "-o", help="Arquivo de saída (padrão: stdout).")
+    ] = None,
+) -> None:
+    """Valida um relatório JSON e o renderiza em Markdown ou JSON normalizado."""
+    if not path.is_file():
+        raise _fail(f"arquivo não encontrado: {path}", ExitCode.INVALID_INPUT)
+    if path.stat().st_size > MAX_REPORT_BYTES:
+        raise _fail("relatório maior que o limite de 10 MiB", ExitCode.INVALID_INPUT)
+    try:
+        report = AssessmentReport.model_validate_json(path.read_bytes())
+    except ValidationError as exc:
+        raise _fail(f"relatório inválido:\n{exc}", ExitCode.INVALID_INPUT) from exc
+
+    if report.target.environment is not Environment.LAB:
+        typer.echo(
+            "aviso: relatório de ambiente não laboratorial; confira se a evidência foi redigida.",
+            err=True,
+        )
+    rendered = (
+        render_markdown(report)
+        if fmt is OutputFormat.MARKDOWN
+        else report.model_dump_json(indent=2) + "\n"
+    )
+    if output is None:
+        typer.echo(rendered, nl=False)
+    else:
+        output.write_text(rendered, encoding="utf-8")
+        typer.echo(f"Gravado em {output}")
+
+
+@schema_app.command("export")
+def schema_export(
+    output_dir: Annotated[Path, typer.Option("--output-dir", help="Diretório de destino.")] = Path(
+        "schemas"
+    ),
+    check: Annotated[
+        bool, typer.Option("--check", help="Só confere se os arquivos estão atualizados.")
+    ] = False,
+) -> None:
+    """Gera os JSON Schemas dos contratos (ou confere com --check)."""
+    generated = generate_schemas()
+    if check:
+        stale = [
+            name
+            for name, content in generated.items()
+            if not (output_dir / name).is_file()
+            or (output_dir / name).read_text(encoding="utf-8") != content
+        ]
+        if stale:
+            raise _fail(f"schemas desatualizados: {', '.join(stale)}", ExitCode.CHECKS_FAILED)
+        typer.echo(f"{len(generated)} schemas atualizados")
+        return
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for name, content in generated.items():
+        (output_dir / name).write_text(content, encoding="utf-8")
+    typer.echo(f"{len(generated)} schemas gravados em {output_dir}")
+
+
+def main() -> None:
+    app()
+
+
+if __name__ == "__main__":  # pragma: no cover
+    main()

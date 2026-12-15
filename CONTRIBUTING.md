@@ -12,7 +12,22 @@ Obrigado pelo interesse. Antes de começar, leia a [especificação](docs/SPEC.m
 
 ## Ambiente de desenvolvimento
 
-Os comandos reais de instalação, lint e testes serão documentados aqui a partir do M0. Até lá não há código para executar.
+Requisitos: Python 3.12 ou superior e [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync --locked                       # ambiente com dependências de desenvolvimento
+uv run ruff check src tests            # lint
+uv run ruff format --check src tests   # formatação
+uv run mypy                            # tipos (modo estrito)
+uv run pytest                          # testes
+uv run secforge-ai doctor              # diagnóstico da instalação
+uv run secforge-ai lab validate        # autoverificação do laboratório (13 verificações)
+uv run secforge-ai lab run --mode vulnerable --output-dir reports/lab   # sai com 4: há FAIL
+uv run secforge-ai report render reports/lab/report.json
+uv run secforge-ai schema export       # após mudar contratos; um teste confere schemas/
+```
+
+Se mudar um contrato em `src/secforge/domain`, rode `uv run secforge-ai schema export` e commite os arquivos de `schemas/`; um teste falha se eles estiverem desatualizados. Novos testcases e probes ficam em `src/secforge/catalog/data/` e precisam passar em `secforge-ai catalog list` e na suíte.
 
 ## Regras que toda contribuição respeita
 

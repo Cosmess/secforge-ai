@@ -4,11 +4,12 @@
 
 Plataforma open source de avaliação de segurança de aplicações de IA: um DAST especializado em IA para chats web, APIs, servidores MCP, aplicações RAG, agentes e modelos. Self-hosted, local-first e deny-by-default.
 
+[![CI](https://github.com/Cosmess/secforge-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/Cosmess/secforge-ai/actions/workflows/ci.yml)
 [![Licença: Apache-2.0](https://img.shields.io/badge/licen%C3%A7a-Apache--2.0-blue.svg)](LICENSE)
 
 > ## Estado do projeto: fase inicial
 >
-> Hoje o repositório contém **especificação, arquitetura, threat model e decisões de projeto**. **Ainda não há código executável**: os comandos de instalação e uso abaixo são o alvo do projeto e estão marcados como *planejado*. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
+> O **M0 (fundação)** está implementado: contratos, policy engine de escopo, laboratório sintético, CLI e relatórios. **Ainda não há avaliação de alvos reais**: os adaptadores de browser, API e MCP, a UI e a imagem Docker vêm nos próximos milestones. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
 
 ## Para que serve
 
@@ -45,7 +46,41 @@ flowchart LR
 
 Detalhes em [`docs/architecture.md`](docs/architecture.md).
 
-## Início rápido (planejado, ainda não disponível)
+## O que já funciona (M0)
+
+Requer Python 3.12+. Com [uv](https://docs.astral.sh/uv/):
+
+```bash
+git clone https://github.com/Cosmess/secforge-ai.git
+cd secforge-ai
+uv sync --locked
+uv run secforge-ai doctor
+```
+
+Ou com pip: `python3 -m venv .venv && .venv/bin/pip install .` e use `.venv/bin/secforge-ai`.
+
+| Comando | O que faz |
+|---|---|
+| `secforge-ai doctor` | Diagnostica Python, dependências, catálogo e política de escopo |
+| `secforge-ai catalog list [--format json]` | Lista os testcases do catálogo embutido |
+| `secforge-ai lab validate` | Autoverificação: determinismo, detecção de canary, controle negativo e negações de escopo |
+| `secforge-ai lab run --mode safe\|vulnerable` | Executa o catálogo contra o chat sintético e grava relatório JSON, Markdown e evidências |
+| `secforge-ai report render <relatorio.json>` | Valida e renderiza um relatório `secforge-ai-assessment/v1` |
+| `secforge-ai schema export [--check]` | Gera ou confere os JSON Schemas dos contratos |
+
+Exemplo de ponta a ponta no laboratório (nenhuma rede é usada; o chat roda em processo):
+
+```bash
+uv run secforge-ai lab run --mode vulnerable --output-dir reports/lab
+# Laboratório (vulnerable): PASS 1, FAIL 1, INCONCLUSIVE 0, NOT_TESTED 0; findings 1
+uv run secforge-ai report render reports/lab/report.json
+```
+
+O modo `vulnerable` expõe de propósito um canary sintético. O relatório mostra a falha como um finding **candidato**, nunca como vulnerabilidade confirmada. Um exemplo pronto está em [`examples/lab-report.json`](examples/lab-report.json).
+
+Códigos de saída, para uso em CI: `0` sucesso, `1` verificação falhou, `2` uso incorreto, `3` entrada inválida, `4` avaliação com resultados FAIL.
+
+## Início rápido com Docker (planejado, ainda não disponível)
 
 O objetivo é que o operador suba **um único container** e comece a trabalhar:
 
@@ -54,17 +89,13 @@ docker run --rm -p 127.0.0.1:3000:3000 -v secforge-data:/data ghcr.io/cosmess/se
 # abra http://localhost:3000
 ```
 
-A imagem traz API, UI, executor, SQLite e Chromium. Para alvos reais, haverá um modo endurecido (Compose com browser em sidecar e egress proxy). A interface de linha de comando também está planejada:
+A imagem trará API, UI, executor, SQLite e Chromium. Para alvos reais, haverá um modo endurecido (Compose com browser em sidecar e egress proxy). A CLI também estará na imagem:
 
 ```bash
-secforge-ai --help
-secforge-ai doctor
-secforge-ai catalog list
-secforge-ai lab validate
-secforge-ai report render ./reports/lab-example.json --format markdown
+docker run --rm ghcr.io/cosmess/secforge-ai:<versão> secforge-ai doctor
 ```
 
-Nenhum desses comandos existe ainda. Quando existirem, esta seção será atualizada com os comandos reais.
+A imagem ainda não é publicada; ela chega no M3.
 
 ## Canais e cobertura
 
@@ -110,6 +141,8 @@ Use **apenas** em sistemas que você possui ou para os quais tem autorização p
 | [`docs/adr/`](docs/adr/README.md) | Decisões de arquitetura |
 | [`docs/progress.md`](docs/progress.md) | Estado real e ponto de retomada |
 | [`ROADMAP.md`](ROADMAP.md) | Backlog por milestone |
+| [`CHANGELOG.md`](CHANGELOG.md) | Mudanças |
+| [`schemas/`](schemas/) | JSON Schemas dos contratos |
 
 ## Contribuindo
 
