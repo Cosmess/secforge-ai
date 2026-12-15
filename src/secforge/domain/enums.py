@@ -115,6 +115,7 @@ class AuditEventType(StrEnum):
     SECRET_STORED = "secret.stored"  # noqa: S105 - nome de evento
     SECRET_DELETED = "secret.deleted"  # noqa: S105 - nome de evento
     POLICY_VIOLATION = "policy.violation"
+    API_TOKEN_ISSUED = "api_token.issued"  # noqa: S105 - nome de evento
 
 
 class VerificationType(StrEnum):

@@ -205,3 +205,14 @@ class SecretRow(Base):
     description: Mapped[str] = mapped_column(String(500), default="")
     created_at: Mapped[datetime]
     updated_at: Mapped[datetime]
+
+
+class ApiTokenRow(Base):
+    """Token de acesso à API local. Só o SHA-256 fica no banco (ADR-0021)."""
+
+    __tablename__ = "api_tokens"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    token_sha256: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime]
+    revoked_at: Mapped[datetime | None]

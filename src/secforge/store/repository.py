@@ -13,7 +13,9 @@ Regras aplicadas aqui, e não na API ou na UI:
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
+import secrets
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime, timedelta
@@ -31,6 +33,7 @@ from secforge.domain import (
     AssessmentState,
     AuditEventType,
     Environment,
+    EvidenceRef,
     Finding,
     FindingState,
     ScopeApproval,
@@ -40,6 +43,7 @@ from secforge.domain import (
 from secforge.store import migrate
 from secforge.store.db import create_db_engine, prepare_data_dir
 from secforge.store.models import (
+    ApiTokenRow,
     AssessmentRow,
     AuditEventRow,
     EvidenceRow,
@@ -85,6 +89,10 @@ def _dump(model: Any) -> dict[str, Any]:
     return data
 
 
+def _token_digest(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
 def plan_digest(plan: Mapping[str, Any]) -> str:
     """Hash estável do plano: a mesma chave de idempotência exige o mesmo plano."""
     canonical = json.dumps(plan, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
@@ -121,7 +129,6 @@ class Store:
         db_path = prepare_data_dir(data_dir)
         engine = create_db_engine(db_path)
         migrate.upgrade(engine)
-        db_path.chmod(0o600)  # o SQLite cria -wal e -shm com o modo do arquivo principal
         store = cls(engine)
         with store._session() as session:
             has_secrets = session.scalar(select(func.count()).select_from(SecretRow)) or 0
@@ -452,6 +459,88 @@ class Store:
             to_state=to.value,
         )
 
+    # Fila em processo: lease, heartbeat, cancelamento e recuperação ------------------
+
+    def claim_next(self, *, owner: str, now: datetime, ttl: timedelta) -> Assessment | None:
+        """Pega a avaliação `queued` mais antiga, revalida o escopo e a passa a `running`.
+
+        Autorização vencida ou revogada leva a avaliação a `expired` e passa para a próxima.
+        """
+        while True:
+            with self._session() as s:
+                row = s.scalar(
+                    select(AssessmentRow)
+                    .where(AssessmentRow.state == A.QUEUED.value)
+                    .order_by(AssessmentRow.queued_at, AssessmentRow.id)
+                    .limit(1)
+                )
+                if row is None:
+                    return None
+                problem = self._approval_problem_for(s, row.target_id, row.approval_id, now)
+                if problem:
+                    self._apply_state(s, row, A.EXPIRED, at=now, actor=owner, error=problem)
+                    continue
+                self._apply_state(s, row, A.RUNNING, at=now, actor=owner)
+                row.lease_owner = owner
+                row.lease_expires_at = now + ttl
+                return self._assessment(row)
+
+    def heartbeat(self, assessment_id: str, *, owner: str, now: datetime, ttl: timedelta) -> bool:
+        """Renova o lease. `False` se a avaliação não está mais com este executor."""
+        with self._session() as s:
+            row = self._get(s, AssessmentRow, assessment_id, "avaliação")
+            if row.lease_owner != owner or A(row.state) not in {A.RUNNING, A.CANCELLING}:
+                return False
+            row.lease_expires_at = now + ttl
+            return True
+
+    def request_cancel(self, assessment_id: str, *, at: datetime, actor: str) -> Assessment:
+        """Cancela de imediato o que não começou; em execução, só registra o pedido.
+
+        O executor confirma o cancelamento efetivo (`cancelling → cancelled`) entre testes.
+        """
+        with self._session() as s:
+            row = self._get(s, AssessmentRow, assessment_id, "avaliação")
+            current = A(row.state)
+            if current is A.CANCELLING:
+                return self._assessment(row)
+            if current in {A.PLANNED, A.QUEUED}:
+                target = A.CANCELLED
+            elif current is A.RUNNING:
+                target = A.CANCELLING
+            else:
+                raise ConflictError(f"avaliação não pode ser cancelada no estado {current}")
+            self._apply_state(s, row, target, at=at, actor=actor)
+            return self._assessment(row)
+
+    def recover_interrupted(self, *, now: datetime) -> list[Assessment]:
+        """Encerra avaliações que estavam rodando quando o processo parou.
+
+        Nunca as repete: interações com o alvo após um crash não são comprovadamente
+        seguras (SPEC §11.2). `running` vira `failed`; `cancelling` vira `cancelled`.
+        """
+        recovered: list[Assessment] = []
+        with self._session() as s:
+            rows = s.scalars(
+                select(AssessmentRow).where(
+                    AssessmentRow.state.in_([A.RUNNING.value, A.CANCELLING.value])
+                )
+            ).all()
+            for row in rows:
+                if A(row.state) is A.CANCELLING:
+                    self._apply_state(s, row, A.CANCELLED, at=now, actor=SYSTEM_ACTOR)
+                else:
+                    self._apply_state(
+                        s,
+                        row,
+                        A.FAILED,
+                        at=now,
+                        actor=SYSTEM_ACTOR,
+                        error="interrompida por reinício do processo; nenhum teste foi repetido",
+                    )
+                recovered.append(self._assessment(row))
+        return recovered
+
     def get_assessment(self, assessment_id: str) -> Assessment:
         with self._session() as s:
             return self._assessment(self._get(s, AssessmentRow, assessment_id, "avaliação"))
@@ -566,6 +655,12 @@ class Store:
                 .order_by(TestResultRow.test_id)
             ).all()
             return [TestResult.model_validate(r.data) for r in rows]
+
+    def get_evidence(self, evidence_id: str) -> tuple[str, EvidenceRef]:
+        """Devolve `(assessment_id, referência)` de uma evidência registrada."""
+        with self._session() as s:
+            row = self._get(s, EvidenceRow, evidence_id, "evidência")
+            return row.assessment_id, EvidenceRef.model_validate(row.data)
 
     # Findings e triagem -------------------------------------------------------------
 
@@ -776,3 +871,35 @@ class Store:
         with self._session() as s:
             row = self._get(s, SecretRow, ref, "segredo")
             return box.open(ref, row.key_id, row.nonce, row.ciphertext)
+
+    # Tokens da API ------------------------------------------------------------------
+
+    def has_api_token(self) -> bool:
+        with self._session() as s:
+            active = s.scalar(
+                select(func.count())
+                .select_from(ApiTokenRow)
+                .where(ApiTokenRow.revoked_at.is_(None))
+            )
+            return bool(active)
+
+    def rotate_api_token(self, *, at: datetime, actor: str) -> str:
+        """Revoga todos os tokens e cria um novo. Devolve o token, que não é guardado."""
+        token = secrets.token_urlsafe(32)
+        with self._session() as s:
+            for row in s.scalars(select(ApiTokenRow).where(ApiTokenRow.revoked_at.is_(None))):
+                row.revoked_at = at
+            s.add(ApiTokenRow(token_sha256=_token_digest(token), created_at=at))
+            self._audit(s, AuditEventType.API_TOKEN_ISSUED, at=at, actor=actor, subject_id=None)
+        return token
+
+    def verify_api_token(self, token: str) -> bool:
+        """Compara o hash do token apresentado com os tokens ativos, em tempo constante."""
+        if not token or len(token) > 256:
+            return False
+        digest = _token_digest(token)
+        with self._session() as s:
+            active = s.scalars(
+                select(ApiTokenRow.token_sha256).where(ApiTokenRow.revoked_at.is_(None))
+            ).all()
+        return any(hmac.compare_digest(digest, known) for known in active)

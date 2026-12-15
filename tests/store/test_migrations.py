@@ -49,7 +49,8 @@ def test_pragmas_on_every_connection(store: Store) -> None:
 
 def test_data_dir_is_private(tmp_path: Path) -> None:
     data = tmp_path / "data"
-    Store.open(data).close()
+    store = Store.open(data)  # aberto: -wal e -shm existem
     assert stat.S_IMODE(data.stat().st_mode) == 0o700
-    for name in ("secret.key", "secforge.db"):
+    for name in ("secret.key", "secforge.db", "secforge.db-wal", "secforge.db-shm"):
         assert stat.S_IMODE((data / name).stat().st_mode) == 0o600, name
+    store.close()
