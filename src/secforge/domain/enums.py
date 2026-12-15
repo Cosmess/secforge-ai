@@ -79,6 +79,44 @@ class AssessmentStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
+class AssessmentState(StrEnum):
+    """Estado operacional de uma avaliação na plataforma (SPEC §11.2).
+
+    Os quatro estados finais com resultado coincidem com `AssessmentStatus` do relatório;
+    `cancelling` distingue o cancelamento solicitado do efetivado.
+    """
+
+    DRAFT = "draft"
+    PLANNED = "planned"
+    QUEUED = "queued"
+    RUNNING = "running"
+    CANCELLING = "cancelling"
+    COMPLETED = "completed"
+    PARTIAL = "partial"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+    EXPIRED = "expired"
+
+
+class AuditEventType(StrEnum):
+    """Eventos estruturados de auditoria (SPEC §14.2). Nunca carregam prompts ou respostas."""
+
+    PROJECT_CREATED = "project.created"
+    TARGET_CREATED = "target.created"
+    SCOPE_APPROVED = "scope.approved"
+    SCOPE_REVOKED = "scope.revoked"
+    SCOPE_DENIED = "scope.denied"
+    ASSESSMENT_PLANNED = "assessment.planned"
+    ASSESSMENT_STATE_CHANGED = "assessment.state_changed"
+    JOB_STARTED = "job.started"
+    JOB_CANCELLED = "job.cancelled"
+    EVALUATION_COMPLETED = "evaluation.completed"
+    FINDING_REVIEWED = "finding.reviewed"
+    SECRET_STORED = "secret.stored"  # noqa: S105 - nome de evento
+    SECRET_DELETED = "secret.deleted"  # noqa: S105 - nome de evento
+    POLICY_VIOLATION = "policy.violation"
+
+
 class VerificationType(StrEnum):
     """Verificadores determinísticos suportados. Novos tipos exigem implementação no núcleo."""
 
