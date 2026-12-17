@@ -4,6 +4,22 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado (M3d)
+
+- Imagem única da plataforma (ADR-0023):
+  - estágio Node que gera a UI;
+  - extras `browser` e `server`;
+  - `CMD serve`, volume `/data` e `HEALTHCHECK`.
+- `compose.yaml` publica a porta só em `127.0.0.1` e guarda os dados no volume `secforge-data`.
+- `secforge-ai db backup` e `db restore`:
+  - cópia consistente pela API de backup do SQLite, com o servidor no ar;
+  - chave e evidências incluídas, com manifesto de SHA-256;
+  - `--exclude-key` / `--key-file`;
+  - stdin e stdout com `-`;
+  - restauração só em diretório vazio, com extração segura.
+- `serve --print-token/--no-print-token` (`SECFORGE_PRINT_TOKEN`): a imagem não escreve o token nos logs.
+- `docs/operations.md` e `scripts/smoke_platform.sh`; o CI roda o smoke completo da plataforma no Docker.
+
 ### Adicionado (M3c)
 
 - Interface web (`web/`, React + Vite + Tailwind, servida pela API com `--ui-dir`). Telas:

@@ -12,7 +12,7 @@ Plataforma open source (Apache-2.0) de avaliação de segurança de aplicações
 
 ## Estado
 
-Fase atual: M0, M1 e M2 concluídos; M3 (plataforma local) em andamento: persistência, API e UI prontas; falta a imagem (M3d). Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
+Fase atual: M0 a M3 concluídos (plataforma local completa: persistência, API, UI, imagem e backup); próximo: M4 (multicanal). Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
 
 ## Fluxo de trabalho
 
@@ -68,7 +68,10 @@ npm --prefix web ci && npm --prefix web run build     # build da UI (Node 22.12+
 npm --prefix web run typecheck && npm --prefix web test   # tipos e testes da UI
 uv run python scripts/export_openapi.py && npm --prefix web run gen:api   # após mudar a API; testes conferem
 # mudou src/secforge/store/models.py? gere a migração com Alembic autogenerate e revise; um teste compara modelos e banco
-docker compose build && docker compose run --rm secforge lab run --channel browser --mode vulnerable
+docker compose up -d --build && docker compose exec secforge secforge-ai token rotate   # plataforma em 127.0.0.1:3000
+docker compose run --rm secforge lab run --channel browser --mode vulnerable   # CLI avulsa na mesma imagem
+uv run secforge-ai db backup backup.tar.gz --data-dir data   # e db restore (diretório vazio); no Docker use '-' (stdout/stdin)
+scripts/smoke_platform.sh               # smoke da plataforma no Docker (o CI roda)
 python3 scripts/seccomp_chromium.py     # após atualizar deploy/seccomp/moby-default.json
 uv run python scripts/gen_example_report.py   # após mudar catálogo ou relatório; um teste confere examples/
 ```

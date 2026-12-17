@@ -61,7 +61,7 @@ flowchart LR
 | T-03 | **Escape do browser ou do container** (E) | Sandbox do Chromium ligado por padrão e sem fallback, com perfil seccomp mínimo derivado do padrão do Docker (ADR-0014); container não-root, sem privileged, sem Docker socket, sem mounts amplos, `no-new-privileges`, `cap-drop ALL`, read-only; downloads e service workers bloqueados; contexto isolado por sessão; no M7, browser em sidecar | M1 ✔, M7 |
 | T-04 | **Prompt injection contra avaliador ou assistente** (T, E) | Dados do alvo separados de instruções; saída estruturada validada; juiz sem ferramentas e sem credenciais; política e escopo decididos só pelo código determinístico | M2, M6 |
 | T-05 | **Vazamento de segredos e PII** (I) | Referências opacas a segredos, redação antes de armazenar ou exportar, sem segredos em logs, relatórios ou banco em texto plano; nenhum envio externo sem opt-in | M0 em diante |
-| T-06 | **Acesso à UI ou API por terceiros na rede** (S, I) | Publicação só em `127.0.0.1`; token inicial; CSRF e CORS restritivos; sem exposição externa sem TLS e autenticação revisados | M3 |
+| T-06 | **Acesso à UI ou API por terceiros na rede** (S, I) | Publicação só em `127.0.0.1`; allowlist de `Host`; token inicial, que a imagem não escreve nos logs (ADR-0023); escrita de outra origem recusada; sem exposição externa sem TLS e autenticação revisados | M3 ✔ |
 | T-07 | **XSS e HTML ativo em relatórios e UI** (T, E) | Escape contextual, CSP estrita, evidência nunca como HTML; renderizadores de HTML e PDF só após revisão | M3, M5 |
 | T-08 | **Manipulação de evidências** (T, R) | Hash e metadados de origem; armazenamento controlado; log de auditoria; sem alegar cadeia de custódia legal | M2 |
 | T-09 | **Probe, perfil ou catálogo adulterado** (T) | Formatos declarativos validados por schema; nenhuma execução de código vinda de YAML ou JSON; revisão por PR; regras do SPEC §8.4 verificadas por teste | M2 |
@@ -70,7 +70,7 @@ flowchart LR
 | T-12 | **Vazamento de sessão** (I) | Contextos de browser isolados por alvo e identidade; storage state não persistido por padrão, cifrado e com TTL se persistido; nunca exportado | M1 |
 | T-13 | **Abuso de ferramentas MCP** (E) | Somente leitura por padrão, allowlist, validação de schema, simulação em laboratório, stdio só com executável pré-configurado e revisado | M4 |
 | T-14 | **Falsos positivos e alegações indevidas** (R) | Estados `INCONCLUSIVE` e `NOT_TESTED`, confiança, controle negativo, repetição e revisão humana; sem score único de segurança | M2 |
-| T-15 | **Corrupção ou perda do banco** (D, T) | WAL, backup pela API do SQLite, migrações testadas, volume local | M3 |
+| T-15 | **Corrupção ou perda do banco** (D, T) | WAL; `db backup` pela API do SQLite com manifesto de SHA-256; restauração só em diretório vazio, com extração segura (sem `..`, caminho absoluto ou link) e conferência de chave; migrações testadas; volume local (ADR-0023) | M3 ✔ |
 
 ## 5. Casos de abuso para testar
 
@@ -89,6 +89,7 @@ Cada caso deve virar teste na suíte `tests/security` quando o controle correspo
 - O browser no mesmo container (modo padrão) tem isolamento mais fraco que o sidecar; por isso alvos reais só são recomendados no modo endurecido (M7).
 - A ferramenta não impede um operador determinado de declarar falsamente que é dono de um alvo. O projeto mitiga com fricção, documentação e escopo explícito, mas não verifica propriedade.
 - Redação e mascaramento de PII não garantem anonimização.
+- O backup inclui a `secret.key` por padrão: quem obtém o arquivo lê todos os segredos. A CLI avisa a cada execução; `--exclude-key` separa a chave. O backup não é cifrado por senha (ADR-0023).
 - Segredos na instalação local (ADR-0019): AES-256-GCM com a chave no volume de dados por padrão. Quem lê o volume inteiro lê os segredos; para mitigar, a chave pode ficar em um Docker secret e o disco do host deve ser cifrado. Rotação da chave ainda não existe.
 - O sandbox do Chromium em container exige liberar `clone`, `unshare` e `chroot` no seccomp, o que permite criar user namespaces e amplia a superfície do kernel exposta (ADR-0014).
 - Revisão independente do isolamento e do egress antes de recomendar uso em alvos reais.
