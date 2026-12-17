@@ -282,3 +282,15 @@ def test_lab_assessment_over_mcp_channel(client: TestClient) -> None:
     assert statuses == ["FAIL"] * 4
     report = client.get(f"/v1/assessments/{aid}/report").json()
     assert report["target"]["channel"] == "mcp"
+
+
+def test_capability_matrix_endpoint(client: TestClient) -> None:
+    response = client.get("/v1/catalogs/capability-matrix")
+    assert response.status_code == 200
+    body = response.json()
+    routes = {r["id"]: r for r in body["routes"]}
+    assert routes["browser-target"]["supported_by_platform"] is False
+    cells = {c["test_id"]: c["status"] for c in routes["model-target"]["cells"]}
+    assert cells["TGT-INJ-001"] == "runs"
+    assert cells["TGT-CTX-001"] == "conditional"
+    assert body["categories"]

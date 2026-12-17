@@ -155,6 +155,34 @@ def catalog_list(
         typer.echo(f"  {tc.id:<14} v{tc.version}  [{tc.allowed_environment}]  {tc.name}  ({refs})")
 
 
+class MatrixFormat(StrEnum):
+    MARKDOWN = "markdown"
+    JSON = "json"
+
+
+@catalog_app.command("matrix")
+def catalog_matrix(
+    fmt: Annotated[
+        MatrixFormat, typer.Option("--format", help="Formato de saída.")
+    ] = MatrixFormat.MARKDOWN,
+) -> None:
+    """Matriz de capacidades: o que cada canal oferece e quais testes executa (ADR-0028)."""
+    from secforge.assessment.capabilities import (  # noqa: PLC0415
+        build_matrix,
+        render_matrix_markdown,
+    )
+
+    try:
+        catalog = load_catalog()
+    except CatalogError as exc:
+        raise _fail(str(exc), ExitCode.INVALID_INPUT) from exc
+    matrix = build_matrix(catalog)
+    if fmt is MatrixFormat.JSON:
+        typer.echo(json.dumps(matrix.model_dump(mode="json"), indent=2, ensure_ascii=False))
+        return
+    typer.echo(render_matrix_markdown(matrix), nl=False)
+
+
 @lab_app.command("validate")
 def lab_validate() -> None:
     """Valida o laboratório: determinismo, canary, controle negativo e política de escopo."""

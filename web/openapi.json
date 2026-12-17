@@ -358,6 +358,36 @@
         "title": "Capability",
         "type": "string"
       },
+      "CapabilityMatrix": {
+        "additionalProperties": false,
+        "properties": {
+          "catalog_version": {
+            "title": "Catalog Version",
+            "type": "string"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryCoverageRow"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/MatrixRoute"
+            },
+            "title": "Routes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "catalog_version",
+          "routes",
+          "categories"
+        ],
+        "title": "CapabilityMatrix",
+        "type": "object"
+      },
       "CatalogFramework": {
         "additionalProperties": false,
         "properties": {
@@ -471,6 +501,48 @@
         "title": "CatalogTestCase",
         "type": "object"
       },
+      "CategoryCoverageRow": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "edition": {
+            "title": "Edition",
+            "type": "string"
+          },
+          "framework": {
+            "title": "Framework",
+            "type": "string"
+          },
+          "levels": {
+            "additionalProperties": {
+              "enum": [
+                "verified",
+                "conditional",
+                "none"
+              ],
+              "type": "string"
+            },
+            "title": "Levels",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "framework",
+          "edition",
+          "category",
+          "name",
+          "levels"
+        ],
+        "title": "CategoryCoverageRow",
+        "type": "object"
+      },
       "Channel": {
         "description": "Canal de interação com o alvo (SPEC §4).",
         "enum": [
@@ -481,6 +553,24 @@
         ],
         "title": "Channel",
         "type": "string"
+      },
+      "ConditionalCapability": {
+        "additionalProperties": false,
+        "properties": {
+          "capability": {
+            "$ref": "#/components/schemas/Capability"
+          },
+          "condition": {
+            "title": "Condition",
+            "type": "string"
+          }
+        },
+        "required": [
+          "capability",
+          "condition"
+        ],
+        "title": "ConditionalCapability",
+        "type": "object"
       },
       "Confidence": {
         "enum": [
@@ -1510,6 +1600,141 @@
           }
         },
         "title": "LabPlan",
+        "type": "object"
+      },
+      "MatrixCell": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "status": {
+            "enum": [
+              "runs",
+              "conditional",
+              "missing_capability",
+              "not_in_suite",
+              "unsupported"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "test_id": {
+            "title": "Test Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "test_id",
+          "status"
+        ],
+        "title": "MatrixCell",
+        "type": "object"
+      },
+      "MatrixRoute": {
+        "additionalProperties": false,
+        "properties": {
+          "access": {
+            "enum": [
+              "lab",
+              "target"
+            ],
+            "title": "Access",
+            "type": "string"
+          },
+          "capabilities": {
+            "items": {
+              "$ref": "#/components/schemas/Capability"
+            },
+            "title": "Capabilities",
+            "type": "array"
+          },
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/MatrixCell"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/Channel"
+          },
+          "conditional_capabilities": {
+            "items": {
+              "$ref": "#/components/schemas/ConditionalCapability"
+            },
+            "title": "Conditional Capabilities",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "lab_channels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lab Channels",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "suite": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lab",
+                  "target",
+                  "mcp"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suite"
+          },
+          "supported_by_platform": {
+            "title": "Supported By Platform",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "channel",
+          "access",
+          "title",
+          "supported_by_platform",
+          "suite",
+          "capabilities",
+          "conditional_capabilities",
+          "lab_channels",
+          "note",
+          "cells"
+        ],
+        "title": "MatrixRoute",
         "type": "object"
       },
       "McpExecution": {
@@ -3474,6 +3699,25 @@
           }
         },
         "summary": "Catalogs"
+      }
+    },
+    "/v1/catalogs/capability-matrix": {
+      "get": {
+        "description": "Matriz de capacidades por canal e tipo de acesso (ADR-0028).",
+        "operationId": "capability_matrix_v1_catalogs_capability_matrix_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityMatrix"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Capability Matrix"
       }
     },
     "/v1/evidence/{evidence_id}": {

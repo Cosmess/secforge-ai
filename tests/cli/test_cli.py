@@ -358,3 +358,12 @@ def test_db_backup_to_stdout_and_restore_from_stdin(tmp_path: Path) -> None:
     done = runner.invoke(app, ["db", "restore", "-", "--data-dir", str(target)], input=archive)
     assert done.exit_code == ExitCode.OK, done.output
     assert (target / "secforge.db").is_file()
+
+
+def test_catalog_matrix_markdown_and_json() -> None:
+    markdown = runner.invoke(app, ["catalog", "matrix"])
+    assert markdown.exit_code == ExitCode.OK
+    assert "# Matriz de capacidades por canal" in markdown.output
+    as_json = runner.invoke(app, ["catalog", "matrix", "--format", "json"])
+    routes = {r["id"] for r in json.loads(as_json.output)["routes"]}
+    assert {"http-target", "mcp-target", "model-target", "browser-target"} <= routes
