@@ -92,6 +92,7 @@ export function NewAssessmentPage({ targetId }: { targetId: string }) {
                     <option value="http">API HTTP (JSON)</option>
                     <option value="http_sse">API HTTP (SSE, streaming)</option>
                     <option value="promptfoo">Promptfoo (engine opcional)</option>
+                    <option value="mcp">Servidor MCP sintético (somente leitura)</option>
                   </Select>
                 )}
               </Field>

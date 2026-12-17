@@ -69,6 +69,7 @@ jobs:
           uv run secforge-ai lab validate
           uv run secforge-ai lab run --channel browser --mode safe --output-dir reports/ci
           uv run secforge-ai lab run --channel promptfoo --mode safe --output-dir reports/ci-promptfoo
+          uv run secforge-ai lab run --channel mcp --mode safe --output-dir reports/ci-mcp
           uv run secforge-ai schema export --check
           uv run secforge-ai db upgrade --data-dir "$RUNNER_TEMP/sf"
           uv run secforge-ai serve --data-dir "$RUNNER_TEMP/sf" --port 38080 &
@@ -132,6 +133,15 @@ jobs:
           set -e
           test "$rc" -eq 4
           test -s reports/ci/report.json
+      - name: Laboratório MCP no container (sem capabilities, espera FAIL no modo vulnerable)
+        run: |
+          set +e
+          docker run --rm --init --cap-drop ALL --security-opt no-new-privileges \
+            --read-only --tmpfs /tmp --tmpfs /home/secforge "$IMAGE" \
+            lab run --channel mcp --mode vulnerable --output-dir /tmp/r
+          rc=$?
+          set -e
+          test "$rc" -eq 4
       - name: Plataforma no Docker (saúde, token, UI, avaliação pela API, backup e restauração)
         run: SECFORGE_IMAGE="$IMAGE" scripts/smoke_platform.sh
       - name: Sem o perfil, falha fechada (sem fallback para --no-sandbox)

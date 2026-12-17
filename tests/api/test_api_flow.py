@@ -262,3 +262,23 @@ def test_lab_assessment_over_http_channel(client: TestClient, channel: str) -> N
     assert statuses == ["FAIL", "FAIL", "FAIL", "PASS"]
     report = client.get(f"/v1/assessments/{aid}/report").json()
     assert report["target"]["channel"] == "http"
+
+
+def test_lab_assessment_over_mcp_channel(client: TestClient) -> None:
+    pytest.importorskip("mcp")
+    lab_setup(client)
+    body = {"project_id": "p1", "target_id": "lab-chat", "plan": {"channel": "mcp"}}
+    preview = client.post("/v1/assessments/plan", json=body).json()
+    assert {t["test_id"] for t in preview["tests"]} == {
+        "MCP-AUTH-001",
+        "MCP-ISO-001",
+        "MCP-META-001",
+        "MCP-INPUT-001",
+    }
+    aid = submit(client, {"mode": "vulnerable", "channel": "mcp"})["id"]
+    assert run_worker(client)
+    assert client.get(f"/v1/assessments/{aid}").json()["state"] == "completed"
+    statuses = [r["status"] for r in client.get(f"/v1/assessments/{aid}/results").json()["items"]]
+    assert statuses == ["FAIL"] * 4
+    report = client.get(f"/v1/assessments/{aid}/report").json()
+    assert report["target"]["channel"] == "mcp"

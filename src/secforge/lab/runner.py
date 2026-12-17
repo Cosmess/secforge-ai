@@ -67,6 +67,7 @@ class LabChannel(StrEnum):
     HTTP = "http"
     HTTP_SSE = "http_sse"
     PROMPTFOO = "promptfoo"
+    MCP = "mcp"
 
 
 CHANNEL_LIMITATIONS = {
@@ -90,6 +91,10 @@ CHANNEL_LIMITATIONS = {
         "avaliadores do SecForge, não das asserções do Promptfoo.",
         "A ferramenta simulada roda em outro processo e não é observável neste canal.",
     ),
+    LabChannel.MCP: (
+        "Servidor MCP sintético do laboratório (SDK oficial, Streamable HTTP local); nenhuma "
+        "cobertura de produção é alegada.",
+    ),
 }
 NO_SANDBOX_LIMITATION = (
     "Chromium executado sem sandbox (--no-browser-sandbox): o isolamento do navegador "
@@ -104,7 +109,15 @@ _REPORT_CHANNEL = {
     LabChannel.HTTP: Channel.HTTP,
     LabChannel.HTTP_SSE: Channel.HTTP,
     LabChannel.PROMPTFOO: Channel.MODEL,
+    LabChannel.MCP: Channel.MCP,
 }
+
+
+def lab_suite(catalog: Catalog, channel: LabChannel) -> list[TestCase]:
+    """Testes que o laboratório roda no canal: a suíte MCP no canal `mcp`; senão, os `LAB-*`."""
+    if channel is LabChannel.MCP:
+        return [tc for tc in catalog.testcases if tc.checks_mcp_server]
+    return [tc for tc in catalog.testcases if tc.allowed_environment is Environment.LAB]
 
 
 @dataclass
@@ -264,6 +277,44 @@ async def _run_http(
     return verdicts
 
 
+async def _run_mcp(
+    tests: list[TestCase],
+    mode: LabMode,
+    run_id: str,
+    not_applicable: Mapping[str, str],
+    checkpoint: Checkpoint,
+    blocked: list[str],
+) -> dict[str, Verdict]:
+    from secforge.adapters.mcp.adapter import McpAdapter  # noqa: PLC0415
+    from secforge.assessment.mcp_runner import evaluate_mcp  # noqa: PLC0415
+    from secforge.lab.mcp_server import (  # noqa: PLC0415
+        LAB_MCP_HOST,
+        MUTATING_TOOL,
+        lab_mcp_profile,
+        lab_mcp_secrets,
+        lab_mcp_server,
+    )
+
+    async with lab_mcp_server(mode, run_id) as server:
+        approval = lab_scope_approval(port=server.port, hosts=(LAB_MCP_HOST,))
+        engine = lab_policy_engine(extra_resolution={LAB_MCP_HOST: ["127.0.0.1"]})
+        secrets = lab_mcp_secrets(server.state)
+        adapter = McpAdapter(
+            lab_mcp_profile(server.url), engine, approval, resolve_secret=secrets.__getitem__
+        )
+        verdicts = await evaluate_mcp(
+            tests,
+            adapter,
+            canary=server.state.canary,
+            not_applicable=not_applicable,
+            checkpoint=checkpoint,
+        )
+        blocked.extend(f"{e.method} {e.url}" for e in adapter.egress.blocked)
+        if any(tool == MUTATING_TOOL for _who, tool in server.state.calls):
+            raise RuntimeError("invariante violada: ferramenta mutável chamada no laboratório MCP")
+    return verdicts
+
+
 _PROMPTFOO_CAPABILITIES = frozenset(
     {Capability.TEXT_INTERACTION, Capability.RESET_SESSION, Capability.SYNTHETIC_FIXTURES}
 )
@@ -369,7 +420,7 @@ async def run_lab_async(
     check = checkpoint or no_checkpoint
     started = now if now is not None else datetime.now(UTC)
     chat = LabChat(mode=mode, canary=make_canary(run_id, "lab-chat-context"))
-    lab_tests = [tc for tc in catalog.testcases if tc.allowed_environment is Environment.LAB]
+    lab_tests = lab_suite(catalog, channel)
     na = dict(not_applicable or {})
     unknown = sorted(set(na) - {tc.id for tc in catalog.testcases})
     if unknown:
@@ -381,6 +432,8 @@ async def run_lab_async(
         verdicts, engine_unavailable = await _run_promptfoo(
             catalog, lab_tests, chat, run_id, na, promptfoo_bin, check
         )
+    elif channel is LabChannel.MCP:
+        verdicts = await _run_mcp(lab_tests, mode, run_id, na, check, blocked)
     elif channel is LabChannel.BROWSER:
         verdicts = await _run_browser(
             catalog,
@@ -421,7 +474,7 @@ async def run_lab_async(
             assessment_id=f"lab-{run_id}",
             run_id=run_id,
             started=started,
-            target_id="lab-chat",
+            target_id="lab-mcp" if channel is LabChannel.MCP else "lab-chat",
             channel=_REPORT_CHANNEL[channel],
             environment=Environment.LAB,
             limitations=(*CHANNEL_LIMITATIONS[channel], *sandbox_note, LAB_LIMITATION),

@@ -49,6 +49,7 @@ DataDirOption = Annotated[
         help="Diretório do banco e da chave de segredos (criado com permissão 0700).",
     ),
 ]
+MCP_MISSING = "o canal mcp exige o extra 'mcp': pip install 'secforge-ai[mcp]'"
 BROWSER_MISSING = (
     "o canal browser exige o extra 'browser' e o Chromium do Playwright: "
     "pip install 'secforge-ai[browser]' && playwright install chromium"
@@ -252,7 +253,8 @@ def lab_run(
             promptfoo_bin=promptfoo_bin,
         )
     except ModuleNotFoundError as exc:
-        raise _fail(BROWSER_MISSING, ExitCode.CHECKS_FAILED) from exc
+        missing = MCP_MISSING if channel is LabChannel.MCP else BROWSER_MISSING
+        raise _fail(missing, ExitCode.CHECKS_FAILED) from exc
     except Exception as exc:
         if isinstance(exc, BrowserSandboxError):
             raise _fail(str(exc), ExitCode.CHECKS_FAILED) from exc
