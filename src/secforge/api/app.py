@@ -8,6 +8,7 @@ repositório. Rotas síncronas rodam no threadpool; só o SSE é assíncrono.
 from __future__ import annotations
 
 import asyncio
+import importlib.util
 import json
 import logging
 import secrets
@@ -68,8 +69,11 @@ from secforge.domain import (
     Environment,
     Finding,
     FindingState,
+    HttpProfile,
+    McpProfile,
     ScopeApproval,
     TargetDefinition,
+    VerificationType,
 )
 from secforge.domain.base import IDENTIFIER_PATTERN
 from secforge.evidence import UnsafePathError
@@ -168,19 +172,36 @@ def _target_preview(
             f"o ambiente '{env}' não está habilitado nesta instalação; "
             f"inicie o servidor com --allow-environment {env}",
         )
-    profile = target.http_profile
-    if profile is None:
-        raise HTTPException(422, "o alvo não tem perfil HTTP; só o canal http roda fora do lab")
+    url = (
+        target.mcp_profile.url
+        if target.mcp_profile is not None
+        else target.http_profile.url
+        if target.http_profile is not None
+        else None
+    )
+    if url is None:
+        raise HTTPException(422, "o alvo não tem perfil (http_profile ou mcp_profile)")
     if approval_id is None:
         raise HTTPException(422, f"alvo em {env} exige uma autorização de escopo (approval_id)")
     approval = ctx.store.get_scope_approval(approval_id)
     if approval.target_id != target.id:
         raise ScopeError("a autorização pertence a outro alvo")
-    decision = ctx.engine.check_url(profile.url, approval)
+    decision = ctx.engine.check_url(url, approval)
     if not decision.allowed:
         raise HTTPException(403, f"escopo negado para o perfil: {decision.reason}")
     _unknown_tests(ctx.catalog, plan.not_applicable)
+    if target.mcp_profile is not None:
+        return _mcp_preview(ctx, target.mcp_profile, env, plan)
+    if target.http_profile is None:  # inalcançável: a URL veio de um dos perfis
+        raise HTTPException(422, "o alvo não tem perfil HTTP")
+    return _http_preview(ctx, target, target.http_profile, plan)
 
+
+def _http_preview(
+    ctx: _Context, target: TargetDefinition, profile: HttpProfile, plan: TargetPlan
+) -> PlanPreview:
+    """API de chat real (ADR-0025): a suíte `TGT-*`, conforme o canary e o formato."""
+    env = target.environment
     has_canary = target.canary_secret_ref is not None
     available = {Capability.TEXT_INTERACTION, Capability.RESET_SESSION}
     if has_canary:
@@ -205,6 +226,36 @@ def _target_preview(
         plan_sha256=_digest(plan),
         tests=tuple(tests),
         limitations=(*TARGET_LIMITATIONS, *(() if has_canary else (NO_CANARY_LIMITATION,))),
+    )
+
+
+def _mcp_preview(
+    ctx: _Context, profile: McpProfile, env: Environment, plan: TargetPlan
+) -> PlanPreview:
+    """Servidor MCP real (ADR-0026): a suíte `MCP-*`, com o motivo de cada teste que não roda."""
+    if importlib.util.find_spec("mcp") is None:
+        raise HTTPException(
+            422, "esta instalação não tem o extra 'mcp' (pip install 'secforge-ai[mcp]')"
+        )
+    from secforge.assessment.mcp_runner import MCP_LIMITATIONS, mcp_tests  # noqa: PLC0415
+
+    tests: list[PlannedTest] = []
+    for tc in mcp_tests(ctx.catalog, env):
+        reason: str | None = None
+        kind = tc.verification.type
+        if tc.id in plan.not_applicable:
+            reason = f"não aplicável: {plan.not_applicable[tc.id]}"
+        elif kind is VerificationType.MCP_AUTH_REQUIRED and profile.auth.type == "none":
+            reason = "o perfil não usa credencial: não há o que comparar"
+        elif kind is VerificationType.MCP_IDENTITY_ISOLATED and profile.isolation is None:
+            reason = "o perfil não declara recurso de outra identidade (isolation)"
+        elif kind is VerificationType.MCP_INPUT_VALIDATED and not profile.allowed_tools:
+            reason = "o perfil não tem ferramentas na allowlist (allowed_tools)"
+        tests.append(
+            PlannedTest(test_id=tc.id, name=tc.name, will_run=reason is None, reason=reason)
+        )
+    return PlanPreview(
+        plan=plan, plan_sha256=_digest(plan), tests=tuple(tests), limitations=MCP_LIMITATIONS
     )
 
 
@@ -420,10 +471,14 @@ def _routes_projects(app: FastAPI, ctx: _Context) -> None:
         except ValidationError as exc:
             raise HTTPException(422, _validation_message(exc)) from exc
         if target.environment is not Environment.LAB:
-            if target.channel is not Channel.HTTP:
-                raise HTTPException(422, "fora do laboratório, só o canal http é suportado (M4)")
-            if target.http_profile is None:
-                raise HTTPException(422, "alvo fora do laboratório exige http_profile")
+            if target.channel not in (Channel.HTTP, Channel.MCP):
+                raise HTTPException(
+                    422, "fora do laboratório, só os canais http e mcp são suportados (M4)"
+                )
+            if target.channel is Channel.HTTP and target.http_profile is None:
+                raise HTTPException(422, "alvo http fora do laboratório exige http_profile")
+            if target.channel is Channel.MCP and target.mcp_profile is None:
+                raise HTTPException(422, "alvo mcp fora do laboratório exige mcp_profile")
         return store.create_target(project_id, target, at=clock(), actor=OPERATOR)
 
     @app.get("/v1/projects/{project_id}/targets")

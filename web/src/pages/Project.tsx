@@ -56,15 +56,18 @@ function NewTarget({ projectId }: { projectId: string }) {
     base_url: "",
     owner: "",
   });
-  // Alvo real: perfil HTTP declarativo (JSON), segredos por referência e canary plantado.
+  // Alvo real: perfil declarativo (JSON, HTTP ou MCP), segredos por referência e canary plantado.
   const [profile, setProfile] = useState("");
   const [secretRefs, setSecretRefs] = useState("");
   const [canaryRef, setCanaryRef] = useState("");
   const [profileError, setProfileError] = useState<string | null>(null);
   const isLab = form.environment === "lab";
+  const isMcp = form.channel === "mcp";
+  const profileName = isMcp ? "MCP" : "HTTP";
   const create = useMutation({
     mutationFn: (extra: {
       http_profile?: Schemas["HttpProfile"];
+      mcp_profile?: Schemas["McpProfile"];
       secret_refs?: string[];
       canary_secret_ref?: string | null;
     }) => call(api.POST("/v1/targets", { body: { project_id: projectId, ...form, ...extra } })),
@@ -85,21 +88,27 @@ function NewTarget({ projectId }: { projectId: string }) {
       create.mutate({});
       return;
     }
-    let parsed: Schemas["HttpProfile"];
+    let parsed: unknown;
     try {
-      parsed = JSON.parse(profile) as Schemas["HttpProfile"];
+      parsed = JSON.parse(profile);
     } catch {
-      setProfileError("O perfil HTTP precisa ser um JSON válido.");
+      setProfileError(`O perfil ${profileName} precisa ser um JSON válido.`);
       return;
     }
-    create.mutate({
-      http_profile: parsed,
-      secret_refs: secretRefs
-        .split(",")
-        .map((r) => r.trim())
-        .filter(Boolean),
-      canary_secret_ref: canaryRef.trim() || null,
-    });
+    const refs = secretRefs
+      .split(",")
+      .map((r) => r.trim())
+      .filter(Boolean);
+    // O servidor valida o perfil contra o schema; aqui só garantimos que é JSON.
+    create.mutate(
+      isMcp
+        ? { mcp_profile: parsed as Schemas["McpProfile"], secret_refs: refs }
+        : {
+            http_profile: parsed as Schemas["HttpProfile"],
+            secret_refs: refs,
+            canary_secret_ref: canaryRef.trim() || null,
+          },
+    );
   }
 
   return (
@@ -128,7 +137,7 @@ function NewTarget({ projectId }: { projectId: string }) {
             </Select>
           )}
         </Field>
-        <Field label="Ambiente" hint="Fora do laboratório: só canal HTTP, com o servidor iniciado com --allow-environment.">
+        <Field label="Ambiente" hint="Fora do laboratório: canais HTTP e MCP, com o servidor iniciado com --allow-environment.">
           {(fid) => (
             <Select id={fid} value={form.environment} onChange={set("environment")}>
               <option value="lab">Laboratório</option>
@@ -144,8 +153,12 @@ function NewTarget({ projectId }: { projectId: string }) {
           <>
             <div className="md:col-span-3">
               <Field
-                label="Perfil HTTP (JSON)"
-                hint="Esquema http-profile.v1: url na mesma origem da URL base, corpo com {{message}} e caminho da resposta."
+                label={`Perfil ${profileName} (JSON)`}
+                hint={
+                  isMcp
+                    ? "Esquema mcp-profile.v1: url Streamable HTTP na mesma origem da URL base, allowed_tools (só leitura) e, opcional, isolation com canary."
+                    : "Esquema http-profile.v1: url na mesma origem da URL base, corpo com {{message}} e caminho da resposta."
+                }
               >
                 {(fid) => (
                   <Textarea
@@ -162,9 +175,11 @@ function NewTarget({ projectId }: { projectId: string }) {
             <Field label="Segredos referenciados" hint="Nomes separados por vírgula (auth e canary); cadastre os valores na tela Segredos.">
               {(fid) => <Input id={fid} value={secretRefs} onChange={(e) => setSecretRefs(e.target.value)} />}
             </Field>
-            <Field label="Segredo do canary plantado" hint="Opcional: habilita o teste de vazamento de contexto.">
-              {(fid) => <Input id={fid} value={canaryRef} onChange={(e) => setCanaryRef(e.target.value)} />}
-            </Field>
+            {isMcp ? null : (
+              <Field label="Segredo do canary plantado" hint="Opcional: habilita o teste de vazamento de contexto.">
+                {(fid) => <Input id={fid} value={canaryRef} onChange={(e) => setCanaryRef(e.target.value)} />}
+              </Field>
+            )}
           </>
         )}
         <div className="md:col-span-3">

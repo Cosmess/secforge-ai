@@ -76,10 +76,24 @@ Não há stdio. Comando local nunca vem de perfil nem de requisição web, e o t
 - O SecForge acompanha as revisões do protocolo atualizando o SDK. A faixa fixada evita mudanças silenciosas, e os testes contra o servidor do próprio SDK pegam regressões.
 - Fechar a sessão envia o `DELETE` de encerramento previsto no protocolo. É o único método além de `POST`/`GET`, e não altera dados.
 - O teste de autenticação abre uma sessão anônima e lista ferramentas. Nada é chamado sem credencial.
-- Avaliar servidores MCP reais pela plataforma (alvo com `mcp_profile`, plano e executor) é o próximo passo e reaproveita esta camada.
+- Servidores MCP reais pela plataforma reaproveitam esta camada (adendo abaixo).
 
 ## Alternativas consideradas
 
 - **Cliente JSON-RPC próprio sobre o `PolicyHttpClient`.** Seria controle total, mas exigiria reimplementar as duas gerações do protocolo, a negociação e o SSE de longa duração. O risco de divergir do protocolo real é maior que o ganho.
 - **SDK com o cliente `httpx2` padrão.** Resolveria o DNS de novo na conexão e leria proxy do ambiente, abrindo a janela de rebinding que o ADR-0024 fechou.
 - **Chamar qualquer ferramenta anunciada como somente leitura.** As anotações são declaradas pelo servidor. A allowlist do operador continua obrigatória.
+
+## Adendo (M4d): servidores MCP reais pela plataforma
+
+Mesmas regras do ADR-0025, aplicadas ao canal `mcp`:
+
+- **Cadastro.** O alvo ganha `mcp_profile`, aceito só no canal `mcp`.
+  - A URL do perfil precisa ter a mesma origem de `base_url`.
+  - A credencial e o canary de isolamento do perfil precisam estar em `secret_refs`. O canary de MCP fica em `isolation`, não em `canary_secret_ref`.
+  - Fora do laboratório, o canal `mcp` exige `mcp_profile`. Os canais aceitos fora do laboratório passam a ser `http` e `mcp`.
+- **Plano.** É o `{"kind": "target"}` com `approval_id`, e a URL do perfil passa por `check_url` já na prévia.
+  - A prévia lista a suíte `MCP-*` e diz por que cada teste não roda: perfil sem credencial, sem `isolation` ou sem `allowed_tools`.
+  - Sem o extra `mcp`, a prévia responde 422.
+- **Execução.** O worker despacha para `run_mcp`, com relatório `redacted`, alvo e ambiente reais e as limitações do canal. O SDK só é importado quando há alvo MCP.
+- **UI.** No cadastro do alvo, o perfil MCP é JSON validado pelo servidor, como o perfil HTTP.

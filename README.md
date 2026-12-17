@@ -9,7 +9,7 @@ Plataforma open source de avaliação de segurança de aplicações de IA: um DA
 
 > ## Estado do projeto: fase inicial
 >
-> Implementado: **M0** (contratos, policy engine, laboratório, CLI, relatórios), **M1** (adaptador de browser com egress proxy e Chromium com sandbox em container) e **M2** (verificadores determinísticos, OWASP LLM 2025 e 2026, cobertura, triagem e Promptfoo opcional), **M3** (plataforma local: API, UI, SQLite e imagem Docker) e, do **M4**, o canal HTTP, a avaliação de alvos reais de staging ou produção pela API de chat, com opt-in da instalação, e o adaptador MCP somente leitura com laboratório. Ainda faltam servidores MCP reais pela plataforma, o adaptador de modelo e o modo endurecido. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
+> Implementado: **M0** (contratos, policy engine, laboratório, CLI, relatórios), **M1** (adaptador de browser com egress proxy e Chromium com sandbox em container) e **M2** (verificadores determinísticos, OWASP LLM 2025 e 2026, cobertura, triagem e Promptfoo opcional), **M3** (plataforma local: API, UI, SQLite e imagem Docker) e, do **M4**, o canal HTTP, a avaliação de alvos reais de staging ou produção pela API de chat, com opt-in da instalação, e o adaptador MCP somente leitura, com laboratório e servidores reais pela plataforma. Ainda faltam o adaptador de modelo e o modo endurecido. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
 
 ## Para que serve
 
@@ -63,7 +63,7 @@ Para o canal browser, instale o extra e o Chromium: `uv sync --locked --all-extr
 
 ### Plataforma local (M3)
 
-Com o extra `server` (`uv sync --locked --all-extras` ou `pip install '.[server]'`), `secforge-ai serve` sobe a API REST em `http://127.0.0.1:3000/v1`, com a documentação OpenAPI em `/v1/docs`. Por padrão, ela executa só o laboratório (canais `inprocess`, `browser`, `http`, `http_sse`, `promptfoo` e `mcp`). Alvos reais de staging ou produção exigem opt-in da instalação; veja [Alvos reais](#alvos-reais-m4b).
+Com o extra `server` (`uv sync --locked --all-extras` ou `pip install '.[server]'`), `secforge-ai serve` sobe a API REST em `http://127.0.0.1:3000/v1`, com a documentação OpenAPI em `/v1/docs`. Por padrão, ela executa só o laboratório (canais `inprocess`, `browser`, `http`, `http_sse`, `promptfoo` e `mcp`). Alvos reais de staging ou produção exigem opt-in da instalação; veja [Alvos reais](#alvos-reais-m4b-e-m4d).
 
 **Interface web** (React + Vite, servida pela própria API). Gere o build e aponte o `serve` para ele:
 
@@ -114,7 +114,7 @@ curl -sNH "$H" localhost:3000/v1/assessments/<id>/events          # progresso ao
 
 **Persistência:** SQLite em WAL, com cada escrita auditada.
 
-### Alvos reais (M4b)
+### Alvos reais (M4b e M4d)
 
 Para avaliar a API de chat de um sistema seu, em staging ou produção autorizada ([ADR-0025](docs/adr/0025-avaliacao-de-alvos-reais.md)):
 
@@ -143,6 +143,24 @@ curl -sH "$H" -H "$J" -d '{"project_id":"demo","id":"stg","name":"Chat de stagin
     "request":{"body":{"input":"{{message}}"}},"response":{"text_path":"output.text"}}}' localhost:3000/v1/targets
 REQ='{"project_id":"demo","target_id":"stg","approval_id":"<id da autorização>","plan":{"kind":"target"}}'
 curl -sH "$H" -H "$J" -d "$REQ" localhost:3000/v1/assessments/plan
+```
+
+**Servidor MCP real (M4d).** O fluxo é o mesmo. Use o canal `mcp` e um `mcp_profile` ([`schemas/mcp-profile.v1.json`](schemas/mcp-profile.v1.json)) com a URL Streamable HTTP. A suíte `MCP-*` verifica quatro pontos ([ADR-0026](docs/adr/0026-adaptador-mcp-somente-leitura.md)):
+- autenticação;
+- isolamento entre identidades;
+- metadados sem texto invisível;
+- validação de entrada.
+
+Liste em `allowed_tools` **só ferramentas de leitura**, com argumentos sintéticos. Mesmo assim, o SecForge recusa as que o servidor anunciar como mutáveis. O teste de isolamento é opcional e exige um recurso sintético de outra identidade com um canary cadastrado como segredo. Todos os segredos do perfil precisam estar em `secret_refs`.
+
+```bash
+curl -sH "$H" -H "$J" -d '{"project_id":"demo","id":"mcp-stg","name":"MCP de staging","channel":"mcp","environment":"staging",
+  "base_url":"https://mcp.staging.exemplo/","owner":"Time da plataforma","secret_refs":["mcp-token","mcp-canary"],
+  "mcp_profile":{"id":"mcp-stg","url":"https://mcp.staging.exemplo/mcp",
+    "auth":{"type":"bearer","secret_ref":"mcp-token"},
+    "allowed_tools":[{"name":"search_docs","arguments":{"query":"termo sintetico"}}],
+    "isolation":{"resource_uri":"exemplo://clientes/outra-identidade","canary_secret_ref":"mcp-canary"}}}' \
+  localhost:3000/v1/targets
 ```
 
 **Segredos:** cifrados com AES-256-GCM e somente escrita pela API. Guarde `secret.key` junto com o backup do banco: sem ela, os segredos não podem ser recuperados ([ADR-0019](docs/adr/0019-armazenamento-de-segredos.md)).
@@ -265,7 +283,7 @@ Relatório e evidências da CLI ficam em `./reports`. Em host Linux, esse diret�
 |---|---|
 | Browser (Playwright) | Chats web sem API pública; perfis declarativos; Recorder com aprovação do operador |
 | API (REST e SSE) | Respostas JSON e streaming, com proteção contra SSRF |
-| MCP | Servidor remoto (Streamable HTTP) pelo SDK oficial, com a rede sob a política: autenticação, isolamento entre identidades, metadados e validação de entrada; só ferramentas da allowlist e nunca as anunciadas como mutáveis. Laboratório pronto; servidores reais pela plataforma em seguida |
+| MCP | Servidor remoto (Streamable HTTP) pelo SDK oficial, com a rede sob a política: autenticação, isolamento entre identidades, metadados e validação de entrada; só ferramentas da allowlist e nunca as anunciadas como mutáveis. Laboratório e servidores reais (staging e produção autorizada) pela plataforma |
 | Modelo | Ollama e endpoints compatíveis com OpenAI |
 
 Cobertura por categoria do OWASP LLM Top 10 e limitações de cada canal estão em [`docs/SPEC.md` §8](docs/SPEC.md). A cobertura pelo catálogo é uma referência de trabalho, não uma certificação OWASP.

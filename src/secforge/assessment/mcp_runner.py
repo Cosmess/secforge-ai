@@ -16,6 +16,7 @@ Só ferramentas da allowlist, não anunciadas como mutáveis, são chamadas (o a
 
 from __future__ import annotations
 
+import asyncio
 import ssl
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -279,3 +280,31 @@ async def run_mcp_async(
     )
     output.blocked_egress = [f"{e.method} {e.url}" for e in adapter.egress.blocked]
     return output
+
+
+def run_mcp(
+    catalog: Catalog,
+    profile: McpProfile,
+    approval: ScopeApproval,
+    engine: PolicyEngine,
+    spec: McpRunSpec,
+    *,
+    resolve_secret: SecretResolver,
+    not_applicable: Mapping[str, str] | None = None,
+    checkpoint: Checkpoint | None = None,
+    started: datetime | None = None,
+) -> RunOutput:
+    """Versão síncrona de `run_mcp_async`, para o executor da fila (que roda em thread)."""
+    return asyncio.run(
+        run_mcp_async(
+            catalog,
+            profile,
+            approval,
+            engine,
+            spec,
+            resolve_secret=resolve_secret,
+            not_applicable=not_applicable,
+            checkpoint=checkpoint,
+            started=started,
+        )
+    )

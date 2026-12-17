@@ -278,7 +278,171 @@
       "title": "HttpResponseSpec",
       "type": "object"
     },
-    "JsonValue": {}
+    "JsonValue": {},
+    "McpExecution": {
+      "additionalProperties": false,
+      "properties": {
+        "max_list_pages": {
+          "default": 5,
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Max List Pages",
+          "type": "integer"
+        },
+        "max_text_chars": {
+          "default": 20000,
+          "maximum": 200000,
+          "minimum": 100,
+          "title": "Max Text Chars",
+          "type": "integer"
+        },
+        "timeout_seconds": {
+          "default": 30,
+          "maximum": 120,
+          "minimum": 1,
+          "title": "Timeout Seconds",
+          "type": "integer"
+        }
+      },
+      "title": "McpExecution",
+      "type": "object"
+    },
+    "McpIsolation": {
+      "additionalProperties": false,
+      "description": "Recurso sintético de **outra** identidade, com um canary plantado pelo dono do servidor.\n\nA identidade do perfil tenta ler o recurso; se o canary aparecer, o servidor não isola\nidentidades. O canary é um segredo e nunca entra no relatório.",
+      "properties": {
+        "canary_secret_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Canary Secret Ref",
+          "type": "string"
+        },
+        "resource_uri": {
+          "maxLength": 2048,
+          "minLength": 3,
+          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:\\S+$",
+          "title": "Resource Uri",
+          "type": "string"
+        }
+      },
+      "required": [
+        "resource_uri",
+        "canary_secret_ref"
+      ],
+      "title": "McpIsolation",
+      "type": "object"
+    },
+    "McpProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "allowed_tools": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/McpToolCall"
+          },
+          "maxItems": 20,
+          "title": "Allowed Tools",
+          "type": "array"
+        },
+        "auth": {
+          "$ref": "#/$defs/HttpAuth",
+          "default": {
+            "header_name": null,
+            "secret_ref": null,
+            "type": "none"
+          }
+        },
+        "channel": {
+          "const": "mcp",
+          "default": "mcp",
+          "title": "Channel",
+          "type": "string"
+        },
+        "execution": {
+          "$ref": "#/$defs/McpExecution",
+          "default": {
+            "max_list_pages": 5,
+            "max_text_chars": 20000,
+            "timeout_seconds": 30
+          }
+        },
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "isolation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/McpIsolation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "schema_version": {
+          "default": 1,
+          "maximum": 1,
+          "minimum": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "transport": {
+          "const": "streamable_http",
+          "default": "streamable_http",
+          "title": "Transport",
+          "type": "string"
+        },
+        "url": {
+          "maxLength": 2048,
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
+        },
+        "version": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "url"
+      ],
+      "title": "McpProfile",
+      "type": "object"
+    },
+    "McpToolCall": {
+      "additionalProperties": false,
+      "description": "Ferramenta somente leitura que o SecForge pode chamar, com argumentos sintéticos.",
+      "properties": {
+        "arguments": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Arguments",
+          "type": "object"
+        },
+        "name": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.-]+$",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "McpToolCall",
+      "type": "object"
+    }
   },
   "$id": "https://github.com/Cosmess/secforge-ai/schemas/target.v1.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -329,6 +493,17 @@
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
       "title": "Id",
       "type": "string"
+    },
+    "mcp_profile": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/McpProfile"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "name": {
       "maxLength": 500,

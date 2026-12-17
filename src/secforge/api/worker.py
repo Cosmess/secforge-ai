@@ -143,9 +143,29 @@ class AssessmentWorker:
             return RunOutput(report=lab.report, evidence_text=lab.evidence_text)
         if assessment.approval_id is None:  # o repositório já impede; defesa em profundidade
             raise RuntimeError("avaliação de alvo real sem autorização")
+        target = self.store.get_target(assessment.target_id)
+        if target.mcp_profile is not None:
+            from secforge.assessment.mcp_runner import McpRunSpec, run_mcp  # noqa: PLC0415
+
+            return run_mcp(
+                self.catalog,
+                target.mcp_profile,
+                self.store.get_scope_approval(assessment.approval_id),
+                self._engine,
+                McpRunSpec(
+                    assessment_id=aid,
+                    run_id=aid.removeprefix("asm-"),
+                    target_id=target.id,
+                    environment=target.environment,
+                ),
+                resolve_secret=self.store.resolve_secret,
+                not_applicable=plan.not_applicable,
+                checkpoint=self._checkpoint(aid),
+                started=self._clock(),
+            )
         return run_target(
             self.catalog,
-            self.store.get_target(assessment.target_id),
+            target,
             self.store.get_scope_approval(assessment.approval_id),
             self._engine,
             assessment_id=aid,
