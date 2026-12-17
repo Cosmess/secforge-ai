@@ -83,24 +83,6 @@ def test_plan_preview_explains_what_will_not_run(client: TestClient) -> None:
     assert client.post("/v1/assessments/plan", json=unknown).status_code == 422
 
 
-def test_non_lab_targets_are_not_executed_yet(client: TestClient) -> None:
-    lab_setup(client)
-    target = {
-        "project_id": "p1",
-        "id": "stg",
-        "name": "Staging",
-        "channel": "http",
-        "environment": "staging",
-        "base_url": "https://app.example.test/",
-        "owner": "Equipe",
-    }
-    assert client.post("/v1/targets", json=target).status_code == 201
-    request = {"project_id": "p1", "target_id": "stg", "plan": {}}
-    response = client.post("/v1/assessments/plan", json=request)
-    assert response.status_code == 422
-    assert "M4" in response.json()["detail"]
-
-
 def test_end_to_end_lab_run(client: TestClient) -> None:
     lab_setup(client)
     aid = submit(client)["id"]

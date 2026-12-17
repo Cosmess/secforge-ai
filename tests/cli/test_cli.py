@@ -312,6 +312,40 @@ def test_serve_print_token_option(
         assert "token rotate" in result.output
 
 
+def test_serve_allow_environment_is_explicit_opt_in(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import uvicorn  # noqa: PLC0415
+
+    import secforge.api  # noqa: PLC0415
+    from secforge.domain import Environment  # noqa: PLC0415
+
+    seen: list[frozenset[Environment]] = []
+    real = secforge.api.create_app
+
+    def spy(*args: object, **kwargs: object) -> object:
+        seen.append(kwargs["allowed_environments"])  # type: ignore[arg-type]
+        return real(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(secforge.api, "create_app", spy)
+    monkeypatch.setattr(uvicorn, "run", lambda *_a, **_k: None)
+    monkeypatch.delenv("SECFORGE_ALLOWED_ENVIRONMENTS", raising=False)
+    data = tmp_path / "data"
+    base = ["serve", "--data-dir", str(data), "--no-print-token"]
+
+    default = runner.invoke(app, base)
+    assert default.exit_code == ExitCode.OK, default.output
+    assert seen[-1] == frozenset()
+
+    opted = runner.invoke(app, [*base, "--allow-environment", "staging"])
+    assert opted.exit_code == ExitCode.OK, opted.output
+    assert seen[-1] == frozenset({Environment.STAGING})
+    assert "staging" in opted.output
+
+    bad = runner.invoke(app, [*base, "--allow-environment", "internet"])
+    assert bad.exit_code == ExitCode.USAGE
+
+
 def test_db_backup_to_stdout_and_restore_from_stdin(tmp_path: Path) -> None:
     data = tmp_path / "data"
     assert runner.invoke(app, ["db", "upgrade", "--data-dir", str(data)]).exit_code == 0

@@ -554,6 +554,15 @@ def serve(
             help="Mostrar o token inicial no terminal (desligado na imagem: logs persistem).",
         ),
     ] = True,
+    allow_environment: Annotated[
+        list[Environment] | None,
+        typer.Option(
+            "--allow-environment",
+            envvar="SECFORGE_ALLOWED_ENVIRONMENTS",
+            help="Habilita avaliar alvos em staging ou production (repetível). Sem isto, só o "
+            "laboratório roda. Cada avaliação ainda exige autorização de escopo vigente.",
+        ),
+    ] = None,
 ) -> None:
     """Sobe a API local e a fila de avaliações (ADR-0021)."""
     store = _open_store(data_dir)
@@ -573,6 +582,13 @@ def serve(
             "no Docker, publique a porta em 127.0.0.1.",
             err=True,
         )
+    extra = frozenset(allow_environment or ()) - {Environment.LAB}
+    for env in sorted(extra):
+        typer.echo(
+            f"aviso: ambiente '{env}' habilitado. Avalie só sistemas que você tem autorização "
+            "por escrito para testar; cada avaliação exige autorização de escopo vigente.",
+            err=True,
+        )
     if not store.has_api_token():
         if print_token:
             _print_token(store.rotate_api_token(at=datetime.now(UTC), actor="serve"))
@@ -590,6 +606,7 @@ def serve(
         promptfoo_bin=promptfoo_bin,
         browser_sandbox=browser_sandbox,
         ui_dir=ui_dir,
+        allowed_environments=extra,
     )
     typer.echo(f"SecForge AI em http://{host}:{port} (docs: /v1/docs)", err=True)
     uvicorn.run(

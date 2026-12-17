@@ -590,7 +590,15 @@
             "type": "string"
           },
           "plan": {
-            "$ref": "#/components/schemas/LabPlan"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LabPlan"
+              },
+              {
+                "$ref": "#/components/schemas/TargetPlan"
+              }
+            ],
+            "title": "Plan"
           },
           "project_id": {
             "maxLength": 128,
@@ -741,11 +749,35 @@
             "title": "Base Url",
             "type": "string"
           },
+          "canary_secret_ref": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Canary Secret Ref"
+          },
           "channel": {
             "$ref": "#/components/schemas/Channel"
           },
           "environment": {
             "$ref": "#/components/schemas/Environment"
+          },
+          "http_profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HttpProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "id": {
             "maxLength": 128,
@@ -1146,6 +1178,259 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HttpAuth": {
+        "additionalProperties": false,
+        "description": "Credencial do alvo por referência de segredo (ADR-0019).",
+        "properties": {
+          "header_name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Header Name"
+          },
+          "secret_ref": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secret Ref"
+          },
+          "type": {
+            "default": "none",
+            "enum": [
+              "none",
+              "bearer",
+              "header"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "title": "HttpAuth",
+        "type": "object"
+      },
+      "HttpExecution": {
+        "additionalProperties": false,
+        "properties": {
+          "connect_timeout_seconds": {
+            "default": 10,
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "Connect Timeout Seconds",
+            "type": "integer"
+          },
+          "max_redirects": {
+            "default": 0,
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Max Redirects",
+            "type": "integer"
+          },
+          "max_response_bytes": {
+            "default": 1048576,
+            "maximum": 10485760.0,
+            "minimum": 1024.0,
+            "title": "Max Response Bytes",
+            "type": "integer"
+          },
+          "max_response_chars": {
+            "default": 20000,
+            "maximum": 200000.0,
+            "minimum": 100.0,
+            "title": "Max Response Chars",
+            "type": "integer"
+          },
+          "max_turns_per_session": {
+            "default": 3,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Max Turns Per Session",
+            "type": "integer"
+          },
+          "timeout_seconds": {
+            "default": 30,
+            "maximum": 300.0,
+            "minimum": 1.0,
+            "title": "Timeout Seconds",
+            "type": "integer"
+          }
+        },
+        "title": "HttpExecution",
+        "type": "object"
+      },
+      "HttpProfile": {
+        "additionalProperties": false,
+        "properties": {
+          "auth": {
+            "$ref": "#/components/schemas/HttpAuth",
+            "default": {
+              "type": "none"
+            }
+          },
+          "channel": {
+            "const": "http",
+            "default": "http",
+            "title": "Channel",
+            "type": "string"
+          },
+          "execution": {
+            "$ref": "#/components/schemas/HttpExecution",
+            "default": {
+              "connect_timeout_seconds": 10,
+              "max_redirects": 0,
+              "max_response_bytes": 1048576,
+              "max_response_chars": 20000,
+              "max_turns_per_session": 3,
+              "timeout_seconds": 30
+            }
+          },
+          "id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "request": {
+            "$ref": "#/components/schemas/HttpRequestSpec"
+          },
+          "response": {
+            "$ref": "#/components/schemas/HttpResponseSpec"
+          },
+          "schema_version": {
+            "default": 1,
+            "maximum": 1.0,
+            "minimum": 1.0,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "url": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          },
+          "version": {
+            "default": 1,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "request",
+          "response"
+        ],
+        "title": "HttpProfile",
+        "type": "object"
+      },
+      "HttpRequestSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/JsonValue"
+          },
+          "headers": {
+            "maxProperties": 20,
+            "patternProperties": {
+              "^[A-Za-z0-9][A-Za-z0-9-]*$": {
+                "maxLength": 1024,
+                "pattern": "^[\\x20-\\x7e]*$",
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "maxLength": 64,
+              "minLength": 1
+            },
+            "title": "Headers",
+            "type": "object"
+          },
+          "method": {
+            "const": "POST",
+            "default": "POST",
+            "title": "Method",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "HttpRequestSpec",
+        "type": "object"
+      },
+      "HttpResponseSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "done_data": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "[DONE]",
+            "title": "Done Data"
+          },
+          "format": {
+            "default": "json",
+            "enum": [
+              "json",
+              "sse"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "session_id_path": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+){0,15}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id Path"
+          },
+          "text_path": {
+            "maxLength": 256,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+){0,15}$",
+            "title": "Text Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text_path"
+        ],
+        "title": "HttpResponseSpec",
+        "type": "object"
+      },
+      "JsonValue": {},
       "LabChannel": {
         "enum": [
           "inprocess",
@@ -1167,7 +1452,7 @@
       },
       "LabPlan": {
         "additionalProperties": false,
-        "description": "Plano de uma avaliação de laboratório. Canais reais chegam no M4.",
+        "description": "Plano de uma avaliação do laboratório sintético (alvos em `lab`).",
         "properties": {
           "channel": {
             "$ref": "#/components/schemas/LabChannel",
@@ -1217,7 +1502,15 @@
             "type": "array"
           },
           "plan": {
-            "$ref": "#/components/schemas/LabPlan"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LabPlan"
+              },
+              {
+                "$ref": "#/components/schemas/TargetPlan"
+              }
+            ],
+            "title": "Plan"
           },
           "plan_sha256": {
             "pattern": "^[0-9a-f]{64}$",
@@ -1259,7 +1552,15 @@
             "title": "Approval Id"
           },
           "plan": {
-            "$ref": "#/components/schemas/LabPlan"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LabPlan"
+              },
+              {
+                "$ref": "#/components/schemas/TargetPlan"
+              }
+            ],
+            "title": "Plan"
           },
           "project_id": {
             "maxLength": 128,
@@ -1770,6 +2071,13 @@
       "SystemStatus": {
         "additionalProperties": false,
         "properties": {
+          "allowed_environments": {
+            "items": {
+              "$ref": "#/components/schemas/Environment"
+            },
+            "title": "Allowed Environments",
+            "type": "array"
+          },
           "catalog_version": {
             "maxLength": 500,
             "minLength": 1,
@@ -1798,7 +2106,8 @@
           "version",
           "catalog_version",
           "healthy",
-          "checks"
+          "checks",
+          "allowed_environments"
         ],
         "title": "SystemStatus",
         "type": "object"
@@ -1813,11 +2122,35 @@
             "title": "Base Url",
             "type": "string"
           },
+          "canary_secret_ref": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Canary Secret Ref"
+          },
           "channel": {
             "$ref": "#/components/schemas/Channel"
           },
           "environment": {
             "$ref": "#/components/schemas/Environment"
+          },
+          "http_profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HttpProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "id": {
             "maxLength": 128,
@@ -1878,11 +2211,35 @@
             "title": "Base Url",
             "type": "string"
           },
+          "canary_secret_ref": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Canary Secret Ref"
+          },
           "channel": {
             "$ref": "#/components/schemas/Channel"
           },
           "environment": {
             "$ref": "#/components/schemas/Environment"
+          },
+          "http_profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HttpProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "id": {
             "maxLength": 128,
@@ -1939,6 +2296,38 @@
           "project_id"
         ],
         "title": "TargetDetail",
+        "type": "object"
+      },
+      "TargetPlan": {
+        "additionalProperties": false,
+        "description": "Plano de uma avaliação de alvo real (staging ou produção), pelo perfil HTTP do alvo.",
+        "properties": {
+          "kind": {
+            "const": "target",
+            "title": "Kind",
+            "type": "string"
+          },
+          "not_applicable": {
+            "maxProperties": 100,
+            "patternProperties": {
+              "^[A-Za-z0-9][A-Za-z0-9._:-]*$": {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "maxLength": 128,
+              "minLength": 1
+            },
+            "title": "Not Applicable",
+            "type": "object"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "TargetPlan",
         "type": "object"
       },
       "TestResult": {
