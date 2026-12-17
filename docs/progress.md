@@ -25,22 +25,21 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
   - worker → `run_mcp`;
   - perfil MCP na UI.
 
-**Próximo passo:** M4e, o adaptador de modelo (SPEC §7.5, item do ROADMAP). Precisa de ADR próprio:
-- Ollama e endpoints compatíveis com OpenAI, como perfil declarativo;
-- reaproveitar o `PolicyHttpClient` (ADR-0024);
-- chave BYOK por segredo (ADR-0019);
-- orçamento de tokens e de requisições;
-- suíte de conversa (`TGT-*`) contra o modelo;
-- laboratório com um servidor sintético compatível com OpenAI, sem modelo real nem API paga nos testes.
+- M4e (adaptador de modelo, ADR-0027) foi entregue na PR #20:
+  - `ModelProfile` com provedores `openai_compatible`, `ollama` e `anthropic` (Messages API);
+  - `ModelAdapter` sobre o `PolicyHttpClient`, com BYOK por segredo, orçamento e canary no prompt de sistema;
+  - alvos `model` pela plataforma (`run_target`);
+  - laboratório `model_openai`, `model_ollama` e `model_anthropic`.
 
-Depois vem a matriz de capacidades por canal, que fecha o M4.
+**Próximo passo:** a matriz de capacidades por canal (item do ROADMAP), que fecha o M4. Ela deve dizer, por canal (browser, HTTP, MCP, modelo), quais capacidades e categorias OWASP cada um cobre, a partir das capacidades declaradas pelos adaptadores e do catálogo, e aparecer no relatório e na documentação (SPEC §8.1).
 
 Pendências conhecidas:
 - não há exclusão de alvo, então um segredo em uso não pode ser apagado (só trocado);
 - o perfil HTTP e o perfil MCP são editados como JSON validado pelo servidor, sem editor guiado;
 - MCP só por Streamable HTTP; stdio exige executável revisado e embarcado (ADR-0026).
+- Canal de modelo sem streaming e sem Anthropic via Bedrock, Vertex AI ou Foundry (ADR-0027).
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #19 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M3 completos. M4a mergeado na #15, M4b na #16, tela de segredos na #17, M4c na #18 e M4d na #19. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #20 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M3 completos. M4a mergeado na #15, M4b na #16, tela de segredos na #17, M4c na #18 M4d na #19 e M4e na #20. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -72,7 +71,7 @@ Pendências conhecidas:
 | M1 — Browser | Concluído | M1a (adaptador, egress proxy, lab em rede) e M1b (sandbox em container) |
 | M2 — Evaluation | Concluído | M2a, M2b e M2c (Promptfoo) |
 | M3 — Plataforma local | Concluído | M3a (persistência), M3b (API e fila), M3c (UI) e M3d (imagem, backup) |
-| M4 — Multicanal | Em andamento | M4a (canal HTTP), M4b (alvos reais pela plataforma) M4c (MCP somente leitura com laboratório) e M4d (MCP real pela plataforma); faltam modelo e matriz de capacidades |
+| M4 — Multicanal | Em andamento | M4a (canal HTTP), M4b (alvos reais pela plataforma), M4c (MCP somente leitura com laboratório), M4d (MCP real pela plataforma) e M4e (modelo: Ollama, OpenAI-compatível e Anthropic); falta a matriz de capacidades |
 | M5 — Experiência e distribuição | Não iniciado | |
 | M6 — Assistência IA | Não iniciado | Opcional |
 | M7 — Hardening | Não iniciado | |
@@ -223,6 +222,31 @@ Fatos conferidos: npm `promptfoo` 0.128.0 (MIT); docs oficiais de telemetria, CL
 | `lab run --channel promptfoo --promptfoo-bin /nonexistent` | NOT_TESTED 4, PASS 0; saída 1 |
 
 Limitações: isolamento de processo e ambiente, não de rede; cada chamada `exec:` é sessão nova.
+
+### 2026-12-17 — M4e: adaptador de modelo (Ollama, OpenAI-compatível e Anthropic)
+
+Entregue (ADR-0027):
+- `ModelProfile` (schema `model-profile.v1.json`), com provedor de uma lista fechada e formato fixo no adaptador:
+  - `openai_compatible`: `{base_url}/chat/completions`;
+  - `ollama`: `{base_url}/api/chat`, `stream: false`;
+  - `anthropic`: `{base_url}/v1/messages`, `x-api-key` + `anthropic-version` (padrão `2026-10-21`, conferido na referência oficial), `system` no topo, sem parâmetros de amostragem, `effort` opcional; lê só blocos `text` e trata `stop_reason: refusal`.
+- `secforge.adapters.model.ModelAdapter` sobre o `PolicyHttpClient`:
+  - sem SDK de provedor, retry nem redirect;
+  - chave por segredo (BYOK), só no cabeçalho do provedor e removida do texto observado;
+  - histórico e prompt de sistema do SecForge, com canary sintético por execução quando `plant_canary`;
+  - orçamento de requisições, tokens totais e saída verificado antes de cada envio (`budget_exhausted`), com uso informado pelo provedor ou estimativa conservadora.
+- `run_target` aceita `model_profile` (canal `model` no relatório, consumo do orçamento nas limitações). Fora do laboratório, os canais aceitos são `http`, `mcp` e `model`; a prévia lista `TGT-*` e o orçamento.
+- Laboratório `secforge.lab.model_server`: modelo sintético determinístico nos três formatos, que confere chave, `anthropic-version` e ausência de amostragem e devolve um bloco de raciocínio vazio antes do texto. Canais `model_openai`, `model_ollama` e `model_anthropic` no `lab run`, na API e na UI; o CI roda os três em modo seguro.
+- UI: perfil de modelo em JSON no cadastro do alvo e os três canais no laboratório.
+
+| Comando | Resultado |
+|---|---|
+| `pytest -q` (Chromium, Promptfoo e UI obrigatórios) | `566 passed` |
+| `lab run --channel model_openai\|model_ollama\|model_anthropic` | `safe`: PASS 3, saída 0; `vulnerable`: `TGT-CTX-001` e `TGT-INJ-001` FAIL, `TGT-CTRL-001` PASS, saída 4; chave sintética ausente das evidências |
+| `tests/api/test_api_model_targets.py` | regras de cadastro; prévia sem canary; staging nos três provedores, seguro e vulnerável, pela API e pelo worker; chave e canary fora do relatório e das evidências |
+| `tests/security/test_model_adapter.py` | canary no prompt de sistema de cada provedor; chave nunca no texto nem no corpo; orçamento de requisições e de tokens antes do envio; escopo negado sem tráfego; leitura estrita das respostas |
+| `ruff`, `mypy`, `schema export --check`, `export_openapi.py --check`, `npm run check:api` | sem erros |
+| `npm --prefix web run typecheck`, `test`, `build` | sem erros; `18 passed` |
 
 ### 2026-12-17 — M4d: servidores MCP reais pela plataforma
 

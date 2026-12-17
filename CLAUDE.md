@@ -12,7 +12,7 @@ Plataforma open source (Apache-2.0) de avaliação de segurança de aplicações
 
 ## Estado
 
-Fase atual: M0 a M3 concluídos; M4 (multicanal) em andamento: canal HTTP (M4a), alvos reais pela plataforma com opt-in (M4b) adaptador MCP somente leitura com laboratório (M4c) e servidores MCP reais pela plataforma (M4d) prontos. Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
+Fase atual: M0 a M3 concluídos; M4 (multicanal) em andamento: canal HTTP (M4a), alvos reais pela plataforma com opt-in (M4b) adaptador MCP somente leitura com laboratório (M4c), servidores MCP reais pela plataforma (M4d) e adaptador de modelo para Ollama, OpenAI-compatível e Anthropic (M4e) prontos. Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
 
 ## Fluxo de trabalho
 
@@ -59,6 +59,7 @@ uv run secforge-ai lab run --mode vulnerable --output-dir reports/lab   # sai co
 uv run secforge-ai lab run --channel browser --mode safe              # via Chromium + egress proxy
 uv run secforge-ai lab run --channel http_sse --mode vulnerable       # API do lab (JSON: http; SSE: http_sse)
 uv run secforge-ai lab run --channel mcp --mode vulnerable            # suíte MCP no servidor sintético (extra mcp)
+uv run secforge-ai lab run --channel model_anthropic --mode vulnerable  # suíte TGT-* no modelo sintético (também model_openai, model_ollama)
 uv run secforge-ai lab serve --mode vulnerable --port 8080            # chat em 127.0.0.1 para inspeção
 npm install --prefix ~/.cache/secforge-promptfoo promptfoo@0.128.0   # engine opcional (Node 24+)
 SECFORGE_PROMPTFOO_BIN=~/.cache/secforge-promptfoo/node_modules/.bin/promptfoo uv run secforge-ai lab run --channel promptfoo

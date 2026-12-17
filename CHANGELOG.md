@@ -4,6 +4,17 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado (M4e)
+
+- Adaptador de modelo (ADR-0027) sobre o `PolicyHttpClient`, sem SDK de provedor:
+  - `ModelProfile` declarativo (schema `model-profile.v1.json`) com provedores `openai_compatible`, `ollama` e `anthropic` (Messages API, `x-api-key` e `anthropic-version`; lê só blocos `text` e trata `refusal`);
+  - chave por referência de segredo (BYOK), só no cabeçalho do provedor e removida do texto observado;
+  - orçamento de requisições, tokens totais e tokens de saída, verificado antes de cada envio (`budget_exhausted`);
+  - prompt de sistema do SecForge com canary sintético por execução (`plant_canary`).
+- Alvos `model` pela plataforma: `model_profile` no alvo, prévia com a suíte `TGT-*` e o orçamento, execução pelo worker. Fora do laboratório, os canais aceitos são `http`, `mcp` e `model`.
+- Laboratório de modelo sintético nos três formatos: `lab run --channel model_openai|model_ollama|model_anthropic`, também pela API e pela UI.
+- UI: perfil de modelo em JSON no cadastro do alvo.
+
 ### Adicionado (M4d)
 
 - Servidores MCP reais pela plataforma (adendo ao ADR-0026):

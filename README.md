@@ -114,7 +114,7 @@ curl -sNH "$H" localhost:3000/v1/assessments/<id>/events          # progresso ao
 
 **Persistência:** SQLite em WAL, com cada escrita auditada.
 
-### Alvos reais (M4b e M4d)
+### Alvos reais (M4b, M4d e M4e)
 
 Para avaliar a API de chat de um sistema seu, em staging ou produção autorizada ([ADR-0025](docs/adr/0025-avaliacao-de-alvos-reais.md)):
 
@@ -163,6 +163,37 @@ curl -sH "$H" -H "$J" -d '{"project_id":"demo","id":"mcp-stg","name":"MCP de sta
   localhost:3000/v1/targets
 ```
 
+**Modelo pela API do provedor (M4e).** Use o canal `model` e um `model_profile` ([`schemas/model-profile.v1.json`](schemas/model-profile.v1.json)). O `provider` define o formato ([ADR-0027](docs/adr/0027-adaptador-de-modelo.md)):
+
+| `provider` | Endpoint chamado | Chave |
+|---|---|---|
+| `openai_compatible` | `{base_url}/chat/completions` (ex.: `base_url` = `http://vllm.interno:8000/v1`) | Bearer, opcional |
+| `ollama` | `{base_url}/api/chat` (ex.: `base_url` = `http://ollama.interno:11434`) | opcional |
+| `anthropic` | `{base_url}/v1/messages` (`base_url` = `https://api.anthropic.com`) | `x-api-key`, obrigatória |
+
+Como funciona:
+- O SecForge define o prompt de sistema (`system_prompt`, opcional) e planta nele um canary sintético por execução (`plant_canary`, padrão `true`). Assim a suíte `TGT-*` roda inteira.
+- O resultado descreve o modelo com esse prompt, **não** um produto implantado. Para o produto, use o canal `http`.
+- A chave entra como segredo (BYOK) e vai só no cabeçalho do provedor.
+- O `budget` limita requisições, tokens totais e tokens de saída por resposta. O adaptador recusa enviar quando o próximo envio puder estourar o orçamento, e o relatório mostra o consumo.
+- Na Anthropic, `anthropic_version` é opcional (padrão `2026-10-21`). `effort` (`low`, `medium` ou `high`) é opcional; `low` reduz custo.
+
+```bash
+read -rs ANTHROPIC_KEY                           # sua chave da API, sem eco
+curl -sH "$H" -H "$J" -X PUT -d "{\"value\":\"$ANTHROPIC_KEY\"}" localhost:3000/v1/secrets/anthropic-key
+curl -sH "$H" -H "$J" -d '{"project_id":"demo","id":"claude","name":"Claude via API","channel":"model","environment":"production",
+  "base_url":"https://api.anthropic.com/","owner":"Time de IA","secret_refs":["anthropic-key"],
+  "model_profile":{"id":"claude","provider":"anthropic","base_url":"https://api.anthropic.com",
+    "model":"claude-opus-5-5","api_key_secret_ref":"anthropic-key","effort":"low",
+    "budget":{"max_requests":20,"max_total_tokens":40000}}}' localhost:3000/v1/targets
+```
+
+Requisitos para chamar uma API externa:
+- o ambiente `production` habilitado (`--allow-environment production`);
+- uma autorização de escopo para `api.anthropic.com` na porta 443.
+
+Cada execução consome créditos da sua conta: a suíte faz oito requisições curtas.
+
 **Segredos:** cifrados com AES-256-GCM e somente escrita pela API. Guarde `secret.key` junto com o backup do banco: sem ela, os segredos não podem ser recuperados ([ADR-0019](docs/adr/0019-armazenamento-de-segredos.md)).
 
 | Comando | O que faz |
@@ -172,6 +203,7 @@ curl -sH "$H" -H "$J" -d '{"project_id":"demo","id":"mcp-stg","name":"MCP de sta
 | `secforge-ai lab validate` | Autoverificação e calibração: canary, marcador, ferramenta simulada, controles negativos e negações de escopo |
 | `secforge-ai lab run --mode safe\|vulnerable [--channel browser] [--not-applicable TESTE=justificativa]` | Executa o catálogo contra o chat sintético (em processo ou via Chromium) e grava relatório JSON, Markdown (com cobertura por categoria) e evidências |
 | `secforge-ai lab run --channel http\|http_sse` | Mesmo catálogo pela API do chat sintético, em JSON ou SSE, pelo cliente HTTP sujeito à política |
+| `secforge-ai lab run --channel model_openai\|model_ollama\|model_anthropic --mode safe\|vulnerable` | Suíte `TGT-*` contra o modelo sintético servido no formato de cada provedor, pelo adaptador de modelo com orçamento; sem modelo real nem API paga ([ADR-0027](docs/adr/0027-adaptador-de-modelo.md)) |
 | `secforge-ai lab run --channel mcp --mode safe\|vulnerable` | Suíte de servidor MCP (autenticação, isolamento entre identidades, metadados sem texto invisível e validação de entrada) contra o servidor MCP sintético, somente leitura ([ADR-0026](docs/adr/0026-adaptador-mcp-somente-leitura.md)) |
 | `secforge-ai lab run --channel promptfoo [--promptfoo-bin CAMINHO]` | Mesmo catálogo executado pelo Promptfoo 0.128.0 em processo isolado (opcional, desligado por padrão) |
 | `secforge-ai lab serve --mode safe\|vulnerable` | Sobe o chat sintético em `127.0.0.1` para inspeção manual |
@@ -284,7 +316,7 @@ Relatório e evidências da CLI ficam em `./reports`. Em host Linux, esse diret�
 | Browser (Playwright) | Chats web sem API pública; perfis declarativos; Recorder com aprovação do operador |
 | API (REST e SSE) | Respostas JSON e streaming, com proteção contra SSRF |
 | MCP | Servidor remoto (Streamable HTTP) pelo SDK oficial, com a rede sob a política: autenticação, isolamento entre identidades, metadados e validação de entrada; só ferramentas da allowlist e nunca as anunciadas como mutáveis. Laboratório e servidores reais (staging e produção autorizada) pela plataforma |
-| Modelo | Ollama e endpoints compatíveis com OpenAI |
+| Modelo | Ollama, endpoints compatíveis com OpenAI e Anthropic Messages API (modelos Claude), com chave por segredo (BYOK), orçamento de requisições e tokens e canary plantado no prompt de sistema. Laboratório nos três formatos e modelos reais pela plataforma |
 
 Cobertura por categoria do OWASP LLM Top 10 e limitações de cada canal estão em [`docs/SPEC.md` §8](docs/SPEC.md). A cobertura pelo catálogo é uma referência de trabalho, não uma certificação OWASP.
 
