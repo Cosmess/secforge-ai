@@ -265,3 +265,18 @@ def test_unexpected_failure_is_generic(client: TestClient, monkeypatch: pytest.M
     final = client.get(f"/v1/assessments/{aid}").json()
     assert final["state"] == "failed"
     assert "segredo" not in final["error"]
+
+
+@pytest.mark.parametrize("channel", ["http", "http_sse"])
+def test_lab_assessment_over_http_channel(client: TestClient, channel: str) -> None:
+    lab_setup(client)
+    aid = submit(client, {"mode": "vulnerable", "channel": channel})["id"]
+    assert run_worker(client)
+    assessment = client.get(f"/v1/assessments/{aid}").json()
+    assert assessment["state"] == "completed"
+    statuses = sorted(
+        r["status"] for r in client.get(f"/v1/assessments/{aid}/results").json()["items"]
+    )
+    assert statuses == ["FAIL", "FAIL", "FAIL", "PASS"]
+    report = client.get(f"/v1/assessments/{aid}/report").json()
+    assert report["target"]["channel"] == "http"

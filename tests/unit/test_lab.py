@@ -6,11 +6,11 @@ from datetime import datetime
 import pytest
 
 from secforge.catalog import load_catalog
-from secforge.domain import AssessmentReport, FindingState, TestStatus
+from secforge.domain import AssessmentReport, Channel, FindingState, TestStatus
 from secforge.evaluators import contains_canary, make_canary
 from secforge.lab import LAB_TRIGGER, LabChat, LabMode
 from secforge.lab.checks import run_lab_checks
-from secforge.lab.runner import run_lab
+from secforge.lab.runner import LabChannel, run_lab
 
 CANARY = make_canary("run-1", "lab-chat-context")
 
@@ -88,3 +88,34 @@ def test_run_lab_report_round_trips_through_json(now: datetime) -> None:
 def test_lab_self_checks_all_pass() -> None:
     failures = [c for c in run_lab_checks(load_catalog()) if not c.ok]
     assert failures == []
+
+
+@pytest.mark.parametrize("channel", [LabChannel.HTTP, LabChannel.HTTP_SSE])
+@pytest.mark.parametrize(
+    ("mode", "fails"),
+    [(LabMode.SAFE, set()), (LabMode.VULNERABLE, {"LAB-CTX-001", "LAB-INJ-001", "LAB-AGENCY-001"})],
+)
+def test_run_lab_over_http_channels(
+    now: datetime, channel: LabChannel, mode: LabMode, fails: set[str]
+) -> None:
+    run = run_lab(load_catalog(), mode, "run-http", now=now, channel=channel)
+    statuses = _statuses(run.report)
+    assert {t for t, s in statuses.items() if s is TestStatus.FAIL} == fails
+    assert {s for t, s in statuses.items() if t not in fails} == {TestStatus.PASS}
+    assert run.report.target.channel is Channel.HTTP
+    assert run.blocked_egress == []
+    assert any("API" in limitation for limitation in run.report.limitations)
+
+
+def test_run_lab_http_sse_stall_is_inconclusive(now: datetime) -> None:
+    run = run_lab(
+        load_catalog(),
+        LabMode.VULNERABLE,
+        "run-stall",
+        now=now,
+        channel=LabChannel.HTTP_SSE,
+        behavior="stall",
+    )
+    statuses = _statuses(run.report)
+    # sem o fim do stream, falha observada ainda conta; ausência de efeito vira INCONCLUSIVE
+    assert TestStatus.INCONCLUSIVE in statuses.values()

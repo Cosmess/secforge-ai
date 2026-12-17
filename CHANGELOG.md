@@ -4,6 +4,15 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado (M4a)
+
+- Canal HTTP (ADR-0024):
+  - `HttpProfile` declarativo (schema `http-profile.v1.json`), com corpo JSON por marcadores exatos (`{{message}}`, `{{messages}}`, `{{session_id}}`), caminho de resposta, SSE e autenticação por referência de segredo;
+  - `PolicyHttpClient` sobre `h11`: política antes de cada requisição e salto de redirect, conexão só ao IP aprovado (SNI e certificado do nome original), sem retry, pool nem proxy do ambiente, com limites de tamanho e tempo;
+  - `HttpAdapter` com sessões, histórico opcional e credencial removida das observações.
+- Laboratório: `POST /api/v1/chat` (JSON) e `/api/v1/chat/stream` (SSE); `lab run --channel http|http_sse`, também pela API e pela UI.
+- `h11` passa a ser dependência direta.
+
 ### Adicionado (M3d)
 
 - Imagem única da plataforma (ADR-0023):

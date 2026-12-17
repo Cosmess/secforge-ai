@@ -1150,6 +1150,8 @@
         "enum": [
           "inprocess",
           "browser",
+          "http",
+          "http_sse",
           "promptfoo"
         ],
         "title": "LabChannel",
