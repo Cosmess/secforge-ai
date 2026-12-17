@@ -4,6 +4,15 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado (UI de segredos)
+
+- Tela **Segredos**: cadastrar, trocar valor e apagar, com os alvos que usam cada segredo. O valor é só de escrita e some da tela após o envio.
+- `SecretInfo.used_by`; `DELETE /v1/secrets/{ref}` recusa (409) segredo em uso por algum alvo.
+
+### Corrigido
+
+- `PUT /v1/secrets/{ref}` com nome inválido respondia 500; agora responde 422.
+
 ### Adicionado (M4b)
 
 - Avaliação de alvos reais pela plataforma (ADR-0025):
