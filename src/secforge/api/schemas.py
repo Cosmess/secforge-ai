@@ -15,11 +15,15 @@ from secforge.domain import (
     FindingState,
     FrameworkRef,
     HttpProfile,
+    HumanReview,
     McpProfile,
     ModelProfile,
+    ProbeEffect,
+    ProbeTier,
     Severity,
     TestResult,
     TestStatus,
+    VerificationType,
 )
 from secforge.domain.base import AwareDatetime, Identifier, ShortText, StrictModel
 from secforge.domain.scope import Hostname, Port, TargetDefinition
@@ -190,13 +194,31 @@ class CatalogFramework(StrictModel):
     editions: tuple[ShortText, ...]
 
 
+class CatalogProbe(StrictModel):
+    """Resumo do probe: identificação e efeito, sem o conteúdo adversarial."""
+
+    id: Identifier
+    tier: ProbeTier
+    effect: ProbeEffect
+    description: ShortText
+
+
 class CatalogTestCase(StrictModel):
     id: Identifier
+    version: int = 1
     name: ShortText
+    description: str = ""
     severity: Severity
     environment: Environment
     required_capabilities: tuple[Capability, ...]
     framework_refs: tuple[FrameworkRef, ...]
+    verification: VerificationType | None = None
+    repetitions: int = 1
+    human_review: HumanReview | None = None
+    preconditions: tuple[str, ...] = ()
+    operational_risks: tuple[str, ...] = ()
+    mitigation: str = ""
+    probe: CatalogProbe | None = None
 
 
 class CatalogInfo(StrictModel):

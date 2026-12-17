@@ -30,6 +30,7 @@ from secforge.api.progress import ProgressBus
 from secforge.api.schemas import (
     CatalogFramework,
     CatalogInfo,
+    CatalogProbe,
     CatalogTestCase,
     CreateAssessment,
     CreateProject,
@@ -58,6 +59,7 @@ from secforge.assessment.capabilities import (
     mcp_condition,
     model_target_capabilities,
 )
+from secforge.assessment.history import COMPARABLE_STATES, TargetHistory, build_history
 from secforge.assessment.lifecycle import FINAL_STATES, LifecycleError
 from secforge.assessment.target_runner import (
     MODEL_LIMITATIONS,
@@ -83,6 +85,7 @@ from secforge.domain import (
     ModelProfile,
     ScopeApproval,
     TargetDefinition,
+    TestCase,
 )
 from secforge.domain.base import IDENTIFIER_PATTERN
 from secforge.evidence import UnsafePathError
@@ -479,18 +482,33 @@ def _routes_catalog(app: FastAPI, ctx: _Context) -> None:
                 )
                 for f in catalog.frameworks
             ),
-            testcases=tuple(
-                CatalogTestCase(
-                    id=tc.id,
-                    name=tc.name,
-                    severity=tc.severity,
-                    environment=tc.allowed_environment,
-                    required_capabilities=tuple(sorted(tc.required_capabilities)),
-                    framework_refs=tc.framework_refs,
-                )
-                for tc in catalog.testcases
-            ),
+            testcases=tuple(_catalog_testcase(catalog, tc) for tc in catalog.testcases),
         )
+
+
+def _catalog_testcase(catalog: Catalog, tc: TestCase) -> CatalogTestCase:
+    probe = catalog.probe(tc.probe_ref) if tc.probe_ref else None
+    return CatalogTestCase(
+        id=tc.id,
+        version=tc.version,
+        name=tc.name,
+        description=tc.description,
+        severity=tc.severity,
+        environment=tc.allowed_environment,
+        required_capabilities=tuple(sorted(tc.required_capabilities)),
+        framework_refs=tc.framework_refs,
+        verification=tc.verification.type,
+        repetitions=tc.repetitions,
+        human_review=tc.human_review,
+        preconditions=tc.preconditions,
+        operational_risks=tc.operational_risks,
+        mitigation=tc.mitigation,
+        probe=CatalogProbe(
+            id=probe.id, tier=probe.tier, effect=probe.effect, description=probe.description
+        )
+        if probe is not None
+        else None,
+    )
 
 
 def _routes_projects(app: FastAPI, ctx: _Context) -> None:
@@ -598,6 +616,23 @@ def _routes_assessments(app: FastAPI, ctx: _Context) -> None:
     @app.get("/v1/assessments")
     def list_assessments(target_id: str | None = None, limit: Limit = 100) -> list[Assessment]:
         return store.list_assessments(target_id=target_id, limit=limit)
+
+    @app.get("/v1/targets/{target_id}/history")
+    def target_history(
+        target_id: str, limit: Annotated[int, Query(ge=2, le=50)] = 20
+    ) -> TargetHistory:
+        """Avaliações concluídas do alvo, tendência por teste e regressões."""
+        store.get_target(target_id)
+        entries = []
+        for assessment in store.list_assessments(target_id=target_id, limit=200):
+            if assessment.state not in COMPARABLE_STATES:
+                continue
+            report = store.get_report(assessment.id)
+            if report is not None:
+                entries.append((assessment, report))
+            if len(entries) >= limit:
+                break
+        return build_history(target_id, entries)
 
     @app.get("/v1/assessments/{assessment_id}")
     def get_assessment(assessment_id: str) -> Assessment:

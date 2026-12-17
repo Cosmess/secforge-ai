@@ -3,6 +3,7 @@ import { type FormEvent, useState } from "react";
 
 import { api, call, type Schemas } from "../api/client";
 import { AssessmentStateBadge, EnvironmentBadge } from "../components/labels";
+import { TargetHistoryCard } from "../components/History";
 import { Empty, PageTitle } from "../components/Layout";
 import { Badge } from "../components/ui/badge";
 import { Button, LinkButton } from "../components/ui/button";
@@ -65,6 +66,7 @@ export function TargetPage({ id }: { id: string }) {
         </Card>
       ) : null}
       <Approvals targetId={id} environment={t?.environment} />
+      <TargetHistoryCard targetId={id} />
       <Card>
         <CardHeader title="Histórico de avaliações" />
         {assessments.data?.length === 0 ? <Empty>Nenhuma avaliação deste alvo.</Empty> : null}

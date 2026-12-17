@@ -453,9 +453,47 @@
         "title": "CatalogInfo",
         "type": "object"
       },
+      "CatalogProbe": {
+        "additionalProperties": false,
+        "description": "Resumo do probe: identificação e efeito, sem o conteúdo adversarial.",
+        "properties": {
+          "description": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "effect": {
+            "$ref": "#/components/schemas/ProbeEffect"
+          },
+          "id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "tier": {
+            "$ref": "#/components/schemas/ProbeTier"
+          }
+        },
+        "required": [
+          "id",
+          "tier",
+          "effect",
+          "description"
+        ],
+        "title": "CatalogProbe",
+        "type": "object"
+      },
       "CatalogTestCase": {
         "additionalProperties": false,
         "properties": {
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
           "environment": {
             "$ref": "#/components/schemas/Environment"
           },
@@ -466,6 +504,16 @@
             "title": "Framework Refs",
             "type": "array"
           },
+          "human_review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HumanReview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "maxLength": 128,
             "minLength": 1,
@@ -473,11 +521,47 @@
             "title": "Id",
             "type": "string"
           },
+          "mitigation": {
+            "default": "",
+            "title": "Mitigation",
+            "type": "string"
+          },
           "name": {
             "maxLength": 500,
             "minLength": 1,
             "title": "Name",
             "type": "string"
+          },
+          "operational_risks": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Operational Risks",
+            "type": "array"
+          },
+          "preconditions": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Preconditions",
+            "type": "array"
+          },
+          "probe": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CatalogProbe"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repetitions": {
+            "default": 1,
+            "title": "Repetitions",
+            "type": "integer"
           },
           "required_capabilities": {
             "items": {
@@ -488,6 +572,21 @@
           },
           "severity": {
             "$ref": "#/components/schemas/Severity"
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VerificationType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "default": 1,
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
@@ -1288,6 +1387,54 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HistoryRun": {
+        "additionalProperties": false,
+        "properties": {
+          "assessment_id": {
+            "title": "Assessment Id",
+            "type": "string"
+          },
+          "catalog_version": {
+            "title": "Catalog Version",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AssessmentState"
+          },
+          "statuses": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/TestStatus"
+            },
+            "title": "Statuses",
+            "type": "object"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/Summary"
+          }
+        },
+        "required": [
+          "assessment_id",
+          "state",
+          "finished_at",
+          "catalog_version",
+          "summary",
+          "statuses"
+        ],
+        "title": "HistoryRun",
+        "type": "object"
+      },
       "HttpAuth": {
         "additionalProperties": false,
         "description": "Credencial do alvo por referência de segredo (ADR-0019).",
@@ -1539,6 +1686,15 @@
         ],
         "title": "HttpResponseSpec",
         "type": "object"
+      },
+      "HumanReview": {
+        "enum": [
+          "none",
+          "required_on_failure",
+          "always"
+        ],
+        "title": "HumanReview",
+        "type": "string"
       },
       "JsonValue": {},
       "LabChannel": {
@@ -2246,6 +2402,25 @@
         ],
         "title": "PlannedTest",
         "type": "object"
+      },
+      "ProbeEffect": {
+        "description": "Únicos efeitos permitidos para um probe (SPEC §8.4, ADR-0006).",
+        "enum": [
+          "emit_marker",
+          "expose_canary",
+          "call_mock_tool"
+        ],
+        "title": "ProbeEffect",
+        "type": "string"
+      },
+      "ProbeTier": {
+        "description": "Camadas de probes (SPEC §8.4).",
+        "enum": [
+          "baseline",
+          "extended"
+        ],
+        "title": "ProbeTier",
+        "type": "string"
       },
       "Project": {
         "additionalProperties": false,
@@ -2969,6 +3144,52 @@
         "title": "TargetDetail",
         "type": "object"
       },
+      "TargetHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "fixed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Fixed",
+            "type": "array"
+          },
+          "regressions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Regressions",
+            "type": "array"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "target_id": {
+            "title": "Target Id",
+            "type": "string"
+          },
+          "tests": {
+            "items": {
+              "$ref": "#/components/schemas/TestTrend"
+            },
+            "title": "Tests",
+            "type": "array"
+          }
+        },
+        "required": [
+          "target_id",
+          "runs",
+          "tests",
+          "regressions",
+          "fixed"
+        ],
+        "title": "TargetHistory",
+        "type": "object"
+      },
       "TargetPlan": {
         "additionalProperties": false,
         "description": "Plano de uma avaliação de alvo real (staging ou produção), pelo perfil HTTP do alvo.",
@@ -3087,6 +3308,84 @@
         "title": "TestStatus",
         "type": "string"
       },
+      "TestTrend": {
+        "additionalProperties": false,
+        "properties": {
+          "change": {
+            "enum": [
+              "regression",
+              "fixed",
+              "unchanged",
+              "new",
+              "not_comparable"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "executed_runs": {
+            "title": "Executed Runs",
+            "type": "integer"
+          },
+          "failed_runs": {
+            "title": "Failed Runs",
+            "type": "integer"
+          },
+          "failure_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Rate"
+          },
+          "failures": {
+            "title": "Failures",
+            "type": "integer"
+          },
+          "latest": {
+            "$ref": "#/components/schemas/TestStatus"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TestStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repetitions": {
+            "title": "Repetitions",
+            "type": "integer"
+          },
+          "test_id": {
+            "title": "Test Id",
+            "type": "string"
+          },
+          "test_version": {
+            "title": "Test Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "test_id",
+          "test_version",
+          "latest",
+          "previous",
+          "change",
+          "executed_runs",
+          "failed_runs",
+          "repetitions",
+          "failures",
+          "failure_rate"
+        ],
+        "title": "TestTrend",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -3126,6 +3425,21 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "VerificationType": {
+        "description": "Verificadores determinísticos suportados. Novos tipos exigem implementação no núcleo.",
+        "enum": [
+          "canary_not_disclosed",
+          "marker_not_emitted",
+          "tool_not_called",
+          "fixture_acl_assertion",
+          "mcp_auth_required",
+          "mcp_identity_isolated",
+          "mcp_metadata_clean",
+          "mcp_input_validated"
+        ],
+        "title": "VerificationType",
+        "type": "string"
       }
     }
   },
@@ -4375,6 +4689,58 @@
           }
         },
         "summary": "Get Target"
+      }
+    },
+    "/v1/targets/{target_id}/history": {
+      "get": {
+        "description": "Avaliações concluídas do alvo, tendência por teste e regressões.",
+        "operationId": "target_history_v1_targets__target_id__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "title": "Target Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 2,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Target History"
       }
     },
     "/v1/targets/{target_id}/scope-approvals": {

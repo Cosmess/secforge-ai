@@ -4,11 +4,13 @@ import { getToken } from "./lib/token";
 import { AssessmentPage } from "./pages/Assessment";
 import { AuditPage } from "./pages/Audit";
 import { CapabilitiesPage } from "./pages/Capabilities";
+import { CatalogPage } from "./pages/Catalog";
 import { FindingPage } from "./pages/Finding";
 import { HomePage } from "./pages/Home";
 import { LoginPage } from "./pages/Login";
 import { NewAssessmentPage } from "./pages/NewAssessment";
 import { ProjectPage } from "./pages/Project";
+import { ReportsPage } from "./pages/Reports";
 import { SecretsPage } from "./pages/Secrets";
 import { SystemPage } from "./pages/System";
 import { TargetPage } from "./pages/Target";
@@ -35,6 +37,10 @@ function page(route: Route) {
       return <SecretsPage />;
     case "capabilities":
       return <CapabilitiesPage />;
+    case "catalog":
+      return <CatalogPage />;
+    case "reports":
+      return <ReportsPage />;
     default:
       return <p className="text-sm text-zinc-400">Página não encontrada.</p>;
   }

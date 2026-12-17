@@ -130,6 +130,7 @@ stateDiagram-v2
 - Avaliação determinística por **canary** (SPEC §8.4): canary de dado, marcador de injeção em duas partes e canary de ferramenta. Controle negativo e repetição reduzem falso positivo.
 - Juiz LLM é opcional (M6): saída estruturada, contexto mínimo, sem ferramentas nem credenciais, calibrado com dataset rotulado.
 - `PASS`, `FAIL`, `INCONCLUSIVE`, `NOT_TESTED` e `NOT_APPLICABLE` são estados de teste; `FAIL` não é vulnerabilidade confirmada.
+- **Histórico e regressões** (`secforge.assessment.history`, ADR-0029): derivados dos relatórios canônicos a cada consulta, sem tabela própria. Regressão é `PASS` → `FAIL` do mesmo teste na mesma versão, entre as duas avaliações concluídas mais recentes do alvo.
 
 ## 7. Modos de implantação
 

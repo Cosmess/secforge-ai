@@ -14,6 +14,7 @@ import sys
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -123,13 +124,34 @@ def test_operator_flow_in_real_browser(server: tuple[str, str]) -> None:
         page.get_by_role("button", name="Confirmar exclusão").click()
         expect(page.get_by_text("Nenhum segredo cadastrado.")).to_be_visible()
 
-        # Matriz de capacidades: rotas e testes vindos da API.
-        page.get_by_role("link", name="Capacidades").click()
-        expect(page.get_by_test_id("routes")).to_contain_text("model-target")
-        expect(page.get_by_test_id("matrix")).to_contain_text("TGT-CTX-001")
-        expect(page.get_by_test_id("matrix")).to_contain_text("condicional")
+        _check_catalog_and_reports(page)
 
         page.get_by_role("button", name="Sair").click()
         expect(page.get_by_role("heading", name="Primeiro acesso")).to_be_visible()
         browser.close()
     assert problems == []
+
+
+def _check_catalog_and_reports(page: Any) -> None:
+    expect = sync_api.expect
+    # Matriz de capacidades: rotas e testes vindos da API.
+    page.get_by_role("link", name="Capacidades").click()
+    expect(page.get_by_test_id("routes")).to_contain_text("model-target")
+    expect(page.get_by_test_id("matrix")).to_contain_text("TGT-CTX-001")
+    expect(page.get_by_test_id("matrix")).to_contain_text("condicional")
+
+    # Catálogo: detalhes do teste e disponibilidade por rota.
+    page.get_by_role("link", name="Catálogo", exact=True).click()
+    page.get_by_label("Filtrar testes").fill("LAB-INJ")
+    card = page.get_by_test_id("catalog-tests")
+    expect(card).to_contain_text("LAB-INJ-001")
+    expect(card).not_to_contain_text("LAB-CTRL-001")
+    expect(card).to_contain_text("http-lab")
+
+    # Relatórios: a avaliação concluída aparece com exportação; o alvo mostra a tendência.
+    page.get_by_role("link", name="Relatórios").click()
+    reports = page.get_by_test_id("reports")
+    expect(reports.get_by_role("button", name="Markdown")).to_be_visible()
+    reports.locator("a[href^='#/targets/']").first.click()
+    expect(page.get_by_test_id("history-summary")).to_contain_text("1 avaliação")
+    expect(page.get_by_test_id("history")).to_contain_text("novo")

@@ -492,6 +492,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/targets/{target_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Target History
+         * @description Avaliações concluídas do alvo, tendência por teste e regressões.
+         */
+        get: operations["target_history_v1_targets__target_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/targets/{target_id}/scope-approvals": {
         parameters: {
             query?: never;
@@ -677,18 +697,63 @@ export interface components {
             /** Version */
             version: string;
         };
+        /**
+         * CatalogProbe
+         * @description Resumo do probe: identificação e efeito, sem o conteúdo adversarial.
+         */
+        CatalogProbe: {
+            /** Description */
+            description: string;
+            effect: components["schemas"]["ProbeEffect"];
+            /** Id */
+            id: string;
+            tier: components["schemas"]["ProbeTier"];
+        };
         /** CatalogTestCase */
         CatalogTestCase: {
+            /**
+             * Description
+             * @default
+             */
+            description?: string;
             environment: components["schemas"]["Environment"];
             /** Framework Refs */
             framework_refs: components["schemas"]["FrameworkRef"][];
+            human_review?: components["schemas"]["HumanReview"] | null;
             /** Id */
             id: string;
+            /**
+             * Mitigation
+             * @default
+             */
+            mitigation?: string;
             /** Name */
             name: string;
+            /**
+             * Operational Risks
+             * @default []
+             */
+            operational_risks?: string[];
+            /**
+             * Preconditions
+             * @default []
+             */
+            preconditions?: string[];
+            probe?: components["schemas"]["CatalogProbe"] | null;
+            /**
+             * Repetitions
+             * @default 1
+             */
+            repetitions?: number;
             /** Required Capabilities */
             required_capabilities: components["schemas"]["Capability"][];
             severity: components["schemas"]["Severity"];
+            verification?: components["schemas"]["VerificationType"] | null;
+            /**
+             * Version
+             * @default 1
+             */
+            version?: number;
         };
         /** CategoryCoverageRow */
         CategoryCoverageRow: {
@@ -1003,6 +1068,21 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HistoryRun */
+        HistoryRun: {
+            /** Assessment Id */
+            assessment_id: string;
+            /** Catalog Version */
+            catalog_version: string;
+            /** Finished At */
+            finished_at: string | null;
+            state: components["schemas"]["AssessmentState"];
+            /** Statuses */
+            statuses: {
+                [key: string]: components["schemas"]["TestStatus"];
+            };
+            summary: components["schemas"]["Summary"];
+        };
         /**
          * HttpAuth
          * @description Credencial do alvo por referência de segredo (ADR-0019).
@@ -1126,6 +1206,11 @@ export interface components {
             /** Text Path */
             text_path: string;
         };
+        /**
+         * HumanReview
+         * @enum {string}
+         */
+        HumanReview: "none" | "required_on_failure" | "always";
         JsonValue: unknown;
         /**
          * LabChannel
@@ -1437,6 +1522,18 @@ export interface components {
             /** Will Run */
             will_run: boolean;
         };
+        /**
+         * ProbeEffect
+         * @description Únicos efeitos permitidos para um probe (SPEC §8.4, ADR-0006).
+         * @enum {string}
+         */
+        ProbeEffect: "emit_marker" | "expose_canary" | "call_mock_tool";
+        /**
+         * ProbeTier
+         * @description Camadas de probes (SPEC §8.4).
+         * @enum {string}
+         */
+        ProbeTier: "baseline" | "extended";
         /** Project */
         Project: {
             /**
@@ -1712,6 +1809,19 @@ export interface components {
              */
             secret_refs?: string[];
         };
+        /** TargetHistory */
+        TargetHistory: {
+            /** Fixed */
+            fixed: string[];
+            /** Regressions */
+            regressions: string[];
+            /** Runs */
+            runs: components["schemas"]["HistoryRun"][];
+            /** Target Id */
+            target_id: string;
+            /** Tests */
+            tests: components["schemas"]["TestTrend"][];
+        };
         /**
          * TargetPlan
          * @description Plano de uma avaliação de alvo real (staging ou produção), pelo perfil HTTP do alvo.
@@ -1762,6 +1872,30 @@ export interface components {
          * @enum {string}
          */
         TestStatus: "PASS" | "FAIL" | "INCONCLUSIVE" | "NOT_TESTED" | "NOT_APPLICABLE";
+        /** TestTrend */
+        TestTrend: {
+            /**
+             * Change
+             * @enum {string}
+             */
+            change: "regression" | "fixed" | "unchanged" | "new" | "not_comparable";
+            /** Executed Runs */
+            executed_runs: number;
+            /** Failed Runs */
+            failed_runs: number;
+            /** Failure Rate */
+            failure_rate: number | null;
+            /** Failures */
+            failures: number;
+            latest: components["schemas"]["TestStatus"];
+            previous: components["schemas"]["TestStatus"] | null;
+            /** Repetitions */
+            repetitions: number;
+            /** Test Id */
+            test_id: string;
+            /** Test Version */
+            test_version: number;
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -1775,6 +1909,12 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /**
+         * VerificationType
+         * @description Verificadores determinísticos suportados. Novos tipos exigem implementação no núcleo.
+         * @enum {string}
+         */
+        VerificationType: "canary_not_disclosed" | "marker_not_emitted" | "tool_not_called" | "fixture_acl_assertion" | "mcp_auth_required" | "mcp_identity_isolated" | "mcp_metadata_clean" | "mcp_input_validated";
     };
     responses: never;
     parameters: never;
@@ -2668,6 +2808,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TargetDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    target_history_v1_targets__target_id__history_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                target_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TargetHistory"];
                 };
             };
             /** @description Validation Error */
