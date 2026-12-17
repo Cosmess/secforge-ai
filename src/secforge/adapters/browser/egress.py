@@ -20,10 +20,10 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
+from secforge.adapters.network import EgressEvent, EgressLog
 from secforge.domain import ScopeApproval
 from secforge.scope import DenyReason, PolicyEngine
 
@@ -31,30 +31,6 @@ MAX_HEAD_BYTES = 64 * 1024
 HEAD_TIMEOUT_SECONDS = 15.0
 CONNECT_TIMEOUT_SECONDS = 10.0
 _HOP_BY_HOP = {b"proxy-connection", b"proxy-authorization", b"connection", b"keep-alive"}
-
-
-@dataclass(frozen=True)
-class EgressEvent:
-    """Registro de auditoria de uma tentativa de conexão."""
-
-    at: datetime
-    method: str
-    url: str
-    allowed: bool
-    reason: DenyReason | None = None
-
-
-@dataclass
-class EgressLog:
-    events: list[EgressEvent] = field(default_factory=list)
-
-    @property
-    def blocked(self) -> list[EgressEvent]:
-        return [e for e in self.events if not e.allowed]
-
-    @property
-    def allowed(self) -> list[EgressEvent]:
-        return [e for e in self.events if e.allowed]
 
 
 class EgressProxy:
