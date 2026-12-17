@@ -12,7 +12,7 @@ Plataforma open source (Apache-2.0) de avaliação de segurança de aplicações
 
 ## Estado
 
-Fase atual: M0 a M3 concluídos; M4 (multicanal) em andamento: canal HTTP pronto (M4a). Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
+Fase atual: M0 a M3 concluídos; M4 (multicanal) em andamento: canal HTTP (M4a) e alvos reais pela plataforma com opt-in (M4b) prontos. Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
 
 ## Fluxo de trabalho
 
@@ -65,6 +65,7 @@ uv run secforge-ai report render reports/lab/report.json
 uv run secforge-ai schema export       # após mudar contratos; um teste confere schemas/
 uv run secforge-ai db upgrade --data-dir data   # cria ou migra o banco local (extra server)
 uv run secforge-ai serve --data-dir data --ui-dir web/dist   # API + UI em 127.0.0.1:3000; token na 1ª vez
+uv run secforge-ai serve --data-dir data --allow-environment staging   # opt-in para alvos reais (ADR-0025)
 npm --prefix web ci && npm --prefix web run build     # build da UI (Node 22.12+)
 npm --prefix web run typecheck && npm --prefix web test   # tipos e testes da UI
 uv run python scripts/export_openapi.py && npm --prefix web run gen:api   # após mudar a API; testes conferem

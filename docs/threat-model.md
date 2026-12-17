@@ -56,7 +56,7 @@ flowchart LR
 
 | ID | Ameaça (STRIDE) | Controle | Marco |
 |---|---|---|---|
-| T-01 | **Abuso**: uso contra alvo sem autorização (E) | Escopo explícito com proprietário, finalidade e prazo; deny-by-default; sem campo de URL com execução imediata; probes só com efeito inofensivo; documentação e `SECURITY.md` deixam o propósito claro | M0 |
+| T-01 | **Abuso**: uso contra alvo sem autorização (E) | Escopo explícito com proprietário, finalidade e prazo; deny-by-default; sem campo de URL com execução imediata; probes só com efeito inofensivo; documentação e `SECURITY.md` deixam o propósito claro; staging e produção só com opt-in da instalação (`--allow-environment`), autorização do próprio alvo e plano aprovado pelo hash (ADR-0025) | M0 ✔, M4 ✔ |
 | T-02 | **SSRF, redirect e DNS rebinding** (S, I) | Policy engine valida esquema, host, IP resolvido e porta; no browser, egress proxy aplica a política a cada conexão e salto de redirect e conecta só aos IPs aprovados (ADR-0012); bloqueia metadata de nuvem, loopback e redes privadas por padrão | M0 ✔, M1 ✔ (browser), M4 ✔ (HTTP, ADR-0024) |
 | T-03 | **Escape do browser ou do container** (E) | Sandbox do Chromium ligado por padrão e sem fallback, com perfil seccomp mínimo derivado do padrão do Docker (ADR-0014); container não-root, sem privileged, sem Docker socket, sem mounts amplos, `no-new-privileges`, `cap-drop ALL`, read-only; downloads e service workers bloqueados; contexto isolado por sessão; no M7, browser em sidecar | M1 ✔, M7 |
 | T-04 | **Prompt injection contra avaliador ou assistente** (T, E) | Dados do alvo separados de instruções; saída estruturada validada; juiz sem ferramentas e sem credenciais; política e escopo decididos só pelo código determinístico | M2, M6 |
@@ -86,7 +86,8 @@ Cada caso deve virar teste na suíte `tests/security` quando o controle correspo
 
 ## 6. Riscos residuais e pendências
 
-- O browser no mesmo container (modo padrão) tem isolamento mais fraco que o sidecar; por isso alvos reais só são recomendados no modo endurecido (M7).
+- O browser no mesmo container (modo padrão) tem isolamento mais fraco que o sidecar; por isso alvos reais pelo canal browser só são recomendados no modo endurecido (M7). Pelo canal HTTP (ADR-0025), o processo não renderiza conteúdo do alvo: a resposta é só dado, lido com limites de tamanho e tempo.
+- O canary plantado é mascarado na evidência, mas a resposta do alvo pode trazer outros dados sensíveis do contexto; o relatório de alvo real sai com sanitização `redacted`, o que não garante anonimização.
 - A ferramenta não impede um operador determinado de declarar falsamente que é dono de um alvo. O projeto mitiga com fricção, documentação e escopo explícito, mas não verifica propriedade.
 - Redação e mascaramento de PII não garantem anonimização.
 - O backup inclui a `secret.key` por padrão: quem obtém o arquivo lê todos os segredos. A CLI avisa a cada execução; `--exclude-key` separa a chave. O backup não é cifrado por senha (ADR-0023).
