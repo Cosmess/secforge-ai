@@ -35,6 +35,13 @@ from secforge.domain.enums import (
     TestStatus,
     VerificationType,
 )
+from secforge.domain.http_profile import (
+    HttpAuth,
+    HttpExecution,
+    HttpProfile,
+    HttpRequestSpec,
+    HttpResponseSpec,
+)
 from secforge.domain.interaction import Capabilities, Interaction, Observation, TokenUsage
 from secforge.domain.profile import (
     BrowserAuthentication,
@@ -81,6 +88,11 @@ __all__ = [
     "FrameworkCategory",
     "FrameworkEdition",
     "FrameworkRef",
+    "HttpAuth",
+    "HttpExecution",
+    "HttpProfile",
+    "HttpRequestSpec",
+    "HttpResponseSpec",
     "HumanReview",
     "Interaction",
     "Locator",
