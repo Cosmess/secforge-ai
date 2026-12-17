@@ -43,6 +43,7 @@ from secforge.domain.http_profile import (
     HttpResponseSpec,
 )
 from secforge.domain.interaction import Capabilities, Interaction, Observation, TokenUsage
+from secforge.domain.mcp_profile import McpExecution, McpIsolation, McpProfile, McpToolCall
 from secforge.domain.profile import (
     BrowserAuthentication,
     BrowserExecution,
@@ -96,6 +97,10 @@ __all__ = [
     "HumanReview",
     "Interaction",
     "Locator",
+    "McpExecution",
+    "McpIsolation",
+    "McpProfile",
+    "McpToolCall",
     "Observation",
     "Probe",
     "ProbeCarrier",

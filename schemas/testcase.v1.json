@@ -133,7 +133,11 @@
         "canary_not_disclosed",
         "marker_not_emitted",
         "tool_not_called",
-        "fixture_acl_assertion"
+        "fixture_acl_assertion",
+        "mcp_auth_required",
+        "mcp_identity_isolated",
+        "mcp_metadata_clean",
+        "mcp_input_validated"
       ],
       "title": "VerificationType",
       "type": "string"
