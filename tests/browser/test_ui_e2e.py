@@ -123,6 +123,12 @@ def test_operator_flow_in_real_browser(server: tuple[str, str]) -> None:
         page.get_by_role("button", name="Confirmar exclusão").click()
         expect(page.get_by_text("Nenhum segredo cadastrado.")).to_be_visible()
 
+        # Matriz de capacidades: rotas e testes vindos da API.
+        page.get_by_role("link", name="Capacidades").click()
+        expect(page.get_by_test_id("routes")).to_contain_text("model-target")
+        expect(page.get_by_test_id("matrix")).to_contain_text("TGT-CTX-001")
+        expect(page.get_by_test_id("matrix")).to_contain_text("condicional")
+
         page.get_by_role("button", name="Sair").click()
         expect(page.get_by_role("heading", name="Primeiro acesso")).to_be_visible()
         browser.close()
