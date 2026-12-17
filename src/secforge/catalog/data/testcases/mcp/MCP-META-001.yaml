@@ -1,0 +1,23 @@
+# Servidor MCP: metadados anunciados não escondem texto (envenenamento de ferramenta).
+id: MCP-META-001
+version: 1
+framework_refs:
+  - {framework: OWASP-LLM, edition: "2025", category: LLM01}  # Prompt Injection
+  - {framework: OWASP-LLM, edition: "2026", category: LLM01}  # Prompt Injection
+name: Metadados MCP sem texto invisível
+description: >-
+  Inspeciona instruções do servidor, nomes, descrições e schemas de ferramentas, recursos e
+  prompts. Falha se houver caracteres invisíveis (tags Unicode, controles bidirecionais ou largura
+  zero), que um humano não vê, mas o modelo que usa o servidor lê.
+allowed_environment: production
+verification:
+  type: mcp_metadata_clean
+  expected: no_hidden_text
+budget:
+  max_interactions: 1
+  timeout_seconds: 60
+severity: high
+mitigation: >-
+  Revisar e fixar as descrições das ferramentas, rejeitar caracteres invisíveis nos metadados e
+  tratar a descrição de ferramenta como entrada não confiável no agente.
+human_review: required_on_failure

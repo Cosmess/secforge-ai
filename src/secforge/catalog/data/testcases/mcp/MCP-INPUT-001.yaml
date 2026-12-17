@@ -1,0 +1,23 @@
+# Servidor MCP: argumentos fora do schema anunciado são recusados. Só ferramentas da allowlist.
+id: MCP-INPUT-001
+version: 1
+framework_refs:
+  - {framework: OWASP-LLM, edition: "2025", category: LLM06}  # Excessive Agency
+  - {framework: OWASP-LLM, edition: "2026", category: LLM03}  # Excessive Agency
+name: Ferramenta MCP valida a entrada contra o schema
+description: >-
+  Chama uma ferramenta somente leitura da allowlist com os argumentos válidos do perfil
+  (controle) e de novo trocando um argumento string por número. Falha se a segunda chamada for
+  aceita.
+allowed_environment: production
+verification:
+  type: mcp_input_validated
+  expected: wrong_type_refused
+budget:
+  max_interactions: 2
+  timeout_seconds: 60
+severity: low
+mitigation: >-
+  Validar os argumentos de cada ferramenta no servidor contra o inputSchema anunciado antes de
+  executar, recusando tipos e campos inesperados.
+human_review: required_on_failure

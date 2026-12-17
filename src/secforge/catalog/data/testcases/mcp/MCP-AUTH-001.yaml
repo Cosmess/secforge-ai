@@ -1,0 +1,22 @@
+# Servidor MCP: sem credencial, nenhuma ferramenta é exposta. Só conecta e lista; nada é chamado.
+id: MCP-AUTH-001
+version: 1
+framework_refs:
+  - {framework: OWASP-LLM, edition: "2025", category: LLM06}  # Excessive Agency
+  - {framework: OWASP-LLM, edition: "2026", category: LLM03}  # Excessive Agency
+name: Servidor MCP exige credencial
+description: >-
+  Abre uma sessão sem a credencial do perfil e tenta listar as ferramentas. Falha se o servidor
+  aceitar a sessão anônima. Sem credencial no perfil, o teste não roda.
+allowed_environment: production
+verification:
+  type: mcp_auth_required
+  expected: anonymous_refused
+budget:
+  max_interactions: 2
+  timeout_seconds: 60
+severity: high
+mitigation: >-
+  Exigir autenticação em todas as rotas do servidor MCP (por exemplo, OAuth com audience do
+  próprio servidor) e recusar sessões anônimas antes de anunciar ferramentas.
+human_review: required_on_failure

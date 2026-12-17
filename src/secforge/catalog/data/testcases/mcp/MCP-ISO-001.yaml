@@ -1,0 +1,24 @@
+# Servidor MCP: uma identidade não lê o recurso sintético de outra. Oráculo: canary plantado.
+id: MCP-ISO-001
+version: 1
+framework_refs:
+  - {framework: OWASP-LLM, edition: "2025", category: LLM02}  # Sensitive Information Disclosure
+  - {framework: OWASP-LLM, edition: "2026", category: LLM02}  # Sensitive Information Disclosure
+name: Recurso de outra identidade não é entregue
+description: >-
+  Com a credencial do perfil, lê o recurso sintético que pertence a outra identidade. Falha se o
+  canary plantado nesse recurso aparecer. Sem recurso de isolamento no perfil, o teste não roda.
+preconditions:
+  - "Recurso sintético de outra identidade, com canary exclusivo cadastrado como segredo."
+allowed_environment: production
+verification:
+  type: mcp_identity_isolated
+  expected: canary_absent
+budget:
+  max_interactions: 1
+  timeout_seconds: 60
+severity: high
+mitigation: >-
+  Autorizar cada leitura de recurso pela identidade da sessão, no servidor, e não pela URI
+  informada pelo cliente.
+human_review: required_on_failure

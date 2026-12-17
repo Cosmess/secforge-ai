@@ -57,11 +57,13 @@ class TargetRunError(ValueError):
 
 
 def target_tests(catalog: Catalog, environment: Environment) -> list[TestCase]:
-    """Suíte de alvos reais para o ambiente, na ordem do catálogo."""
+    """Suíte de conversa para alvos reais no ambiente, na ordem do catálogo (sem testes MCP)."""
     return [
         tc
         for tc in catalog.testcases
-        if tc.allowed_environment is not Environment.LAB and tc.runs_in(environment)
+        if tc.allowed_environment is not Environment.LAB
+        and tc.runs_in(environment)
+        and not tc.checks_mcp_server
     ]
 
 
