@@ -110,6 +110,19 @@ def test_operator_flow_in_real_browser(server: tuple[str, str]) -> None:
         page.get_by_role("button", name="Registrar decisão").click()
         expect(page.get_by_text("“reproduzido no laboratório”")).to_be_visible()
 
+        # Segredos: só escrita; o valor não volta para a página.
+        value = "-".join(("e2e", "valor", "sintetico", "0001"))
+        page.get_by_role("link", name="Segredos").click()
+        page.get_by_label("Nome").fill("e2e-token")
+        page.get_by_label("Valor").fill(value)
+        page.get_by_role("button", name="Cadastrar segredo").click()
+        expect(page.get_by_test_id("secrets")).to_contain_text("e2e-token")
+        expect(page.get_by_label("Valor")).to_have_value("")
+        assert value not in page.content()
+        page.get_by_role("button", name="Apagar").click()
+        page.get_by_role("button", name="Confirmar exclusão").click()
+        expect(page.get_by_text("Nenhum segredo cadastrado.")).to_be_visible()
+
         page.get_by_role("button", name="Sair").click()
         expect(page.get_by_role("heading", name="Primeiro acesso")).to_be_visible()
         browser.close()
