@@ -37,20 +37,21 @@ compose up -d
 wait_healthy "$PROJECT-secforge-1"
 
 echo "== porta só em 127.0.0.1"
-compose port secforge 3000 | grep -q "^127.0.0.1:" || fail "porta publicada fora do loopback"
+[[ "$(compose port secforge 3000)" == 127.0.0.1:* ]] || fail "porta publicada fora do loopback"
 
 echo "== token não aparece nos logs"
-compose logs --no-color secforge | grep -q "token rotate" || fail "sem instrução de token no log"
+[[ "$(compose logs --no-color secforge)" == *"token rotate"* ]] || fail "sem instrução de token no log"
 TOKEN=$(compose exec -T secforge secforge-ai token rotate 2>&1 | sed -n 's/^  \([A-Za-z0-9_-]\{20,\}\)$/\1/p')
 [ -n "$TOKEN" ] || fail "token rotate não devolveu token"
-if compose logs --no-color secforge | grep -qF "$TOKEN"; then fail "token vazou para os logs"; fi
+if [[ "$(compose logs --no-color secforge)" == *"$TOKEN"* ]]; then fail "token vazou para os logs"; fi
 H="Authorization: Bearer $TOKEN"; J="Content-Type: application/json"
 
 echo "== autenticação e UI"
 [ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/v1/projects")" = 401 ] || fail "sem token deveria ser 401"
-curl -sf -H "$H" "$BASE/v1/system" | json 'd["healthy"]' | grep -q True || fail "/v1/system não saudável"
-curl -sfI "$BASE/" | grep -qi "^content-security-policy: default-src 'self'" || fail "UI sem CSP"
-curl -sf "$BASE/" | grep -q '<div id="root">' || fail "UI não servida em /"
+[ "$(curl -sf -H "$H" "$BASE/v1/system" | json 'd["healthy"]')" = True ] || fail "/v1/system não saudável"
+HEADERS=$(curl -sfI "$BASE/" | tr -d '\r' | tr '[:upper:]' '[:lower:]')
+[[ "$HEADERS" == *"content-security-policy: default-src 'self'"* ]] || fail "UI sem CSP"
+[[ "$(curl -sf "$BASE/")" == *'<div id="root">'* ]] || fail "UI não servida em /"
 
 echo "== avaliação de laboratório pela API (canal browser)"
 curl -sf -H "$H" -H "$J" -d '{"id":"smoke","name":"Smoke"}' "$BASE/v1/projects" >/dev/null
@@ -72,7 +73,9 @@ echo "resultados: $COUNTS"
 
 echo "== backup pelo stdout, com o servidor no ar"
 compose exec -T secforge secforge-ai db backup - > "$WORK/backup.tar.gz"
-tar tzf "$WORK/backup.tar.gz" | grep -qx manifest.json || fail "backup sem manifesto"
+# Sem `| grep -q`: com pipefail, o grep fecha o pipe cedo e o GNU tar falha com write error.
+MEMBERS=$(tar tzf "$WORK/backup.tar.gz")
+[[ $'\n'"$MEMBERS"$'\n' == *$'\n'manifest.json$'\n'* ]] || fail "backup sem manifesto"
 
 echo "== restauração num volume novo"
 docker volume create "$RESTORED" >/dev/null
