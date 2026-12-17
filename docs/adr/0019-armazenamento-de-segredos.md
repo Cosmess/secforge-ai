@@ -16,6 +16,7 @@ A plataforma local precisa guardar credenciais de alvos (cookies de teste, token
 4. **A chave nunca é recriada silenciosamente.** Se já existe segredo no banco e a chave sumiu, abrir o banco é erro. Chave com permissão para grupo ou outros é recusada.
 5. **Somente escrita pela API.** O repositório oferece `put_secret`, `delete_secret`, `list_secrets` (só metadados) e `resolve_secret`, que é usado apenas pelo executor no momento da interação. A auditoria registra a referência, nunca o valor.
 6. **Limites:** segredo vazio é recusado e o tamanho máximo é 16 KiB.
+7. **Segredo em uso não é apagado.** `list_secrets` informa `used_by`, os alvos que o referenciam. `delete_secret` recusa (409) enquanto houver algum, para que uma avaliação não descubra no meio da execução que a credencial sumiu. Trocar o valor continua permitido. Na UI, a tela Segredos usa campo de senha e descarta o valor assim que o envio termina.
 
 ## O que protege e o que não protege
 

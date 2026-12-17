@@ -159,7 +159,7 @@ function NewTarget({ projectId }: { projectId: string }) {
                 )}
               </Field>
             </div>
-            <Field label="Segredos referenciados" hint="Nomes separados por vírgula (auth e canary); cadastre os valores com PUT /v1/secrets/{nome}.">
+            <Field label="Segredos referenciados" hint="Nomes separados por vírgula (auth e canary); cadastre os valores na tela Segredos.">
               {(fid) => <Input id={fid} value={secretRefs} onChange={(e) => setSecretRefs(e.target.value)} />}
             </Field>
             <Field label="Segredo do canary plantado" hint="Opcional: habilita o teste de vazamento de contexto.">

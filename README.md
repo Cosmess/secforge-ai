@@ -83,6 +83,7 @@ uv run secforge-ai serve --data-dir data --ui-dir web/dist
 - limitações, cobertura e resultados, com falhas separadas de findings;
 - triagem com justificativa e histórico;
 - evidência como texto puro;
+- segredos (só escrita, com os alvos que usam cada um);
 - auditoria.
 
 Para desenvolver, rode `npm --prefix web run dev`, que encaminha `/v1` para a API em `127.0.0.1:3000`.
@@ -130,7 +131,7 @@ A suíte tem três testes de efeito inofensivo:
 
 O relatório sai redigido, e o canary aparece como `[CANARY-PLANTADO]`.
 
-A UI ainda não tem tela de segredos (M5): cadastre-os pela API. O valor nunca volta em nenhuma resposta.
+Cadastre os segredos na tela **Segredos** ou pela API. O valor nunca volta em nenhuma resposta, e um segredo em uso por algum alvo não pode ser apagado, só ter o valor trocado.
 
 ```bash
 read -rs STG_TOKEN                               # credencial da API de staging, sem eco

@@ -65,3 +65,5 @@ class SecretInfo(StrictModel):
     description: Annotated[str, StringConstraints(max_length=500)] = ""
     created_at: AwareDatetime
     updated_at: AwareDatetime
+    used_by: tuple[Identifier, ...] = ()
+    """Alvos que referenciam o segredo (`secret_refs`); enquanto houver algum, ele não é apagado."""

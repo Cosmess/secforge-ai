@@ -8,6 +8,7 @@ import { HomePage } from "./pages/Home";
 import { LoginPage } from "./pages/Login";
 import { NewAssessmentPage } from "./pages/NewAssessment";
 import { ProjectPage } from "./pages/Project";
+import { SecretsPage } from "./pages/Secrets";
 import { SystemPage } from "./pages/System";
 import { TargetPage } from "./pages/Target";
 
@@ -29,6 +30,8 @@ function page(route: Route) {
       return <AuditPage />;
     case "system":
       return <SystemPage />;
+    case "secrets":
+      return <SecretsPage />;
     default:
       return <p className="text-sm text-zinc-400">Página não encontrada.</p>;
   }

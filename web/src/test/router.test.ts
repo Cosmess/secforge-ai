@@ -5,6 +5,8 @@ describe("parseRoute", () => {
     ["", { name: "home" }],
     ["#/", { name: "home" }],
     ["#/login", { name: "login" }],
+    ["#/secrets", { name: "secrets" }],
+    ["#/secrets/x", { name: "not-found" }],
     ["#/projects/p1", { name: "project", id: "p1" }],
     ["#/targets/lab-chat", { name: "target", id: "lab-chat" }],
     ["#/targets/lab-chat/new", { name: "new-assessment", targetId: "lab-chat" }],

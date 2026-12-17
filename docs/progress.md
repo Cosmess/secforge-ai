@@ -27,12 +27,14 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 Depois vêm o adaptador de modelo (Ollama e endpoints compatíveis com OpenAI) e a matriz de capacidades por canal.
 
+- Depois do M4b, a tela Segredos (PR #17): só escrita, com `used_by`; segredo em uso não é apagado.
+
 Pendências do M4b, para não esquecer:
-- tela de segredos na UI (hoje só pela API, `PUT /v1/secrets/{ref}`), prevista nas telas restantes do M5;
+- não há exclusão de alvo, então um segredo em uso não pode ser apagado (só trocado);
 - editor guiado do perfil HTTP; hoje é JSON validado pelo servidor;
 - só o canal HTTP para alvos reais.
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #16 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M3 completos. M4a mergeado na #15 e M4b na #16. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #17 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M3 completos. M4a mergeado na #15 e M4b na #16. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -215,6 +217,26 @@ Fatos conferidos: npm `promptfoo` 0.128.0 (MIT); docs oficiais de telemetria, CL
 | `lab run --channel promptfoo --promptfoo-bin /nonexistent` | NOT_TESTED 4, PASS 0; saída 1 |
 
 Limitações: isolamento de processo e ambiente, não de rede; cada chamada `exec:` é sessão nova.
+
+### 2026-12-17 — Tela de segredos
+
+Entregue:
+- Página `#/secrets`, com link "Segredos" no menu:
+  - cadastrar e trocar valor, em campo de senha com `autocomplete=new-password`; o valor é descartado do estado ao fim do envio;
+  - listar os metadados com os alvos que usam cada segredo;
+  - apagar com confirmação, desabilitado quando o segredo está em uso.
+- API:
+  - `SecretInfo.used_by`;
+  - `DELETE` responde 409 para segredo em uso;
+  - o `ref` do `PUT` é validado na rota; antes, um nome inválido dava 500.
+- ADR-0019, item 7.
+
+| Comando | Resultado |
+|---|---|
+| `pytest -q` (Chromium, Promptfoo e UI obrigatórios) | `479 passed` |
+| `tests/browser/test_ui_e2e.py` | fluxo real no Chromium: cadastra, confere que o valor não está na página e apaga |
+| `npm --prefix web run typecheck`, `test`, `build`; `check:api` | sem erros; `18 passed`; cliente em dia |
+| `ruff`, `mypy`, `export_openapi.py --check` | sem erros; em dia |
 
 ### 2026-12-17 — M4b: alvos reais pela plataforma
 

@@ -1977,6 +1977,17 @@
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "used_by": {
+            "default": [],
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            "title": "Used By",
+            "type": "array"
           }
         },
         "required": [
@@ -3510,6 +3521,7 @@
     },
     "/v1/secrets/{ref}": {
       "delete": {
+        "description": "Recusado (409) enquanto algum alvo referenciar o segredo.",
         "operationId": "delete_secret_v1_secrets__ref__delete",
         "parameters": [
           {
@@ -3548,6 +3560,9 @@
             "name": "ref",
             "required": true,
             "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
               "title": "Ref",
               "type": "string"
             }

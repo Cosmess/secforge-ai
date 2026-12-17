@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request
+from fastapi import Path as PathParam
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
@@ -70,6 +71,7 @@ from secforge.domain import (
     ScopeApproval,
     TargetDefinition,
 )
+from secforge.domain.base import IDENTIFIER_PATTERN
 from secforge.evidence import UnsafePathError
 from secforge.evidence.storage import contained_path
 from secforge.lab.runner import CHANNEL_LIMITATIONS, LabChannel
@@ -100,6 +102,7 @@ IdempotencyKey = Annotated[
     str, Header(alias="Idempotency-Key", min_length=8, max_length=128, pattern=r"^[\w.:-]+$")
 ]
 Limit = Annotated[int, Query(ge=1, le=MAX_PAGE)]
+SecretRef = Annotated[str, PathParam(min_length=1, max_length=128, pattern=IDENTIFIER_PATTERN)]
 Offset = Annotated[int, Query(ge=0)]
 
 
@@ -653,7 +656,7 @@ def _routes_admin(app: FastAPI, ctx: _Context) -> None:
         return store.list_secrets()
 
     @app.put("/v1/secrets/{ref}", status_code=201)
-    def put_secret(ref: str, body: PutSecret) -> SecretInfo:
+    def put_secret(ref: SecretRef, body: PutSecret) -> SecretInfo:
         """Somente escrita: o valor nunca volta em nenhuma resposta (ADR-0019)."""
         return store.put_secret(
             ref, body.value, at=clock(), actor=OPERATOR, description=body.description
@@ -661,6 +664,7 @@ def _routes_admin(app: FastAPI, ctx: _Context) -> None:
 
     @app.delete("/v1/secrets/{ref}", status_code=204)
     def delete_secret(ref: str) -> None:
+        """Recusado (409) enquanto algum alvo referenciar o segredo."""
         store.delete_secret(ref, at=clock(), actor=OPERATOR)
 
 
