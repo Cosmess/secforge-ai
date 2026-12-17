@@ -301,6 +301,11 @@ class Store:
             )
             return revoked
 
+    def get_scope_approval(self, approval_id: str) -> ScopeApproval:
+        with self._session() as s:
+            row = self._get(s, ScopeApprovalRow, approval_id, "autorização")
+            return ScopeApproval.model_validate(row.data)
+
     def list_scope_approvals(self, target_id: str) -> list[ScopeApproval]:
         with self._session() as s:
             rows = s.scalars(
