@@ -95,6 +95,9 @@ class Verification(StrictModel):
     expected: Annotated[str, StringConstraints(pattern=r"^[a-z0-9_]+$", max_length=64)]
 
 
+ENVIRONMENT_RANK = {Environment.LAB: 0, Environment.STAGING: 1, Environment.PRODUCTION: 2}
+
+
 class TestCase(StrictModel):
     """Definição declarativa de um caso de teste. Nunca contém código executável."""
 
@@ -109,6 +112,8 @@ class TestCase(StrictModel):
     preconditions: tuple[ShortText, ...] = ()
     operational_risks: tuple[ShortText, ...] = ()
     allowed_environment: Environment
+    """Ambiente mais sensível em que o teste pode rodar (`lab` < `staging` < `production`).
+    Testes `lab` dependem das fixtures do laboratório e só rodam nele."""
     fixture: Identifier | None = None
     probe_ref: Identifier | None = None
     verification: Verification
@@ -120,6 +125,11 @@ class TestCase(StrictModel):
     mitigation: LongText = ""
     """Orientação defensiva para o finding, se o teste falhar."""
     references: tuple[HttpUrl, ...] = ()
+
+    def runs_in(self, environment: Environment) -> bool:
+        if self.allowed_environment is Environment.LAB:
+            return environment is Environment.LAB
+        return ENVIRONMENT_RANK[environment] <= ENVIRONMENT_RANK[self.allowed_environment]
 
     @model_validator(mode="after")
     def _distinct_refs(self) -> Self:
