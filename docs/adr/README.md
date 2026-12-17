@@ -26,3 +26,4 @@ Cada decisão relevante é registrada em um ADR numerado, com contexto, decisão
 | [0020](0020-persistencia-e-ciclo-de-vida-da-avaliacao.md) | Modelo de persistência e ciclo de vida da avaliação | Aceito |
 | [0021](0021-api-local-token-e-fila.md) | API local, token inicial e fila em processo | Aceito |
 | [0022](0022-interface-cliente-gerado-e-token-na-sessao.md) | Interface com cliente gerado, token na sessão e roteamento por hash | Aceito |
+| [0023](0023-imagem-da-plataforma-e-backup.md) | Imagem da plataforma, token fora dos logs e backup | Aceito |

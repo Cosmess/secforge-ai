@@ -1,0 +1,115 @@
+# Operação da plataforma local
+
+Guia para subir, acessar, salvar e recuperar a plataforma. As decisões por trás estão no [ADR-0023](adr/0023-imagem-da-plataforma-e-backup.md). Os comandos com `docker compose` são executados na raiz do repositório.
+
+## Subir
+
+```bash
+docker compose up -d --build
+docker compose ps                    # espere STATUS "healthy"
+```
+
+A API e a UI ficam em `http://127.0.0.1:3000`. A porta é publicada só em `127.0.0.1`, e a API recusa (421) requisições com outro `Host`. Para usar outra porta local, defina `SECFORGE_HOST_PORT=3100 docker compose up -d`. Não publique a porta em `0.0.0.0`: a plataforma não foi feita para ficar exposta na rede.
+
+Sem compose:
+
+```bash
+docker build -t secforge-ai:local .
+docker volume create secforge-data
+docker run -d --name secforge --init --read-only \
+  --tmpfs /tmp --tmpfs /home/secforge --shm-size 256m \
+  --cap-drop ALL --security-opt no-new-privileges \
+  --security-opt seccomp="$PWD/deploy/seccomp/chromium.json" \
+  -p 127.0.0.1:3000:3000 -v secforge-data:/data \
+  secforge-ai:local
+```
+
+O perfil seccomp é o que permite ao Chromium usar o próprio sandbox ([ADR-0014](adr/0014-chromium-em-container.md)). Sem ele, avaliações pelo canal browser falham de propósito.
+
+## Token de acesso
+
+Por padrão, a imagem não escreve o token nos logs. Gere-o assim:
+
+```bash
+docker compose exec secforge secforge-ai token rotate
+```
+
+O token aparece uma única vez. Cole-o na tela de entrada da UI ou envie-o em `Authorization: Bearer <token>`. Rodar o comando de novo revoga o token anterior. Ele também serve para trocar um token que vazou.
+
+## Onde ficam os dados
+
+No volume `secforge-data`, montado em `/data`:
+
+| Arquivo | Conteúdo | Permissão |
+|---|---|---|
+| `secforge.db` (+ `-wal`, `-shm`) | Banco SQLite em WAL | 0600 |
+| `secret.key` | Chave AES-256 dos segredos ([ADR-0019](adr/0019-armazenamento-de-segredos.md)) | 0600 |
+| `evidence/` | Evidências sanitizadas das avaliações | 0700 / 0600 |
+
+O banco e a chave andam juntos. Sem a chave, os segredos guardados não podem ser lidos e a plataforma recusa criar uma chave nova silenciosamente.
+
+## Backup
+
+Pode rodar com o servidor no ar: a cópia usa a API de backup do SQLite.
+
+```bash
+docker compose exec -T secforge secforge-ai db backup - > secforge-backup.tar.gz
+chmod 600 secforge-backup.tar.gz
+```
+
+O arquivo contém o banco, a `secret.key`, as evidências e um `manifest.json` com o SHA-256 de cada arquivo. **Ele decifra todos os segredos: guarde-o como um segredo.** Para deixar a chave de fora e guardá-la em outro lugar:
+
+```bash
+docker compose exec -T secforge secforge-ai db backup - --exclude-key > secforge-backup.tar.gz
+docker compose exec -T secforge cat /data/secret.key > secret.key && chmod 600 secret.key
+```
+
+Fora do Docker: `secforge-ai db backup backup.tar.gz --data-dir data`.
+
+## Restauração
+
+A restauração só escreve num diretório de dados vazio. Antes de mover qualquer arquivo para o destino, ela confere os hashes do manifesto e a chave, e migra o banco para a versão atual. Para restaurar num volume novo:
+
+```bash
+docker compose down
+docker volume create secforge-restored
+docker run --rm -i -v secforge-restored:/data secforge-ai:local db restore - < secforge-backup.tar.gz
+```
+
+Se o backup foi feito com `--exclude-key`, monte a chave e informe `--key-file`:
+
+```bash
+docker run --rm -i -v secforge-restored:/data -v "$PWD/secret.key:/keys/secret.key:ro" \
+  secforge-ai:local db restore - --key-file /keys/secret.key < secforge-backup.tar.gz
+```
+
+Para voltar a usar o volume padrão do compose, apague-o e restaure nele. **Isso descarta os dados atuais**, então faça um backup antes:
+
+```bash
+docker compose down
+docker volume rm secforge-ai_secforge-data      # nome: <projeto>_secforge-data
+docker volume create secforge-ai_secforge-data
+docker run --rm -i -v secforge-ai_secforge-data:/data secforge-ai:local db restore - < secforge-backup.tar.gz
+docker compose up -d
+```
+
+O token restaurado é o mesmo do backup. Se quiser, troque-o com `token rotate`.
+
+## Atualizar
+
+```bash
+git pull && docker compose up -d --build
+```
+
+O `serve` migra o banco ao iniciar. Faça um backup antes de atualizar: as migrações só vão para frente.
+
+## Problemas comuns
+
+| Sintoma | Causa provável |
+|---|---|
+| `421 Misdirected Request` | Acesso por um nome que não é `127.0.0.1` nem `localhost` |
+| `401` em tudo | Token ausente ou revogado; gere outro com `token rotate` |
+| Avaliação browser falha com "não iniciou com sandbox" | Contêiner sem o perfil seccomp `deploy/seccomp/chromium.json` |
+| `chave de segredos não encontrada` | Volume sem `secret.key` mas com segredos no banco; restaure a chave do backup |
+| Restauração diz "não está vazio" | O destino já tem dados; use um volume novo |
+| Contêiner `unhealthy` | Veja `docker compose logs secforge` |

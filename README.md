@@ -61,7 +61,7 @@ Ou com pip: `python3 -m venv .venv && .venv/bin/pip install .` e use `.venv/bin/
 
 Para o canal browser, instale o extra e o Chromium: `uv sync --locked --all-extras && uv run playwright install chromium` (ou `pip install '.[browser]' && playwright install chromium`).
 
-### Plataforma local (M3, em construção)
+### Plataforma local (M3)
 
 Com o extra `server` (`uv sync --locked --all-extras` ou `pip install '.[server]'`), `secforge-ai serve` sobe a API REST em `http://127.0.0.1:3000/v1`, com a documentação OpenAPI em `/v1/docs`. Por ora, a plataforma executa só o laboratório (canais `inprocess`, `browser` e `promptfoo`).
 
@@ -158,33 +158,62 @@ Códigos de saída, para uso em CI: `0` sucesso, `1` verificação falhou, `2` u
 
 ## Início rápido com Docker
 
-A imagem atual traz a CLI e o Chromium, com sandbox. Ainda não é publicada em registry; construa localmente:
+Uma imagem traz API, interface, fila, SQLite e Chromium com sandbox. Ainda não é publicada em registry, então construa localmente:
 
 ```bash
 git clone https://github.com/Cosmess/secforge-ai.git && cd secforge-ai
-docker compose build
-docker compose run --rm secforge doctor
-docker compose run --rm secforge lab run --channel browser --mode vulnerable   # sai com 4: há FAIL
+docker compose up -d --build                          # espere "healthy" em: docker compose ps
+docker compose exec secforge secforge-ai token rotate # mostra o token uma vez
 ```
 
-Relatório e evidências ficam em `./reports`. Em host Linux, o diretório precisa aceitar escrita do uid 10001 do container (`mkdir -p reports && sudo chown 10001 reports`).
+Abra `http://127.0.0.1:3000`, cole o token e siga **Sistema → Preparar avaliação do laboratório**.
 
-O `compose.yaml` já aplica o isolamento recomendado: usuário não-root, `cap-drop ALL`, `no-new-privileges`, sistema de arquivos read-only e o perfil seccomp [`deploy/seccomp/chromium.json`](deploy/seccomp/README.md). Esse perfil é o padrão do Docker com uma única regra a mais, a que permite ao Chromium criar o próprio sandbox. Sem ele, a execução falha de propósito em vez de rodar o navegador sem sandbox. Detalhes e medições no [ADR-0014](docs/adr/0014-chromium-em-container.md).
+**Dados:** banco, chave de segredos e evidências ficam no volume `secforge-data`, que sobrevive à recriação do contêiner.
+
+**Token:** a imagem não escreve o token nos logs. Ele só aparece no terminal de quem roda `token rotate` ([ADR-0023](docs/adr/0023-imagem-da-plataforma-e-backup.md)).
+
+**Backup e restauração** (detalhes em [`docs/operations.md`](docs/operations.md)):
+
+```bash
+docker compose exec -T secforge secforge-ai db backup - > secforge-backup.tar.gz   # com o servidor no ar
+docker run --rm -i -v secforge-restored:/data secforge-ai:local db restore - < secforge-backup.tar.gz
+```
+
+O backup inclui a `secret.key` e decifra todos os segredos, então guarde-o como segredo, ou use `--exclude-key`. A restauração só escreve em diretório vazio e confere hashes e chave antes de qualquer escrita.
+
+O `compose.yaml` já aplica o isolamento recomendado:
+- porta publicada **só em `127.0.0.1`**;
+- usuário não-root e `cap-drop ALL`;
+- `no-new-privileges`;
+- sistema de arquivos read-only;
+- o perfil seccomp [`deploy/seccomp/chromium.json`](deploy/seccomp/README.md).
+
+Esse perfil é o padrão do Docker com uma única regra a mais, a que permite ao Chromium criar o próprio sandbox. Sem ele, a execução falha de propósito em vez de rodar o navegador sem sandbox. Detalhes e medições no [ADR-0014](docs/adr/0014-chromium-em-container.md).
 
 Com `docker run`, sem compose:
 
 ```bash
 docker build -t secforge-ai:local .
-docker run --rm --init --cap-drop ALL --security-opt no-new-privileges \
-  --security-opt seccomp=deploy/seccomp/chromium.json \
-  --read-only --tmpfs /tmp --tmpfs /home/secforge \
-  -v "$PWD/reports:/work/reports" \
-  secforge-ai:local lab run --channel browser --mode safe
+docker run -d --name secforge --init --read-only \
+  --tmpfs /tmp --tmpfs /home/secforge --shm-size 256m \
+  --cap-drop ALL --security-opt no-new-privileges \
+  --security-opt seccomp="$PWD/deploy/seccomp/chromium.json" \
+  -p 127.0.0.1:3000:3000 -v secforge-data:/data \
+  secforge-ai:local
+docker exec secforge secforge-ai token rotate
 ```
+
+A CLI continua disponível na mesma imagem, para avaliações avulsas sem a API:
+
+```bash
+docker compose run --rm secforge lab run --channel browser --mode vulnerable   # sai com 4: há FAIL
+```
+
+Relatório e evidências da CLI ficam em `./reports`. Em host Linux, esse diretório precisa aceitar escrita do uid 10001 do contêiner: `mkdir -p reports && sudo chown 10001 reports`.
 
 `--no-browser-sandbox` existe só para ambientes descartáveis: a execução avisa e o relatório registra a limitação.
 
-**Planejado (M3 e M7):** a mesma imagem passará a servir API e UI (`docker run -p 127.0.0.1:3000:3000 ...`), será publicada em `ghcr.io/cosmess/secforge-ai`, e haverá um modo endurecido com o browser em sidecar para alvos reais.
+**Planejado:** imagem publicada em `ghcr.io/cosmess/secforge-ai` com SBOM e assinatura (M5) e modo endurecido com o browser em sidecar para alvos reais (M7).
 
 ## Canais e cobertura
 
@@ -228,6 +257,7 @@ Use **apenas** em sistemas que você possui ou para os quais tem autorização p
 | [`docs/architecture.md`](docs/architecture.md) | Arquitetura |
 | [`docs/threat-model.md`](docs/threat-model.md) | Modelo de ameaças da própria ferramenta |
 | [`docs/adr/`](docs/adr/README.md) | Decisões de arquitetura |
+| [`docs/operations.md`](docs/operations.md) | Operação: subir, token, backup, restauração e atualização |
 | [`docs/progress.md`](docs/progress.md) | Estado real e ponto de retomada |
 | [`ROADMAP.md`](ROADMAP.md) | Backlog por milestone |
 | [`CHANGELOG.md`](CHANGELOG.md) | Mudanças |

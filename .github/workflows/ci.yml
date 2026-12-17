@@ -104,7 +104,7 @@ jobs:
         run: npm audit --audit-level=high
 
   container:
-    name: Container (sandbox do Chromium)
+    name: Container (imagem, sandbox e plataforma)
     runs-on: ubuntu-latest
     env:
       IMAGE: secforge-ai:ci
@@ -132,6 +132,8 @@ jobs:
           set -e
           test "$rc" -eq 4
           test -s reports/ci/report.json
+      - name: Plataforma no Docker (saúde, token, UI, avaliação pela API, backup e restauração)
+        run: SECFORGE_IMAGE="$IMAGE" scripts/smoke_platform.sh
       - name: Sem o perfil, falha fechada (sem fallback para --no-sandbox)
         run: |
           set +e

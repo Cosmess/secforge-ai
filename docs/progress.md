@@ -6,22 +6,21 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 > Atualize esta seção ao final de cada entrega. Um agente novo deve começar por ela.
 
-**Última atualização:** 2026-12-15
+**Última atualização:** 2026-12-17
 
-**Onde paramos:** M3 em andamento.
-- M3a (persistência, PR #9) e M3b (API e fila, PR #10) foram mergeados.
-- M3c (UI React + Vite, ADR-0022) está na branch `feat/m3-ui`, com PR para `main`.
+**Onde paramos:** M3 concluído (M3a #9, M3b #10, M3c #11 e M3d #13).
+- A plataforma sobe com `docker compose up -d`, com API, UI, fila, SQLite e Chromium numa imagem só.
+- Backup e restauração estão em `db backup` / `db restore` (ADR-0023, `docs/operations.md`).
 
-**Próximo passo:** M3d, que fecha o M3.
-- **Dockerfile:** estágio Node para o build da UI (`npm ci --ignore-scripts`, `npm run build`), copiado para a imagem com `SECFORGE_UI_DIR`. Instalar o extra `server`. `CMD serve` com `--host 0.0.0.0` dentro do container, volume `/data` (`SECFORGE_DATA_DIR`) e `--allowed-host` se preciso.
-- **compose:** porta publicada **só** em `127.0.0.1:3000:3000`.
-- **Backup e restauração:**
-  - `secforge-ai db backup` / `db restore`, com a API de backup do SQLite;
-  - o banco e o `secret.key` andam juntos, e o restore recusa chave incompatível (ADR-0019);
-  - o backup também inclui as evidências.
-- **Documentação:** `docker run` no README, e marcar o M3 como concluído no ROADMAP.
+**Próximo passo:** M4, Multicanal (ROADMAP e SPEC §16, linha M4). Começar pelo adaptador HTTP (REST e SSE), que entra num ADR próprio:
+- cliente sujeito à política (SPEC §5, contrato de adaptador), com IP resolvido validado e conexão presa ao IP aprovado contra DNS rebinding (reaproveitar a lógica do egress proxy do ADR-0012);
+- redirects revalidados a cada salto, limite de tamanho e timeout;
+- laboratório HTTP sintético, com JSON e SSE, para os testes;
+- tirar a limitação "a API executa só o laboratório": alvos `http` reais, com autorização de escopo.
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #10 mergeadas (M2 completo; M3a e M3b). O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+Depois vêm o MCP somente leitura com laboratório MCP, o adaptador de modelo (Ollama e endpoints compatíveis com OpenAI) e a matriz de capacidades.
+
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #11 e #13 mergeadas (M0 a M3 completos). Dependabot pode ter PRs abertas (confira com `gh pr list`). O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -52,7 +51,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 | M0 — Fundação | Concluído | PR #2; CI verde |
 | M1 — Browser | Concluído | M1a (adaptador, egress proxy, lab em rede) e M1b (sandbox em container) |
 | M2 — Evaluation | Concluído | M2a, M2b e M2c (Promptfoo) |
-| M3 — Plataforma local | Em andamento | M3a (persistência), M3b (API e fila) e M3c (UI); falta a imagem (M3d) |
+| M3 — Plataforma local | Concluído | M3a (persistência), M3b (API e fila), M3c (UI) e M3d (imagem, backup) |
 | M4 — Multicanal | Não iniciado | |
 | M5 — Experiência e distribuição | Não iniciado | |
 | M6 — Assistência IA | Não iniciado | Opcional |
@@ -204,6 +203,36 @@ Fatos conferidos: npm `promptfoo` 0.128.0 (MIT); docs oficiais de telemetria, CL
 | `lab run --channel promptfoo --promptfoo-bin /nonexistent` | NOT_TESTED 4, PASS 0; saída 1 |
 
 Limitações: isolamento de processo e ambiente, não de rede; cada chamada `exec:` é sessão nova.
+
+### 2026-12-17 — M3d: imagem da plataforma e backup
+
+Entregue:
+- Dockerfile com estágio `node:24.24.0-trixie-slim` (digest fixado) para a UI e os extras `browser` e `server`. A imagem roda `CMD serve` em `0.0.0.0:3000` dentro do contêiner, com `/data` como volume e `HEALTHCHECK`.
+- `compose.yaml` publica só em `127.0.0.1` e guarda os dados no volume `secforge-data`. O `.dockerignore` passou a incluir `web/`, sem `node_modules` e `dist`.
+- `secforge.store.backup` e `db backup` / `db restore`:
+  - API de backup do SQLite, `secret.key` e evidências, manifesto de SHA-256, arquivo 0600;
+  - `--exclude-key` / `--key-file` e `-` para stdout e stdin;
+  - restauração só em diretório vazio, com filtro `data` do `tarfile`, allowlist de membros e conferência de `key_id`; migra o banco.
+- `serve --print-token/--no-print-token` (`SECFORGE_PRINT_TOKEN=0` na imagem).
+- `scripts/smoke_platform.sh`, rodado no job `container` do CI.
+- ADR-0023 e `docs/operations.md`.
+
+| Comando | Resultado |
+|---|---|
+| `pytest -q` (Chromium, Promptfoo e UI obrigatórios) | `358 passed` |
+| `ruff check`, `ruff format --check`, `mypy`, `export_openapi.py --check` | sem erros; openapi em dia |
+| `docker compose build` (macOS arm64, Docker 29.7.2) | imagem `secforge-ai:local` construída |
+| `scripts/smoke_platform.sh` | `OK: plataforma no Docker verificada` |
+| Avaliação pela API no contêiner (canal browser, vulnerable) | `completed`, `['FAIL', 'FAIL', 'FAIL', 'PASS']`, cerca de 7 s |
+| `docker compose exec -T secforge secforge-ai db backup -` | `backup gravado em stdout (6 arquivos, revisão 0002)` + aviso da chave |
+| `db restore -` num volume novo; segunda vez no mesmo volume | `restaurado em /data (revisão 0002)`; depois `o diretório de destino não está vazio` (saída 1) |
+| Contêiner novo sobre o volume restaurado | avaliação anterior `completed`, mesmo token aceito |
+| `ls -la /data` no contêiner | diretório 0700; `secforge.db`, `-wal`, `-shm` e `secret.key` 0600, dono 10001 |
+| Logs do contêiner | sem token; só a instrução `token rotate` |
+
+Limitações:
+- imagem testada localmente em arm64 e no CI em amd64, sem publicação em registry (M5);
+- backup sem cifra por senha (ADR-0023).
 
 ### 2026-12-15 — M3c: interface web
 

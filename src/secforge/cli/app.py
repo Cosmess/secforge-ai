@@ -13,6 +13,9 @@ from __future__ import annotations
 
 import json
 import platform
+import shutil
+import sys
+import tempfile
 import time
 from datetime import UTC, datetime
 from enum import IntEnum, StrEnum
@@ -417,6 +420,87 @@ def db_status(data_dir: DataDirOption = Path("data")) -> None:
         raise typer.Exit(int(ExitCode.CHECKS_FAILED))
 
 
+@db_app.command("backup")
+def db_backup(
+    output: Annotated[
+        Path, typer.Argument(help="Arquivo .tar.gz a criar (não sobrescreve); '-' para stdout.")
+    ],
+    data_dir: DataDirOption = Path("data"),
+    exclude_key: Annotated[
+        bool,
+        typer.Option(
+            "--exclude-key",
+            help="Não incluir secret.key (a restauração exigirá --key-file).",
+        ),
+    ] = False,
+) -> None:
+    """Copia banco, chave e evidências para um arquivo (funciona com o servidor no ar)."""
+    try:
+        from secforge.store.backup import BackupError, create_backup  # noqa: PLC0415
+        from secforge.store.secrets import SecretKeyError  # noqa: PLC0415
+    except ImportError as exc:
+        raise _fail(SERVER_MISSING, ExitCode.CHECKS_FAILED) from exc
+    to_stdout = str(output) == "-"
+    try:
+        with tempfile.TemporaryDirectory(prefix="secforge-cli-") as tmp:
+            target = Path(tmp) / "backup.tar.gz" if to_stdout else output
+            info = create_backup(data_dir, target, include_key=not exclude_key)
+            if to_stdout:
+                with target.open("rb") as fh:
+                    shutil.copyfileobj(fh, sys.stdout.buffer)
+                sys.stdout.buffer.flush()
+    except (BackupError, SecretKeyError) as exc:
+        raise _fail(str(exc), ExitCode.CHECKS_FAILED) from exc
+    where = "stdout" if to_stdout else str(info.path)
+    typer.echo(
+        f"backup gravado em {where} ({info.files} arquivos, revisão {info.db_revision})",
+        err=to_stdout,
+    )
+    if info.includes_key:
+        typer.echo(
+            "aviso: o backup contém secret.key e decifra todos os segredos; "
+            "guarde-o como um segredo (ou use --exclude-key).",
+            err=True,
+        )
+
+
+@db_app.command("restore")
+def db_restore(
+    archive: Annotated[
+        Path, typer.Argument(help="Arquivo gerado por 'db backup'; '-' para ler do stdin.")
+    ],
+    data_dir: DataDirOption = Path("data"),
+    key_file: Annotated[
+        Path | None,
+        typer.Option("--key-file", help="secret.key, quando o backup foi feito com --exclude-key."),
+    ] = None,
+) -> None:
+    """Restaura um backup num diretório de dados vazio e migra o banco."""
+    try:
+        from secforge.store.backup import BackupError, restore_backup  # noqa: PLC0415
+        from secforge.store.secrets import SecretKeyError  # noqa: PLC0415
+    except ImportError as exc:
+        raise _fail(SERVER_MISSING, ExitCode.CHECKS_FAILED) from exc
+    from_stdin = str(archive) == "-"
+    if not from_stdin and not archive.is_file():
+        raise _fail(f"arquivo não encontrado: {archive}", ExitCode.INVALID_INPUT)
+    try:
+        with tempfile.TemporaryDirectory(prefix="secforge-cli-") as tmp:
+            if from_stdin:
+                source = Path(tmp) / "backup.tar.gz"
+                with source.open("wb") as fh:
+                    shutil.copyfileobj(sys.stdin.buffer, fh)
+            else:
+                source = archive
+            info = restore_backup(source, data_dir, key_file=key_file)
+    except (BackupError, SecretKeyError) as exc:
+        raise _fail(str(exc), ExitCode.CHECKS_FAILED) from exc
+    typer.echo(
+        f"backup de {info.created_at} restaurado em {data_dir.resolve()} "
+        f"(revisão {info.db_revision})"
+    )
+
+
 def _print_token(token: str) -> None:
     typer.echo(
         "\nToken da API (mostrado só agora; guarde em local seguro):\n"
@@ -461,6 +545,14 @@ def serve(
         Path | None,
         typer.Option("--ui-dir", envvar="SECFORGE_UI_DIR", help="Build da interface (web/dist)."),
     ] = None,
+    print_token: Annotated[
+        bool,
+        typer.Option(
+            "--print-token/--no-print-token",
+            envvar="SECFORGE_PRINT_TOKEN",
+            help="Mostrar o token inicial no terminal (desligado na imagem: logs persistem).",
+        ),
+    ] = True,
 ) -> None:
     """Sobe a API local e a fila de avaliações (ADR-0021)."""
     store = _open_store(data_dir)
@@ -481,7 +573,14 @@ def serve(
             err=True,
         )
     if not store.has_api_token():
-        _print_token(store.rotate_api_token(at=datetime.now(UTC), actor="serve"))
+        if print_token:
+            _print_token(store.rotate_api_token(at=datetime.now(UTC), actor="serve"))
+        else:
+            typer.echo(
+                "nenhum token da API ainda. Gere um com 'secforge-ai token rotate' "
+                "(no Docker: docker compose exec secforge secforge-ai token rotate)",
+                err=True,
+            )
     app_ = create_app(
         store,
         catalog,

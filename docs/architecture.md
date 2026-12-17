@@ -91,6 +91,7 @@ O escopo é um controle **determinístico e independente do LLM**:
 - **Persistência de jobs e checkpoints** permite retomar após reinício; após crash, uma interação ao alvo só é repetida se o estado for comprovadamente seguro.
 - **Progresso ao vivo** é mantido em memória e enviado por SSE; gravações no banco são em lote (por turno), nunca por token.
 - **Evidências** ficam em arquivos (`/data/evidence`), com hash, tamanho, tipo, nível de sanitização e TTL registrados no banco.
+- **Backup e restauração** (`secforge.store.backup`, ADR-0023): banco (pela API de backup do SQLite), `secret.key` e evidências num `.tar.gz` com manifesto de SHA-256. A restauração só escreve em diretório vazio, confere hashes e chave e migra o banco. Operação em [`operations.md`](operations.md).
 - **Repositório único** (`secforge.store.Store`, ADR-0020): única porta de escrita. Cada transação grava o evento de auditoria junto. Escopo, idempotência, ciclo de vida da avaliação e triagem são aplicados ali, não na API.
 - **API local** (`secforge.api`, ADR-0021):
   - token Bearer, `Host` em allowlist contra DNS rebinding e CSP restrita;
@@ -129,7 +130,7 @@ stateDiagram-v2
 
 | Modo | Composição | Quando |
 |---|---|---|
-| Padrão | Um container com API, UI, executor, SQLite e Chromium (hoje: CLI e Chromium, com sandbox e perfil seccomp; ADR-0014) | Laboratório e desenvolvimento |
+| Padrão | Um container com API, UI, executor, SQLite e Chromium com sandbox e perfil seccomp (ADR-0014, ADR-0023); porta só em `127.0.0.1`, dados no volume `/data` | Laboratório e desenvolvimento |
 | Endurecido | Compose: aplicação + browser em sidecar com egress proxy | Alvos reais autorizados (M7) |
 
 ```mermaid

@@ -40,7 +40,7 @@ Prioridade inicial: **M0, M1 e M2** (CLI, chat local e relatório) antes da UI c
 - [x] API FastAPI, SQLite (WAL), Alembic e fila em processo
 - [x] Autenticação local por token inicial
 - [x] UI React + Vite: primeiro acesso, alvos e escopo, plano, execução ao vivo, resultados, findings e evidência
-- [ ] Imagem única e `docker run` documentado; backup e restauração
+- [x] Imagem única e `docker run` documentado; backup e restauração
 - [x] Cancelamento verificável e histórico de avaliações
 
 ## M4 — Multicanal

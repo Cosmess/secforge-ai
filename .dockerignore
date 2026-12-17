@@ -5,4 +5,9 @@
 !README.md
 !LICENSE
 !src/
+!web/
 **/__pycache__
+web/node_modules
+web/dist
+web/.schema-check.d.ts
+web/tsconfig.tsbuildinfo
