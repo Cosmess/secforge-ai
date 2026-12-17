@@ -846,6 +846,7 @@ class Store:
                 row.description, row.updated_at = info.description, at
                 info = info.model_copy(update={"created_at": row.created_at})
                 replaced = True
+            info = info.model_copy(update={"used_by": self._secret_users(s).get(ref, ())})
             self._audit(
                 s,
                 AuditEventType.SECRET_STORED,
@@ -858,21 +859,36 @@ class Store:
 
     def delete_secret(self, ref: str, *, at: datetime, actor: str) -> None:
         with self._session() as s:
-            s.delete(self._get(s, SecretRow, ref, "segredo"))
+            row = self._get(s, SecretRow, ref, "segredo")
+            users = self._secret_users(s).get(ref, ())
+            if users:
+                raise ConflictError(f"segredo em uso pelos alvos: {', '.join(users)}")
+            s.delete(row)
             self._audit(s, AuditEventType.SECRET_DELETED, at=at, actor=actor, subject_id=ref)
 
     def list_secrets(self) -> list[SecretInfo]:
         with self._session() as s:
             rows = s.scalars(select(SecretRow).order_by(SecretRow.ref)).all()
+            users = self._secret_users(s)
             return [
                 SecretInfo(
                     ref=r.ref,
                     description=r.description,
                     created_at=r.created_at,
                     updated_at=r.updated_at,
+                    used_by=users.get(r.ref, ()),
                 )
                 for r in rows
             ]
+
+    @staticmethod
+    def _secret_users(s: Session) -> dict[str, tuple[str, ...]]:
+        """Segredo → alvos que o referenciam, em ordem de id (instalação local: poucos alvos)."""
+        users: dict[str, list[str]] = {}
+        for row in s.scalars(select(TargetRow).order_by(TargetRow.id)):
+            for ref in TargetDefinition.model_validate(row.data).secret_refs:
+                users.setdefault(ref, []).append(row.id)
+        return {ref: tuple(ids) for ref, ids in users.items()}
 
     def resolve_secret(self, ref: str) -> str:
         """Valor em texto plano, só para o executor no momento da interação (ADR-0019)."""

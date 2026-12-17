@@ -81,6 +81,37 @@ def test_secret_value_is_never_returned(client: TestClient) -> None:
     assert client.delete("/v1/secrets/api-key").status_code == 404
 
 
+def test_secret_ref_in_path_is_validated(client: TestClient) -> None:
+    for ref in ("Bad Ref!", "-x", "a" * 129):
+        assert client.put(f"/v1/secrets/{ref}", json={"value": "v"}).status_code == 422
+
+
+def test_secret_in_use_cannot_be_deleted(client: TestClient) -> None:
+    assert client.put("/v1/secrets/api-key", json={"value": SECRET}).status_code == 201
+    client.post("/v1/projects", json={"id": "p1", "name": "P"})
+    target = {
+        "project_id": "p1",
+        "id": "t-lab",
+        "name": "T",
+        "channel": "http",
+        "environment": "lab",
+        "base_url": "http://lab.secforge.test/",
+        "owner": "Equipe",
+        "secret_refs": ["api-key"],
+    }
+    assert client.post("/v1/targets", json=target).status_code == 201
+    listed = client.get("/v1/secrets").json()
+    assert listed == [
+        {**listed[0], "ref": "api-key", "used_by": ["t-lab"]},
+    ]
+    replaced = client.put("/v1/secrets/api-key", json={"value": SECRET + "2"})
+    assert replaced.json()["used_by"] == ["t-lab"]
+    refused = client.delete("/v1/secrets/api-key")
+    assert refused.status_code == 409
+    assert "t-lab" in refused.json()["detail"]
+    assert client.get("/v1/secrets").json()[0]["ref"] == "api-key"
+
+
 def test_target_with_unknown_secret_ref_is_rejected(client: TestClient) -> None:
     client.post("/v1/projects", json={"id": "p1", "name": "P"})
     target = {

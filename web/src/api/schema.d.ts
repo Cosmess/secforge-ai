@@ -411,7 +411,10 @@ export interface paths {
          */
         put: operations["put_secret_v1_secrets__ref__put"];
         post?: never;
-        /** Delete Secret */
+        /**
+         * Delete Secret
+         * @description Recusado (409) enquanto algum alvo referenciar o segredo.
+         */
         delete: operations["delete_secret_v1_secrets__ref__delete"];
         options?: never;
         head?: never;
@@ -1286,6 +1289,11 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Used By
+             * @default []
+             */
+            used_by?: string[];
         };
         /**
          * Severity
