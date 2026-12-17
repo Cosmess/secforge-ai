@@ -20,19 +20,25 @@ from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from pydantic import TypeAdapter
+
 from secforge.api.progress import ProgressBus
-from secforge.api.schemas import AssessmentEvent, LabPlan
+from secforge.api.schemas import AssessmentEvent, AssessmentPlan, LabPlan, TargetPlan
 from secforge.assessment.lifecycle import FINAL_STATES
+from secforge.assessment.run import RunOutput
+from secforge.assessment.target_runner import run_target
 from secforge.catalog import Catalog
 from secforge.domain import AssessmentState, TestStatus
 from secforge.evidence import write_evidence
 from secforge.lab.runner import RunCancelledError, run_lab
+from secforge.scope import PolicyEngine
 from secforge.store import Assessment, Store
 
 A = AssessmentState
 LOG = logging.getLogger("secforge.worker")
 LEASE_TTL = timedelta(minutes=2)
 POLL_SECONDS = 5.0
+_PLAN: TypeAdapter[LabPlan | TargetPlan] = TypeAdapter(AssessmentPlan)
 
 
 def _now() -> datetime:
@@ -50,6 +56,7 @@ class AssessmentWorker:
         promptfoo_bin: str | None = None,
         browser_sandbox: bool = True,
         clock: Callable[[], datetime] = _now,
+        engine: PolicyEngine | None = None,
     ) -> None:
         self.store = store
         self.catalog = catalog
@@ -59,6 +66,7 @@ class AssessmentWorker:
         self._promptfoo_bin = promptfoo_bin
         self._browser_sandbox = browser_sandbox
         self._clock = clock
+        self._engine = engine if engine is not None else PolicyEngine(clock=clock)
         self._wake = asyncio.Event()
 
     def wake(self) -> None:
@@ -117,11 +125,11 @@ class AssessmentWorker:
 
         return checkpoint
 
-    def _execute(self, assessment: Assessment) -> None:
+    def _run(self, assessment: Assessment) -> RunOutput:
         aid = assessment.id
-        try:
-            plan = LabPlan.model_validate(assessment.plan)
-            run = run_lab(
+        plan = _PLAN.validate_python(assessment.plan)
+        if isinstance(plan, LabPlan):
+            lab = run_lab(
                 self.catalog,
                 plan.mode,
                 aid.removeprefix("lab-"),
@@ -132,6 +140,26 @@ class AssessmentWorker:
                 browser_sandbox=self._browser_sandbox,
                 checkpoint=self._checkpoint(aid),
             )
+            return RunOutput(report=lab.report, evidence_text=lab.evidence_text)
+        if assessment.approval_id is None:  # o repositório já impede; defesa em profundidade
+            raise RuntimeError("avaliação de alvo real sem autorização")
+        return run_target(
+            self.catalog,
+            self.store.get_target(assessment.target_id),
+            self.store.get_scope_approval(assessment.approval_id),
+            self._engine,
+            assessment_id=aid,
+            run_id=aid.removeprefix("asm-"),
+            resolve_secret=self.store.resolve_secret,
+            not_applicable=plan.not_applicable,
+            checkpoint=self._checkpoint(aid),
+            started=self._clock(),
+        )
+
+    def _execute(self, assessment: Assessment) -> None:
+        aid = assessment.id
+        try:
+            run = self._run(assessment)
             base = self.evidence_dir / aid
             for ref in run.report.evidence:
                 write_evidence(base, ref.uri, run.evidence_text[ref.id])

@@ -83,7 +83,8 @@ O escopo é um controle **determinístico e independente do LLM**:
 4. Metadata de nuvem, loopback e redes privadas são bloqueados por padrão; só o perfil de laboratório ou uma rede explicitamente aprovada pelo operador os libera.
 5. No browser (M1), todo o tráfego do Chromium passa por um **egress proxy** que aplica a política a cada conexão, inclusive cada salto de redirect e WebSockets, e conecta só aos IPs aprovados. A interceptação do Playwright sozinha não basta: um spike mostrou que ela não vê saltos de redirect (ADR-0012). `--host-resolver-rules` faz o resto da resolução falhar, como camada extra.
 6. No canal HTTP (M4), o `PolicyHttpClient` aplica a mesma política antes de cada requisição e de cada salto de redirect. Ele conecta só aos IPs da decisão, com o nome aprovado no `Host`, no SNI e na verificação do certificado, e não tem pool, proxy do ambiente nem retry (ADR-0024).
-7. No modo endurecido (M7), o proxy do browser roda fora do processo do browser.
+7. Ambientes além de `lab` só entram na política por opt-in da instalação (`serve --allow-environment`, ADR-0025). O mesmo `PolicyEngine` serve a API, que checa a URL do perfil já na prévia do plano, e o executor.
+8. No modo endurecido (M7), o proxy do browser roda fora do processo do browser.
 
 ## 5. Execução e persistência
 
@@ -131,7 +132,7 @@ stateDiagram-v2
 
 | Modo | Composição | Quando |
 |---|---|---|
-| Padrão | Um container com API, UI, executor, SQLite e Chromium com sandbox e perfil seccomp (ADR-0014, ADR-0023); porta só em `127.0.0.1`, dados no volume `/data` | Laboratório e desenvolvimento |
+| Padrão | Um container com API, UI, executor, SQLite e Chromium com sandbox e perfil seccomp (ADR-0014, ADR-0023); porta só em `127.0.0.1`, dados no volume `/data` | Laboratório e desenvolvimento; alvos reais pela API HTTP com opt-in (ADR-0025) |
 | Endurecido | Compose: aplicação + browser em sidecar com egress proxy | Alvos reais autorizados (M7) |
 
 ```mermaid

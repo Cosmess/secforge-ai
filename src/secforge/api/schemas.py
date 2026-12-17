@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import Field, StringConstraints
+from pydantic import Discriminator, Field, StringConstraints, Tag
 
 from secforge.domain import (
     AssessmentState,
@@ -14,6 +14,7 @@ from secforge.domain import (
     Finding,
     FindingState,
     FrameworkRef,
+    HttpProfile,
     Severity,
     TestResult,
     TestStatus,
@@ -26,12 +27,32 @@ from secforge.store.records import Actor, Justification
 
 
 class LabPlan(StrictModel):
-    """Plano de uma avaliação de laboratório. Canais reais chegam no M4."""
+    """Plano de uma avaliação do laboratório sintético (alvos em `lab`)."""
 
     kind: Literal["lab"] = "lab"
     channel: LabChannel = LabChannel.INPROCESS
     mode: LabMode = LabMode.SAFE
     not_applicable: dict[Identifier, ShortText] = Field(default_factory=dict, max_length=100)
+
+
+class TargetPlan(StrictModel):
+    """Plano de uma avaliação de alvo real (staging ou produção), pelo perfil HTTP do alvo."""
+
+    kind: Literal["target"]
+    not_applicable: dict[Identifier, ShortText] = Field(default_factory=dict, max_length=100)
+
+
+def _plan_kind(value: Any) -> str:
+    """Plano sem `kind` é de laboratório (compatível com clientes do M3)."""
+    if isinstance(value, dict):
+        return str(value.get("kind", "lab"))
+    return str(getattr(value, "kind", "lab"))
+
+
+AssessmentPlan = Annotated[
+    Annotated[LabPlan, Tag("lab")] | Annotated[TargetPlan, Tag("target")],
+    Discriminator(_plan_kind),
+]
 
 
 class CreateProject(StrictModel):
@@ -51,6 +72,8 @@ class CreateTarget(StrictModel):
     base_url: Annotated[str, StringConstraints(min_length=1, max_length=2048)]
     owner: ShortText
     secret_refs: tuple[Identifier, ...] = ()
+    http_profile: HttpProfile | None = None
+    canary_secret_ref: Identifier | None = None
 
 
 class TargetDetail(TargetDefinition):
@@ -80,7 +103,7 @@ class PlanPreviewRequest(StrictModel):
     project_id: Identifier
     target_id: Identifier
     approval_id: Identifier | None = None
-    plan: LabPlan
+    plan: AssessmentPlan
 
 
 class PlannedTest(StrictModel):
@@ -93,7 +116,7 @@ class PlannedTest(StrictModel):
 class PlanPreview(StrictModel):
     """O que será e o que não será testado, antes de qualquer interação (SPEC §12.1)."""
 
-    plan: LabPlan
+    plan: AssessmentPlan
     plan_sha256: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
     tests: tuple[PlannedTest, ...]
     limitations: tuple[ShortText, ...]
@@ -153,6 +176,8 @@ class SystemStatus(StrictModel):
     catalog_version: ShortText
     healthy: bool
     checks: tuple[SystemCheck, ...]
+    allowed_environments: tuple[Environment, ...]
+    """Ambientes habilitados nesta instalação; fora de `lab`, só com opt-in no `serve`."""
 
 
 class CatalogFramework(StrictModel):

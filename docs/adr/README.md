@@ -28,3 +28,4 @@ Cada decisão relevante é registrada em um ADR numerado, com contexto, decisão
 | [0022](0022-interface-cliente-gerado-e-token-na-sessao.md) | Interface com cliente gerado, token na sessão e roteamento por hash | Aceito |
 | [0023](0023-imagem-da-plataforma-e-backup.md) | Imagem da plataforma, token fora dos logs e backup | Aceito |
 | [0024](0024-canal-http-cliente-com-politica.md) | Canal HTTP com cliente próprio sujeito à política | Aceito |
+| [0025](0025-avaliacao-de-alvos-reais.md) | Avaliação de alvos reais pela plataforma | Aceito |

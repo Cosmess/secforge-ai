@@ -137,6 +137,14 @@ class PolicyEngine:
         self._clock = clock
         self._config = config if config is not None else PolicyConfig()
 
+    def environment_allowed(self, environment: Environment) -> bool:
+        """O ambiente foi habilitado nesta instalação (opt-in explícito fora do laboratório)."""
+        return environment in self._config.allowed_environments
+
+    @property
+    def allowed_environments(self) -> frozenset[Environment]:
+        return self._config.allowed_environments
+
     def check_approval(self, approval: ScopeApproval | None) -> Decision:
         """Valida a autorização em si: existência, ambiente, janela e revogação."""
         if approval is None:

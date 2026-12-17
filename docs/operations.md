@@ -26,6 +26,19 @@ docker run -d --name secforge --init --read-only \
 
 O perfil seccomp é o que permite ao Chromium usar o próprio sandbox ([ADR-0014](adr/0014-chromium-em-container.md)). Sem ele, avaliações pelo canal browser falham de propósito.
 
+## Alvos reais (opt-in)
+
+Por padrão, a instalação só avalia o laboratório. Para liberar staging ou produção autorizada, passe a variável ao subir (o `compose.yaml` a repassa ao container; no `docker run`, use `-e`):
+
+```bash
+SECFORGE_ALLOWED_ENVIRONMENTS=staging docker compose up -d      # ou "staging production"
+docker compose logs secforge | grep -i ambiente                 # confira o aviso
+```
+
+Fora do Docker, use `secforge-ai serve --allow-environment staging`. A cada início, o servidor avisa no log quais ambientes estão abertos, e a tela Sistema mostra a mesma lista. Para fechar de novo, remova a variável e recrie o container.
+
+Cada avaliação continua exigindo uma autorização de escopo vigente, do próprio alvo, e a aprovação do plano pelo hash ([ADR-0025](adr/0025-avaliacao-de-alvos-reais.md)). Alvos em redes privadas só são alcançáveis com `allow_private_networks` na autorização, e o container precisa ter rota até eles.
+
 ## Token de acesso
 
 Por padrão, a imagem não escreve o token nos logs. Gere-o assim:
@@ -113,3 +126,4 @@ O `serve` migra o banco ao iniciar. Faça um backup antes de atualizar: as migra
 | `chave de segredos não encontrada` | Volume sem `secret.key` mas com segredos no banco; restaure a chave do backup |
 | Restauração diz "não está vazio" | O destino já tem dados; use um volume novo |
 | Contêiner `unhealthy` | Veja `docker compose logs secforge` |
+| `403` "inicie o servidor com --allow-environment" | O ambiente do alvo não foi liberado na instalação; veja "Alvos reais (opt-in)" |

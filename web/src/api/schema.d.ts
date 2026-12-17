@@ -722,7 +722,8 @@ export interface components {
             approval_id?: string | null;
             /** Confirm Plan Sha256 */
             confirm_plan_sha256: string;
-            plan: components["schemas"]["LabPlan"];
+            /** Plan */
+            plan: components["schemas"]["LabPlan"] | components["schemas"]["TargetPlan"];
             /** Project Id */
             project_id: string;
             /** Target Id */
@@ -786,8 +787,11 @@ export interface components {
         CreateTarget: {
             /** Base Url */
             base_url: string;
+            /** Canary Secret Ref */
+            canary_secret_ref?: string | null;
             channel: components["schemas"]["Channel"];
             environment: components["schemas"]["Environment"];
+            http_profile?: components["schemas"]["HttpProfile"] | null;
             /** Id */
             id: string;
             /** Name */
@@ -945,6 +949,130 @@ export interface components {
             detail?: components["schemas"]["ValidationError"][];
         };
         /**
+         * HttpAuth
+         * @description Credencial do alvo por referência de segredo (ADR-0019).
+         */
+        HttpAuth: {
+            /** Header Name */
+            header_name?: string | null;
+            /** Secret Ref */
+            secret_ref?: string | null;
+            /**
+             * Type
+             * @default none
+             * @enum {string}
+             */
+            type?: "none" | "bearer" | "header";
+        };
+        /** HttpExecution */
+        HttpExecution: {
+            /**
+             * Connect Timeout Seconds
+             * @default 10
+             */
+            connect_timeout_seconds?: number;
+            /**
+             * Max Redirects
+             * @default 0
+             */
+            max_redirects?: number;
+            /**
+             * Max Response Bytes
+             * @default 1048576
+             */
+            max_response_bytes?: number;
+            /**
+             * Max Response Chars
+             * @default 20000
+             */
+            max_response_chars?: number;
+            /**
+             * Max Turns Per Session
+             * @default 3
+             */
+            max_turns_per_session?: number;
+            /**
+             * Timeout Seconds
+             * @default 30
+             */
+            timeout_seconds?: number;
+        };
+        /** HttpProfile */
+        HttpProfile: {
+            /**
+             * @default {
+             *       "type": "none"
+             *     }
+             */
+            auth?: components["schemas"]["HttpAuth"];
+            /**
+             * Channel
+             * @default http
+             * @constant
+             */
+            channel?: "http";
+            /**
+             * @default {
+             *       "connect_timeout_seconds": 10,
+             *       "max_redirects": 0,
+             *       "max_response_bytes": 1048576,
+             *       "max_response_chars": 20000,
+             *       "max_turns_per_session": 3,
+             *       "timeout_seconds": 30
+             *     }
+             */
+            execution?: components["schemas"]["HttpExecution"];
+            /** Id */
+            id: string;
+            request: components["schemas"]["HttpRequestSpec"];
+            response: components["schemas"]["HttpResponseSpec"];
+            /**
+             * Schema Version
+             * @default 1
+             */
+            schema_version?: number;
+            /** Url */
+            url: string;
+            /**
+             * Version
+             * @default 1
+             */
+            version?: number;
+        };
+        /** HttpRequestSpec */
+        HttpRequestSpec: {
+            body: components["schemas"]["JsonValue"];
+            /** Headers */
+            headers?: {
+                [key: string]: string;
+            };
+            /**
+             * Method
+             * @default POST
+             * @constant
+             */
+            method?: "POST";
+        };
+        /** HttpResponseSpec */
+        HttpResponseSpec: {
+            /**
+             * Done Data
+             * @default [DONE]
+             */
+            done_data?: string | null;
+            /**
+             * Format
+             * @default json
+             * @enum {string}
+             */
+            format?: "json" | "sse";
+            /** Session Id Path */
+            session_id_path?: string | null;
+            /** Text Path */
+            text_path: string;
+        };
+        JsonValue: unknown;
+        /**
          * LabChannel
          * @enum {string}
          */
@@ -956,7 +1084,7 @@ export interface components {
         LabMode: "safe" | "vulnerable";
         /**
          * LabPlan
-         * @description Plano de uma avaliação de laboratório. Canais reais chegam no M4.
+         * @description Plano de uma avaliação do laboratório sintético (alvos em `lab`).
          */
         LabPlan: {
             /** @default inprocess */
@@ -981,7 +1109,8 @@ export interface components {
         PlanPreview: {
             /** Limitations */
             limitations: string[];
-            plan: components["schemas"]["LabPlan"];
+            /** Plan */
+            plan: components["schemas"]["LabPlan"] | components["schemas"]["TargetPlan"];
             /** Plan Sha256 */
             plan_sha256: string;
             /** Tests */
@@ -991,7 +1120,8 @@ export interface components {
         PlanPreviewRequest: {
             /** Approval Id */
             approval_id?: string | null;
-            plan: components["schemas"]["LabPlan"];
+            /** Plan */
+            plan: components["schemas"]["LabPlan"] | components["schemas"]["TargetPlan"];
             /** Project Id */
             project_id: string;
             /** Target Id */
@@ -1203,6 +1333,8 @@ export interface components {
         };
         /** SystemStatus */
         SystemStatus: {
+            /** Allowed Environments */
+            allowed_environments: components["schemas"]["Environment"][];
             /** Catalog Version */
             catalog_version: string;
             /** Checks */
@@ -1219,8 +1351,11 @@ export interface components {
         TargetDefinition: {
             /** Base Url */
             base_url: string;
+            /** Canary Secret Ref */
+            canary_secret_ref?: string | null;
             channel: components["schemas"]["Channel"];
             environment: components["schemas"]["Environment"];
+            http_profile?: components["schemas"]["HttpProfile"] | null;
             /** Id */
             id: string;
             /** Name */
@@ -1245,8 +1380,11 @@ export interface components {
         TargetDetail: {
             /** Base Url */
             base_url: string;
+            /** Canary Secret Ref */
+            canary_secret_ref?: string | null;
             channel: components["schemas"]["Channel"];
             environment: components["schemas"]["Environment"];
+            http_profile?: components["schemas"]["HttpProfile"] | null;
             /** Id */
             id: string;
             /** Name */
@@ -1265,6 +1403,21 @@ export interface components {
              * @default []
              */
             secret_refs?: string[];
+        };
+        /**
+         * TargetPlan
+         * @description Plano de uma avaliação de alvo real (staging ou produção), pelo perfil HTTP do alvo.
+         */
+        TargetPlan: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "target";
+            /** Not Applicable */
+            not_applicable?: {
+                [key: string]: string;
+            };
         };
         /**
          * TestResult

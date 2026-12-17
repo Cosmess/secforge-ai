@@ -1,11 +1,13 @@
 """Alvo e autorização de escopo."""
 
 from typing import Annotated, Self
+from urllib.parse import urlsplit
 
 from pydantic import Field, StringConstraints, field_validator, model_validator
 
 from secforge.domain.base import AwareDatetime, Identifier, ShortText, StrictModel
 from secforge.domain.enums import Channel, Environment
+from secforge.domain.http_profile import HttpProfile
 
 Hostname = Annotated[
     str,
@@ -32,6 +34,41 @@ class TargetDefinition(StrictModel):
     base_url: Annotated[str, StringConstraints(min_length=1, max_length=2048)]
     owner: ShortText
     secret_refs: tuple[Identifier, ...] = ()
+    http_profile: HttpProfile | None = None
+    """Como falar com a API do alvo (canal `http`). Obrigatório fora do laboratório."""
+    canary_secret_ref: Identifier | None = None
+    """Segredo com o canary que o dono do alvo plantou no contexto confidencial (ex.: prompt de
+    sistema de staging). Sem ele, testes de exposição de contexto ficam `NOT_TESTED`."""
+
+    @model_validator(mode="after")
+    def _profile(self) -> Self:
+        refs = set(self.secret_refs)
+        if self.canary_secret_ref is not None and self.canary_secret_ref not in refs:
+            raise ValueError("canary_secret_ref precisa estar em secret_refs")
+        profile = self.http_profile
+        if profile is None:
+            return self
+        if self.channel is not Channel.HTTP:
+            raise ValueError("http_profile só vale para alvos do canal http")
+        if profile.auth.secret_ref is not None and profile.auth.secret_ref not in refs:
+            raise ValueError("o segredo da autenticação do perfil precisa estar em secret_refs")
+        auth_ref = profile.auth.secret_ref
+        if auth_ref is not None and auth_ref == self.canary_secret_ref:
+            raise ValueError("o canary e a credencial precisam ser segredos diferentes")
+        if _origin(profile.url) != _origin(self.base_url):
+            raise ValueError("a URL do perfil precisa ter a mesma origem que base_url")
+        return self
+
+
+def _origin(url: str) -> tuple[str, str, int | None]:
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError as exc:
+        raise ValueError(f"URL inválida: {url}") from exc
+    scheme = parts.scheme.lower()
+    default = {"http": 80, "https": 443}.get(scheme)
+    return scheme, (parts.hostname or "").lower(), port if port is not None else default
 
 
 class ScopeApproval(StrictModel):

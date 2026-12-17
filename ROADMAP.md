@@ -46,7 +46,7 @@ Prioridade inicial: **M0, M1 e M2** (CLI, chat local e relatório) antes da UI c
 ## M4 — Multicanal
 
 - [x] Adaptador HTTP (REST e SSE) com proteção contra SSRF e DNS rebinding
-- [ ] Avaliação de alvos reais pela plataforma: perfil e segredos no alvo, testes de catálogo fora do laboratório
+- [x] Avaliação de alvos reais pela plataforma: perfil e segredos no alvo, testes de catálogo fora do laboratório
 - [ ] Adaptador MCP somente leitura, com laboratório MCP
 - [ ] Adaptador de modelo (Ollama e endpoints compatíveis com OpenAI)
 - [ ] Matriz de capacidades por canal

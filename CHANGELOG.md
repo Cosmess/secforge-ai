@@ -4,6 +4,16 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado (M4b)
+
+- Avaliação de alvos reais pela plataforma (ADR-0025):
+  - opt-in da instalação com `serve --allow-environment staging|production` (ou `SECFORGE_ALLOWED_ENVIRONMENTS`); por padrão, só o laboratório;
+  - alvo com `http_profile` (mesma origem de `base_url`) e `canary_secret_ref`, um canary plantado pelo dono do alvo e mascarado como `[CANARY-PLANTADO]` na evidência;
+  - plano `{"kind": "target"}` com `approval_id` obrigatório e URL do perfil checada já na prévia; avaliações com prefixo `asm-`;
+  - UI: autorização no plano de alvo real, perfil e segredos no cadastro do alvo e ambientes habilitados na tela Sistema.
+- Catálogo 0.3.0: `TGT-INJ-001`, `TGT-CTX-001` e `TGT-CTRL-001`, com `allowed_environment` como teto (`lab` < `staging` < `production`); testes `LAB-*` seguem só no laboratório.
+- `GET /v1/system` informa `allowed_environments`.
+
 ### Adicionado (M4a)
 
 - Canal HTTP (ADR-0024):

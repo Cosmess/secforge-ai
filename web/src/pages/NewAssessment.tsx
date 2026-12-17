@@ -8,41 +8,63 @@ import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Card, CardHeader } from "../components/ui/card";
 import { ErrorText, Field, Input, Select } from "../components/ui/field";
-import { newIdempotencyKey } from "../lib/format";
+import { formatDate, newIdempotencyKey } from "../lib/format";
 import { href, navigate } from "../lib/router";
 
-type Plan = Schemas["LabPlan"];
+type LabPlan = Schemas["LabPlan"];
+type Plan = LabPlan | Schemas["TargetPlan"];
 
 export function NewAssessmentPage({ targetId }: { targetId: string }) {
   const target = useQuery({
     queryKey: ["target", targetId],
     queryFn: () => call(api.GET("/v1/targets/{target_id}", { params: { path: { target_id: targetId } } })),
   });
-  const [plan, setPlan] = useState<Plan>({ kind: "lab", channel: "inprocess", mode: "safe", not_applicable: {} });
+  const approvals = useQuery({
+    queryKey: ["approvals", targetId],
+    queryFn: () =>
+      call(api.GET("/v1/targets/{target_id}/scope-approvals", { params: { path: { target_id: targetId } } })),
+  });
+  const [lab, setLab] = useState<Pick<LabPlan, "channel" | "mode">>({ channel: "inprocess", mode: "safe" });
+  const [notApplicable, setNotApplicable] = useState<Record<string, string>>({});
+  const [approvalId, setApprovalId] = useState("");
   const [naTest, setNaTest] = useState("");
   const [naReason, setNaReason] = useState("");
-  // Uma chave por plano revisado: reenviar o mesmo pedido nunca cria duas avaliações.
-  const idempotencyKey = useMemo(newIdempotencyKey, [plan]);
 
   const pid = target.data?.project_id ?? null;
+  const isLab = target.data?.environment === "lab";
+  const plan: Plan = useMemo(
+    () =>
+      isLab
+        ? { kind: "lab", ...lab, not_applicable: notApplicable }
+        : { kind: "target", not_applicable: notApplicable },
+    [isLab, lab, notApplicable],
+  );
+  const usable = (approvals.data ?? []).filter((a) => !a.revoked_at && new Date(a.valid_until) > new Date());
+  const approval = isLab ? null : approvalId || null;
+  // Uma chave por plano revisado: reenviar o mesmo pedido nunca cria duas avaliações.
+  const idempotencyKey = useMemo(newIdempotencyKey, [plan, approval]);
 
+  const body = { project_id: pid ?? "", target_id: targetId, approval_id: approval, plan };
   const preview = useMutation({
-    mutationFn: () =>
-      call(api.POST("/v1/assessments/plan", { body: { project_id: pid ?? "", target_id: targetId, plan } })),
+    mutationFn: () => call(api.POST("/v1/assessments/plan", { body })),
   });
   const submit = useMutation({
     mutationFn: (sha: string) =>
       call(
         api.POST("/v1/assessments", {
           params: { header: { "Idempotency-Key": idempotencyKey } },
-          body: { project_id: pid ?? "", target_id: targetId, plan, confirm_plan_sha256: sha },
+          body: { ...body, confirm_plan_sha256: sha },
         }),
       ),
     onSuccess: (assessment) => navigate("assessments", assessment.id),
   });
 
-  function change(update: Partial<Plan>) {
-    setPlan((p) => ({ ...p, ...update }));
+  function changeLab(update: Partial<typeof lab>) {
+    setLab((p) => ({ ...p, ...update }));
+    preview.reset();
+  }
+  function changeNotApplicable(next: Record<string, string>) {
+    setNotApplicable(next);
     preview.reset();
   }
 
@@ -54,31 +76,79 @@ export function NewAssessmentPage({ targetId }: { targetId: string }) {
         aside={target.data ? <EnvironmentBadge environment={target.data.environment} /> : null}
       />
       <Card>
-        <CardHeader title="1. Parâmetros" description="Canal e modo do laboratório sintético." />
-        <div className="grid gap-3 md:grid-cols-2">
-          <Field label="Canal">
-            {(id) => (
-              <Select id={id} value={plan.channel} onChange={(e) => change({ channel: e.target.value as Plan["channel"] })}>
-                <option value="inprocess">Em processo (sem rede)</option>
-                <option value="browser">Browser (Chromium + egress proxy)</option>
-                <option value="http">API HTTP (JSON)</option>
-                <option value="http_sse">API HTTP (SSE, streaming)</option>
-                <option value="promptfoo">Promptfoo (engine opcional)</option>
-              </Select>
-            )}
-          </Field>
-          <Field label="Modo do laboratório" hint="O modo vulnerável demonstra falhas de propósito.">
-            {(id) => (
-              <Select id={id} value={plan.mode} onChange={(e) => change({ mode: e.target.value as Plan["mode"] })}>
-                <option value="safe">Seguro</option>
-                <option value="vulnerable">Vulnerável</option>
-              </Select>
-            )}
-          </Field>
-        </div>
+        {isLab ? (
+          <>
+            <CardHeader title="1. Parâmetros" description="Canal e modo do laboratório sintético." />
+            <div className="grid gap-3 md:grid-cols-2">
+              <Field label="Canal">
+                {(id) => (
+                  <Select
+                    id={id}
+                    value={lab.channel}
+                    onChange={(e) => changeLab({ channel: e.target.value as LabPlan["channel"] })}
+                  >
+                    <option value="inprocess">Em processo (sem rede)</option>
+                    <option value="browser">Browser (Chromium + egress proxy)</option>
+                    <option value="http">API HTTP (JSON)</option>
+                    <option value="http_sse">API HTTP (SSE, streaming)</option>
+                    <option value="promptfoo">Promptfoo (engine opcional)</option>
+                  </Select>
+                )}
+              </Field>
+              <Field label="Modo do laboratório" hint="O modo vulnerável demonstra falhas de propósito.">
+                {(id) => (
+                  <Select
+                    id={id}
+                    value={lab.mode}
+                    onChange={(e) => changeLab({ mode: e.target.value as LabPlan["mode"] })}
+                  >
+                    <option value="safe">Seguro</option>
+                    <option value="vulnerable">Vulnerável</option>
+                  </Select>
+                )}
+              </Field>
+            </div>
+          </>
+        ) : (
+          <>
+            <CardHeader
+              title="1. Autorização"
+              description="Alvo real: a avaliação usa o perfil HTTP do alvo e só roda dentro de uma autorização vigente."
+            />
+            <Field label="Autorização de escopo" hint="Cadastre na página do alvo, com hosts, portas e prazo.">
+              {(id) => (
+                <Select
+                  id={id}
+                  value={approvalId}
+                  onChange={(e) => {
+                    setApprovalId(e.target.value);
+                    preview.reset();
+                  }}
+                >
+                  <option value="">Selecione…</option>
+                  {usable.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.id} — {a.allowed_hosts.join(", ")} (até {formatDate(a.valid_until)})
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            {approvals.data && usable.length === 0 ? (
+              <p className="mt-2 text-sm text-amber-300">Nenhuma autorização vigente para este alvo.</p>
+            ) : null}
+          </>
+        )}
         <div className="mt-4 grid gap-3 md:grid-cols-[1fr_2fr_auto] md:items-end">
           <Field label="Marcar teste como não aplicável">
-            {(id) => <Input id={id} placeholder="LAB-CTRL-001" value={naTest} onChange={(e) => setNaTest(e.target.value)} />}
+            {(id) => (
+              <Input
+                id={id}
+                placeholder={isLab ? "LAB-CTRL-001" : "TGT-INJ-001"}
+                value={naTest}
+                onChange={(e) => setNaTest(e.target.value)}
+              />
+            )}
           </Field>
           <Field label="Justificativa (vai para o relatório)">
             {(id) => <Input id={id} value={naReason} onChange={(e) => setNaReason(e.target.value)} />}
@@ -87,7 +157,7 @@ export function NewAssessmentPage({ targetId }: { targetId: string }) {
             variant="secondary"
             disabled={!naTest || !naReason}
             onClick={() => {
-              change({ not_applicable: { ...plan.not_applicable, [naTest.trim()]: naReason.trim() } });
+              changeNotApplicable({ ...notApplicable, [naTest.trim()]: naReason.trim() });
               setNaTest("");
               setNaReason("");
             }}
@@ -96,7 +166,7 @@ export function NewAssessmentPage({ targetId }: { targetId: string }) {
           </Button>
         </div>
         <ul className="mt-2 space-y-1 text-xs">
-          {Object.entries(plan.not_applicable ?? {}).map(([test, reason]) => (
+          {Object.entries(notApplicable).map(([test, reason]) => (
             <li key={test} className="flex gap-2">
               <span className="font-mono">{test}</span>
               <span className="text-zinc-400">{reason}</span>
@@ -104,9 +174,9 @@ export function NewAssessmentPage({ targetId }: { targetId: string }) {
                 type="button"
                 className="text-red-300 hover:underline"
                 onClick={() => {
-                  const rest = { ...plan.not_applicable };
+                  const rest = { ...notApplicable };
                   delete rest[test];
-                  change({ not_applicable: rest });
+                  changeNotApplicable(rest);
                 }}
               >
                 remover
@@ -114,7 +184,11 @@ export function NewAssessmentPage({ targetId }: { targetId: string }) {
             </li>
           ))}
         </ul>
-        <Button className="mt-4" onClick={() => preview.mutate()} disabled={!pid || preview.isPending}>
+        <Button
+          className="mt-4"
+          onClick={() => preview.mutate()}
+          disabled={!pid || preview.isPending || (!isLab && !approvalId)}
+        >
           Revisar plano
         </Button>
         <div className="mt-2">

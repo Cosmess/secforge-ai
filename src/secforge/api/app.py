@@ -21,6 +21,7 @@ from typing import Annotated, Any
 from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import ValidationError
 
 from secforge import __version__
 from secforge.api.progress import ProgressBus
@@ -44,10 +45,16 @@ from secforge.api.schemas import (
     SystemCheck,
     SystemStatus,
     TargetDetail,
+    TargetPlan,
 )
 from secforge.api.security import SecurityMiddleware
 from secforge.api.worker import AssessmentWorker
 from secforge.assessment.lifecycle import FINAL_STATES, LifecycleError
+from secforge.assessment.target_runner import (
+    NO_CANARY_LIMITATION,
+    TARGET_LIMITATIONS,
+    target_tests,
+)
 from secforge.assessment.triage import ALLOWED_TRANSITIONS, TransitionError
 from secforge.catalog import Catalog
 from secforge.diagnostics import Check, run_checks
@@ -56,6 +63,7 @@ from secforge.domain import (
     AssessmentState,
     AuditEventType,
     Capability,
+    Channel,
     Environment,
     Finding,
     FindingState,
@@ -66,6 +74,7 @@ from secforge.evidence import UnsafePathError
 from secforge.evidence.storage import contained_path
 from secforge.lab.runner import CHANNEL_LIMITATIONS, LabChannel
 from secforge.reports import render_markdown
+from secforge.scope import PolicyConfig, PolicyEngine, Resolver
 from secforge.store import (
     Assessment,
     AuditEvent,
@@ -106,21 +115,30 @@ def _status_for(exc: Exception) -> int:
     return 409
 
 
-def _preview(catalog: Catalog, target: TargetDefinition, plan: LabPlan) -> PlanPreview:
-    if target.environment is not Environment.LAB:
-        raise HTTPException(
-            422, "a plataforma executa só o laboratório por enquanto; canais reais chegam no M4"
-        )
-    ids = {tc.id for tc in catalog.testcases}
-    unknown = sorted(set(plan.not_applicable) - ids)
+def _validation_message(exc: ValidationError) -> str:
+    first = exc.errors()[0]
+    where = ".".join(str(p) for p in first["loc"])
+    return f"{where}: {first['msg']}" if where else str(first["msg"])
+
+
+def _unknown_tests(catalog: Catalog, not_applicable: dict[str, str]) -> None:
+    unknown = sorted(set(not_applicable) - {tc.id for tc in catalog.testcases})
     if unknown:
         raise HTTPException(422, f"testcases inexistentes em not_applicable: {unknown}")
+
+
+def _digest(plan: LabPlan | TargetPlan) -> str:
+    return plan_digest(plan.model_dump(mode="json"))
+
+
+def _lab_preview(catalog: Catalog, plan: LabPlan) -> PlanPreview:
+    _unknown_tests(catalog, plan.not_applicable)
     tests: list[PlannedTest] = []
     for tc in catalog.testcases:
-        reason: str | None = None
         if tc.allowed_environment is not Environment.LAB:
-            reason = "testcase não pertence ao laboratório"
-        elif tc.id in plan.not_applicable:
+            continue  # suíte de alvos reais
+        reason: str | None = None
+        if tc.id in plan.not_applicable:
             reason = f"não aplicável: {plan.not_applicable[tc.id]}"
         elif (
             plan.channel is LabChannel.PROMPTFOO
@@ -130,13 +148,73 @@ def _preview(catalog: Catalog, target: TargetDefinition, plan: LabPlan) -> PlanP
         tests.append(
             PlannedTest(test_id=tc.id, name=tc.name, will_run=reason is None, reason=reason)
         )
-    plan_json = plan.model_dump(mode="json")
     return PlanPreview(
         plan=plan,
-        plan_sha256=plan_digest(plan_json),
+        plan_sha256=_digest(plan),
         tests=tuple(tests),
         limitations=CHANNEL_LIMITATIONS[plan.channel],
     )
+
+
+def _target_preview(
+    ctx: _Context, target: TargetDefinition, plan: TargetPlan, approval_id: str | None
+) -> PlanPreview:
+    """Alvo real: ambiente habilitado, perfil, autorização vigente e URL dentro do escopo."""
+    env = target.environment
+    if not ctx.engine.environment_allowed(env):
+        raise HTTPException(
+            403,
+            f"o ambiente '{env}' não está habilitado nesta instalação; "
+            f"inicie o servidor com --allow-environment {env}",
+        )
+    profile = target.http_profile
+    if profile is None:
+        raise HTTPException(422, "o alvo não tem perfil HTTP; só o canal http roda fora do lab")
+    if approval_id is None:
+        raise HTTPException(422, f"alvo em {env} exige uma autorização de escopo (approval_id)")
+    approval = ctx.store.get_scope_approval(approval_id)
+    if approval.target_id != target.id:
+        raise ScopeError("a autorização pertence a outro alvo")
+    decision = ctx.engine.check_url(profile.url, approval)
+    if not decision.allowed:
+        raise HTTPException(403, f"escopo negado para o perfil: {decision.reason}")
+    _unknown_tests(ctx.catalog, plan.not_applicable)
+
+    has_canary = target.canary_secret_ref is not None
+    available = {Capability.TEXT_INTERACTION, Capability.RESET_SESSION}
+    if has_canary:
+        available.add(Capability.SYNTHETIC_FIXTURES)
+    if profile.response.format == "sse":
+        available.add(Capability.STREAMING)
+    tests: list[PlannedTest] = []
+    for tc in target_tests(ctx.catalog, env):
+        reason: str | None = None
+        missing = tc.required_capabilities - available
+        if tc.id in plan.not_applicable:
+            reason = f"não aplicável: {plan.not_applicable[tc.id]}"
+        elif Capability.SYNTHETIC_FIXTURES in missing:
+            reason = "o alvo não tem canary plantado (canary_secret_ref)"
+        elif missing:
+            reason = f"capacidades ausentes no canal: {', '.join(sorted(missing))}"
+        tests.append(
+            PlannedTest(test_id=tc.id, name=tc.name, will_run=reason is None, reason=reason)
+        )
+    return PlanPreview(
+        plan=plan,
+        plan_sha256=_digest(plan),
+        tests=tuple(tests),
+        limitations=(*TARGET_LIMITATIONS, *(() if has_canary else (NO_CANARY_LIMITATION,))),
+    )
+
+
+def _preview(ctx: _Context, target: TargetDefinition, body: PlanPreviewRequest) -> PlanPreview:
+    if target.environment is Environment.LAB:
+        if not isinstance(body.plan, LabPlan):
+            raise HTTPException(422, "alvos de laboratório usam o plano 'lab'")
+        return _lab_preview(ctx.catalog, body.plan)
+    if not isinstance(body.plan, TargetPlan):
+        raise HTTPException(422, f"alvo em {target.environment} usa o plano 'target'")
+    return _target_preview(ctx, target, body.plan, body.approval_id)
 
 
 def create_app(
@@ -150,8 +228,19 @@ def create_app(
     run_worker: bool = True,
     clock: Clock = _now,
     ui_dir: Path | None = None,
+    allowed_environments: frozenset[Environment] = frozenset(),
+    resolver: Resolver | None = None,
 ) -> FastAPI:
+    """`allowed_environments` habilita ambientes além de `lab` (opt-in do operador, ADR-0025);
+    `resolver` só é trocado em testes."""
     evidence_dir = data_dir / "evidence"
+    engine = PolicyEngine(
+        resolver=resolver,
+        clock=clock,
+        config=PolicyConfig(
+            allowed_environments=frozenset({Environment.LAB}) | allowed_environments
+        ),
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -164,6 +253,7 @@ def create_app(
             promptfoo_bin=promptfoo_bin,
             browser_sandbox=browser_sandbox,
             clock=clock,
+            engine=engine,
         )
         app.state.bus, app.state.worker = bus, worker
         task = asyncio.create_task(worker.run_forever()) if run_worker else None
@@ -193,7 +283,7 @@ def create_app(
     async def _domain_error(_request: Request, exc: Exception) -> JSONResponse:
         return JSONResponse({"detail": str(exc)}, status_code=_status_for(exc))
 
-    ctx = _Context(store, catalog, clock, evidence_dir)
+    ctx = _Context(store, catalog, clock, evidence_dir, engine)
     _routes_catalog(app, ctx)
     _routes_projects(app, ctx)
     _routes_assessments(app, ctx)
@@ -212,6 +302,7 @@ class _Context:
     catalog: Catalog
     clock: Clock
     evidence_dir: Path
+    engine: PolicyEngine
 
 
 UI_MISSING = (
@@ -259,6 +350,7 @@ def _routes_system(app: FastAPI, ctx: _Context, *, promptfoo_configured: bool) -
                 SystemCheck(name=c.name, ok=c.ok, detail=c.detail, required=c.required)
                 for c in checks
             ),
+            allowed_environments=tuple(e for e in Environment if ctx.engine.environment_allowed(e)),
         )
 
 
@@ -322,7 +414,15 @@ def _routes_projects(app: FastAPI, ctx: _Context) -> None:
         missing = sorted(set(body.secret_refs) - known)
         if missing:
             raise HTTPException(422, f"referências de segredo inexistentes: {missing}")
-        target = TargetDefinition.model_validate(data)
+        try:
+            target = TargetDefinition.model_validate(data)
+        except ValidationError as exc:
+            raise HTTPException(422, _validation_message(exc)) from exc
+        if target.environment is not Environment.LAB:
+            if target.channel is not Channel.HTTP:
+                raise HTTPException(422, "fora do laboratório, só o canal http é suportado (M4)")
+            if target.http_profile is None:
+                raise HTTPException(422, "alvo fora do laboratório exige http_profile")
         return store.create_target(project_id, target, at=clock(), actor=OPERATOR)
 
     @app.get("/v1/projects/{project_id}/targets")
@@ -353,24 +453,26 @@ def _routes_projects(app: FastAPI, ctx: _Context) -> None:
 
 def _routes_assessments(app: FastAPI, ctx: _Context) -> None:
     """Avaliações."""
-    store, catalog, clock = ctx.store, ctx.catalog, ctx.clock
+    store, clock = ctx.store, ctx.clock
 
     @app.post("/v1/assessments/plan")
     def plan_assessment(body: PlanPreviewRequest) -> PlanPreview:
         target = store.get_target(body.target_id)
-        return _preview(catalog, target, body.plan)
+        return _preview(ctx, target, body)
 
     @app.post("/v1/assessments", status_code=202)
     def create_assessment(
         body: CreateAssessment, request: Request, idempotency_key: IdempotencyKey
     ) -> Assessment:
         """Cria e enfileira. `confirm_plan_sha256` é a aprovação humana do plano exibido."""
-        preview = _preview(catalog, store.get_target(body.target_id), body.plan)
+        target = store.get_target(body.target_id)
+        preview = _preview(ctx, target, body)
         if body.confirm_plan_sha256 != preview.plan_sha256:
             raise HTTPException(409, "o plano mudou desde a prévia; revise e confirme de novo")
         at = clock()
         assessment, created = store.create_assessment(
-            assessment_id=f"lab-{secrets.token_hex(6)}",
+            assessment_id=f"{'lab' if target.environment is Environment.LAB else 'asm'}-"
+            f"{secrets.token_hex(6)}",
             project_id=body.project_id,
             target_id=body.target_id,
             approval_id=body.approval_id,

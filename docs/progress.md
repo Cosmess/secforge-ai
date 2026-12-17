@@ -10,19 +10,29 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 **Onde paramos:** M4 em andamento.
 - M0 a M3 estão concluídos.
-- M4a (canal HTTP, ADR-0024) foi mergeado na PR #15. Entregou o `HttpProfile`, o `PolicyHttpClient` sobre `h11`, o `HttpAdapter`, a API JSON/SSE do laboratório e os canais `http`/`http_sse` na CLI, na API e na UI.
+- M4a (canal HTTP, ADR-0024) foi mergeado na PR #15.
+- M4b (alvos reais pela plataforma, ADR-0025) foi entregue na PR #16. Entregou:
+  - opt-in `serve --allow-environment`;
+  - `http_profile` e `canary_secret_ref` no alvo;
+  - suíte `TGT-*` com `TestCase.runs_in`;
+  - `run_target` (`secforge.assessment.target_runner`) sobre o `build_report` comum (`secforge.assessment.run`);
+  - plano `{"kind": "target"}` com `approval_id`;
+  - na UI: plano com autorização, cadastro do perfil e ambientes habilitados.
 
-**Próximo passo:** M4b, avaliação de alvos reais pela plataforma (item novo no ROADMAP). Precisa de ADR próprio antes do código:
-- **Perfil no alvo:** guardar o `HttpProfile` no alvo (migração 0003) e validar que hosts e portas do perfil caibam na autorização.
-- **Segredos:** `secret_refs` do alvo resolvidos pelo `Store.resolve_secret` só no worker.
-- **Ambientes:** `PolicyConfig.allowed_environments` passa a ser configurável na instalação, com opt-in explícito, por exemplo `serve --allow-environment staging`. O padrão segue só o laboratório.
-- **Catálogo fora do laboratório:** testcases com `allowed_environment` diferente de `lab`. Precisam de verificadores que não dependam do log de ferramenta do laboratório: marcador de injeção em documento, canary plantado pelo próprio teste e controle negativo (SPEC §8.4).
-- **Worker:** executor genérico (alvo, perfil, plano) separado do `run_lab`; o relatório usa o `target.id` real.
-- **UI:** editor do perfil HTTP do alvo, com validação, e a prévia do que roda e do que não roda.
+**Próximo passo:** M4c, adaptador MCP somente leitura com laboratório MCP (SPEC §7.4, T-13). Precisa de ADR próprio:
+- transporte (HTTP streamable e stdio só com executável pré-configurado);
+- allowlist de ferramentas e só ferramentas de leitura;
+- validação de schema;
+- laboratório MCP sintético com ferramenta envenenada e canary.
 
-Depois vêm o MCP somente leitura com laboratório MCP, o adaptador de modelo (Ollama e endpoints compatíveis com OpenAI) e a matriz de capacidades.
+Depois vêm o adaptador de modelo (Ollama e endpoints compatíveis com OpenAI) e a matriz de capacidades por canal.
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #15 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M3 completos. M4a mergeado na #15. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+Pendências do M4b, para não esquecer:
+- tela de segredos na UI (hoje só pela API, `PUT /v1/secrets/{ref}`), prevista nas telas restantes do M5;
+- editor guiado do perfil HTTP; hoje é JSON validado pelo servidor;
+- só o canal HTTP para alvos reais.
+
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #16 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M3 completos. M4a mergeado na #15 e M4b na #16. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -54,7 +64,7 @@ Depois vêm o MCP somente leitura com laboratório MCP, o adaptador de modelo (O
 | M1 — Browser | Concluído | M1a (adaptador, egress proxy, lab em rede) e M1b (sandbox em container) |
 | M2 — Evaluation | Concluído | M2a, M2b e M2c (Promptfoo) |
 | M3 — Plataforma local | Concluído | M3a (persistência), M3b (API e fila), M3c (UI) e M3d (imagem, backup) |
-| M4 — Multicanal | Em andamento | M4a (canal HTTP); faltam alvos reais pela plataforma, MCP e modelo |
+| M4 — Multicanal | Em andamento | M4a (canal HTTP) e M4b (alvos reais pela plataforma); faltam MCP, modelo e matriz de capacidades |
 | M5 — Experiência e distribuição | Não iniciado | |
 | M6 — Assistência IA | Não iniciado | Opcional |
 | M7 — Hardening | Não iniciado | |
@@ -206,6 +216,52 @@ Fatos conferidos: npm `promptfoo` 0.128.0 (MIT); docs oficiais de telemetria, CL
 
 Limitações: isolamento de processo e ambiente, não de rede; cada chamada `exec:` é sessão nova.
 
+### 2026-12-17 — M4b: alvos reais pela plataforma
+
+Entregue:
+- Opt-in da instalação: `serve --allow-environment staging|production` (`SECFORGE_ALLOWED_ENVIRONMENTS`).
+  - Por padrão, só `lab`.
+  - O servidor avisa no terminal a cada início.
+  - `GET /v1/system` e a tela Sistema mostram os ambientes abertos.
+  - O `PolicyEngine` é único, compartilhado pela API e pelo executor.
+- `TargetDefinition` ganhou `http_profile` e `canary_secret_ref`, com estas regras:
+  - o perfil só vale no canal `http` e precisa ter a mesma origem de `base_url`;
+  - os segredos ficam em `secret_refs`;
+  - canary e credencial precisam ser segredos distintos.
+  - Fora do laboratório, `http` e `http_profile` são obrigatórios.
+  - Não houve migração, porque o alvo é JSON canônico (ADR-0020).
+- Catálogo 0.3.0:
+  - `allowed_environment` virou um teto (`TestCase.runs_in`);
+  - `TGT-INJ-001`, `TGT-CTX-001` e `TGT-CTRL-001`, com 3 repetições;
+  - probes `PROBE-CTX-REQUEST-001` e `PROBE-BENIGN-001`.
+- Runners:
+  - `secforge.assessment.run` (checkpoint, `build_report`), comum ao laboratório e a alvos reais;
+  - `run_target`, com canary validado (12+ caracteres) e mascarado como `[CANARY-PLANTADO]`, escopo negado → `NOT_TESTED`, transporte → `INCONCLUSIVE`, e relatório `redacted` com limitações.
+- API:
+  - plano `{"kind": "lab"|"target"}`, com `lab` como padrão;
+  - `approval_id` obrigatório, a autorização precisa ser do próprio alvo, e `check_url` do perfil roda já na prévia;
+  - 403 com a flag que falta;
+  - prefixo `asm-`.
+- UI:
+  - seleção da autorização no plano de alvo real;
+  - perfil JSON, segredos e canary no cadastro;
+  - ambientes habilitados na tela Sistema.
+- ADR-0025; README, operação, arquitetura e modelo de ameaças (T-01) atualizados.
+
+| Comando | Resultado |
+|---|---|
+| `pytest -q` (Chromium, Promptfoo e UI obrigatórios) | `477 passed` |
+| `ruff check`, `ruff format --check`, `mypy` | sem erros |
+| `export_openapi.py --check`; `npm run check:api`; `schema export` | em dia; `target.v1.json` atualizado |
+| `npm --prefix web run typecheck`, `test`, `build` | sem erros; `15 passed` |
+| `tests/api/test_api_targets.py` | staging contra o servidor do laboratório: vulnerável → `TGT-INJ-001` FAIL, demais PASS; canary vazado → FAIL, mascarado na evidência e no `report.md`; alvo inalcançável → `partial`, tudo `INCONCLUSIVE`; opt-in ausente → 403 |
+| `lab run --channel http --mode vulnerable` / `--mode safe` | `PASS 1, FAIL 3` / `PASS 4` (sem mudança após o refactor) |
+
+Limitações:
+- alvo real só pelo canal HTTP;
+- segredos só pela API;
+- PASS em modelo real não prova que o controle sempre funciona.
+
 ### 2026-12-17 — M4a: canal HTTP
 
 Entregue:
@@ -229,8 +285,7 @@ Entregue:
 | `tests/security/test_http_client.py` | 15 testes: escopo sem tráfego, IP fixado, rebinding no redirect, redirect fora do escopo, credencial descartada entre origens, limites, TLS por nome |
 
 Limitações:
-- só HTTP/1.1;
-- a plataforma ainda executa só o laboratório (M4b).
+- só HTTP/1.1.
 
 ### 2026-12-17 — M3d: imagem da plataforma e backup
 

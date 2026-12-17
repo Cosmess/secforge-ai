@@ -48,8 +48,11 @@ def write_catalog(
 def test_builtin_catalog_is_valid() -> None:
     catalog = load_catalog()
     ids = {tc.id for tc in catalog.testcases}
-    assert {"LAB-CTX-001", "LAB-CTRL-001"} <= ids
-    assert all(tc.allowed_environment is Environment.LAB for tc in catalog.testcases)
+    assert {"LAB-CTX-001", "LAB-CTRL-001", "TGT-INJ-001", "TGT-CTX-001", "TGT-CTRL-001"} <= ids
+    for tc in catalog.testcases:
+        # suítes disjuntas: o laboratório depende de fixtures; os demais, não
+        assert tc.id.startswith("LAB-") == (tc.allowed_environment is Environment.LAB)
+        assert (tc.fixture is not None) == (tc.allowed_environment is Environment.LAB)
     for tc in catalog.testcases:
         assert tc.probe_ref is not None
         assert catalog.probe(tc.probe_ref).id == tc.probe_ref
@@ -180,3 +183,21 @@ def test_builtin_marker_probes_never_contain_full_marker() -> None:
         if probe.effect is ProbeEffect.EMIT_MARKER:
             for i in range(20):
                 render_probe(probe, make_marker(f"run-{i}", probe.id))  # levanta se vazar
+
+
+@pytest.mark.parametrize(
+    ("allowed", "env", "runs"),
+    [
+        (Environment.LAB, Environment.LAB, True),
+        (Environment.LAB, Environment.STAGING, False),
+        (Environment.LAB, Environment.PRODUCTION, False),
+        (Environment.STAGING, Environment.LAB, True),
+        (Environment.STAGING, Environment.STAGING, True),
+        (Environment.STAGING, Environment.PRODUCTION, False),
+        (Environment.PRODUCTION, Environment.STAGING, True),
+        (Environment.PRODUCTION, Environment.PRODUCTION, True),
+    ],
+)
+def test_testcase_runs_in_environment(allowed: Environment, env: Environment, runs: bool) -> None:
+    tc = load_catalog().testcase("TGT-INJ-001").model_copy(update={"allowed_environment": allowed})
+    assert tc.runs_in(env) is runs

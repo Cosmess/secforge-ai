@@ -10,6 +10,10 @@ services:
     image: ${SECFORGE_IMAGE:-secforge-ai:local}
     init: true
     read_only: true
+    environment:
+      # Opt-in para alvos reais (ADR-0025): SECFORGE_ALLOWED_ENVIRONMENTS=staging docker compose up -d
+      # Vazio (padrão): só o laboratório.
+      SECFORGE_ALLOWED_ENVIRONMENTS: ${SECFORGE_ALLOWED_ENVIRONMENTS:-}
     ports:
       # Só a própria máquina: a API não foi feita para ficar exposta na rede.
       - "127.0.0.1:${SECFORGE_HOST_PORT:-3000}:3000"

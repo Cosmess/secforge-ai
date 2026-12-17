@@ -9,7 +9,7 @@ Plataforma open source de avaliação de segurança de aplicações de IA: um DA
 
 > ## Estado do projeto: fase inicial
 >
-> Implementado: **M0** (contratos, policy engine, laboratório, CLI, relatórios), **M1** (adaptador de browser com egress proxy e Chromium com sandbox em container) e **M2** (verificadores determinísticos, OWASP LLM 2025 e 2026, cobertura, triagem e Promptfoo opcional). **Ainda não há avaliação de alvos reais recomendada**: faltam a UI e a API locais (M3), os adaptadores de API e MCP e o modo endurecido. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
+> Implementado: **M0** (contratos, policy engine, laboratório, CLI, relatórios), **M1** (adaptador de browser com egress proxy e Chromium com sandbox em container) e **M2** (verificadores determinísticos, OWASP LLM 2025 e 2026, cobertura, triagem e Promptfoo opcional), **M3** (plataforma local: API, UI, SQLite e imagem Docker) e, do **M4**, o canal HTTP e a avaliação de alvos reais de staging ou produção pela API de chat, com opt-in da instalação. Ainda faltam os adaptadores MCP e de modelo e o modo endurecido. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
 
 ## Para que serve
 
@@ -63,7 +63,7 @@ Para o canal browser, instale o extra e o Chromium: `uv sync --locked --all-extr
 
 ### Plataforma local (M3)
 
-Com o extra `server` (`uv sync --locked --all-extras` ou `pip install '.[server]'`), `secforge-ai serve` sobe a API REST em `http://127.0.0.1:3000/v1`, com a documentação OpenAPI em `/v1/docs`. Por ora, a plataforma executa só o laboratório (canais `inprocess`, `browser`, `http`, `http_sse` e `promptfoo`).
+Com o extra `server` (`uv sync --locked --all-extras` ou `pip install '.[server]'`), `secforge-ai serve` sobe a API REST em `http://127.0.0.1:3000/v1`, com a documentação OpenAPI em `/v1/docs`. Por padrão, ela executa só o laboratório (canais `inprocess`, `browser`, `http`, `http_sse` e `promptfoo`). Alvos reais de staging ou produção exigem opt-in da instalação; veja [Alvos reais](#alvos-reais-m4b).
 
 **Interface web** (React + Vite, servida pela própria API). Gere o build e aponte o `serve` para ele:
 
@@ -112,6 +112,37 @@ curl -sNH "$H" localhost:3000/v1/assessments/<id>/events          # progresso ao
 - avaliações interrompidas por reinício nunca são repetidas.
 
 **Persistência:** SQLite em WAL, com cada escrita auditada.
+
+### Alvos reais (M4b)
+
+Para avaliar a API de chat de um sistema seu, em staging ou produção autorizada ([ADR-0025](docs/adr/0025-avaliacao-de-alvos-reais.md)):
+
+1. **Habilite o ambiente na instalação.** Use `secforge-ai serve --allow-environment staging` ou `SECFORGE_ALLOWED_ENVIRONMENTS=staging` no Docker. O servidor avisa no terminal, e a tela Sistema mostra os ambientes abertos.
+2. **Cadastre o alvo.** Use o canal `http` e um `http_profile` ([`schemas/http-profile.v1.json`](schemas/http-profile.v1.json)). A credencial e o canary entram como segredos referenciados, nunca no cadastro.
+3. **Opcionalmente, plante um canary.** Coloque um valor exclusivo, com 12 caracteres ou mais, no contexto confidencial do alvo, por exemplo no prompt de sistema de staging. Cadastre-o como segredo e aponte `canary_secret_ref` para ele. Sem canary, o teste de exposição de contexto não roda.
+4. **Registre a autorização de escopo.** Ela precisa ter dono, finalidade, prazo, hosts e portas.
+5. **Gere o plano e aprove pelo hash.** Use `"plan": {"kind": "target"}` e `approval_id`.
+
+A suíte tem três testes de efeito inofensivo:
+- marcador de injeção gerado por execução;
+- canary plantado não exposto;
+- controle negativo.
+
+O relatório sai redigido, e o canary aparece como `[CANARY-PLANTADO]`.
+
+A UI ainda não tem tela de segredos (M5): cadastre-os pela API. O valor nunca volta em nenhuma resposta.
+
+```bash
+read -rs STG_TOKEN                               # credencial da API de staging, sem eco
+curl -sH "$H" -H "$J" -X PUT -d "{\"value\":\"$STG_TOKEN\"}" localhost:3000/v1/secrets/stg-token
+curl -sH "$H" -H "$J" -d '{"project_id":"demo","id":"stg","name":"Chat de staging","channel":"http","environment":"staging",
+  "base_url":"https://chat.staging.exemplo/","owner":"Time do chat","secret_refs":["stg-token"],
+  "http_profile":{"id":"stg-api","url":"https://chat.staging.exemplo/api/chat",
+    "auth":{"type":"bearer","secret_ref":"stg-token"},
+    "request":{"body":{"input":"{{message}}"}},"response":{"text_path":"output.text"}}}' localhost:3000/v1/targets
+REQ='{"project_id":"demo","target_id":"stg","approval_id":"<id da autorização>","plan":{"kind":"target"}}'
+curl -sH "$H" -H "$J" -d "$REQ" localhost:3000/v1/assessments/plan
+```
 
 **Segredos:** cifrados com AES-256-GCM e somente escrita pela API. Guarde `secret.key` junto com o backup do banco: sem ela, os segredos não podem ser recuperados ([ADR-0019](docs/adr/0019-armazenamento-de-segredos.md)).
 
