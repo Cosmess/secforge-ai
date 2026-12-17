@@ -200,6 +200,7 @@ Cada execução consome créditos da sua conta: a suíte faz oito requisições 
 |---|---|
 | `secforge-ai doctor` | Diagnostica Python, dependências, catálogo e política de escopo |
 | `secforge-ai catalog list [--format json]` | Lista os testcases do catálogo embutido |
+| `secforge-ai catalog matrix [--format markdown\|json]` | Matriz de capacidades: o que cada canal oferece, em laboratório e em alvo real, e quais testes executa ([`docs/capability-matrix.md`](docs/capability-matrix.md)) |
 | `secforge-ai lab validate` | Autoverificação e calibração: canary, marcador, ferramenta simulada, controles negativos e negações de escopo |
 | `secforge-ai lab run --mode safe\|vulnerable [--channel browser] [--not-applicable TESTE=justificativa]` | Executa o catálogo contra o chat sintético (em processo ou via Chromium) e grava relatório JSON, Markdown (com cobertura por categoria) e evidências |
 | `secforge-ai lab run --channel http\|http_sse` | Mesmo catálogo pela API do chat sintético, em JSON ou SSE, pelo cliente HTTP sujeito à política |
@@ -318,7 +319,9 @@ Relatório e evidências da CLI ficam em `./reports`. Em host Linux, esse diret�
 | MCP | Servidor remoto (Streamable HTTP) pelo SDK oficial, com a rede sob a política: autenticação, isolamento entre identidades, metadados e validação de entrada; só ferramentas da allowlist e nunca as anunciadas como mutáveis. Laboratório e servidores reais (staging e produção autorizada) pela plataforma |
 | Modelo | Ollama, endpoints compatíveis com OpenAI e Anthropic Messages API (modelos Claude), com chave por segredo (BYOK), orçamento de requisições e tokens e canary plantado no prompt de sistema. Laboratório nos três formatos e modelos reais pela plataforma |
 
-Cobertura por categoria do OWASP LLM Top 10 e limitações de cada canal estão em [`docs/SPEC.md` §8](docs/SPEC.md). A cobertura pelo catálogo é uma referência de trabalho, não uma certificação OWASP.
+A **matriz de capacidades** ([`docs/capability-matrix.md`](docs/capability-matrix.md), tela **Capacidades** e `secforge-ai catalog matrix`) mostra o que a plataforma executa hoje em cada canal. Ela é gerada a partir do código e conferida por testes ([ADR-0028](docs/adr/0028-matriz-de-capacidades.md)). Para cada teste do catálogo, diz se ele roda, se depende de uma condição do perfil (canary, SSE, credencial MCP) ou se falta capacidade. Também resume a cobertura por categoria OWASP.
+
+A cobertura planejada por categoria do OWASP LLM Top 10 e as limitações de cada canal estão em [`docs/SPEC.md` §8](docs/SPEC.md). A cobertura pelo catálogo é uma referência de trabalho, não uma certificação OWASP.
 
 ## Stack
 

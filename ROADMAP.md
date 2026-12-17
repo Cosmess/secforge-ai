@@ -50,7 +50,7 @@ Prioridade inicial: **M0, M1 e M2** (CLI, chat local e relatório) antes da UI c
 - [x] Adaptador MCP somente leitura, com laboratório MCP
 - [x] Servidores MCP reais pela plataforma: `mcp_profile` no alvo, plano e executor
 - [x] Adaptador de modelo (Ollama, endpoints compatíveis com OpenAI e Anthropic), com laboratório e alvos pela plataforma
-- [ ] Matriz de capacidades por canal
+- [x] Matriz de capacidades por canal, derivada do código e conferida por testes
 
 ## M5 — Experiência e distribuição
 

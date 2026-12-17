@@ -12,7 +12,7 @@ Plataforma open source (Apache-2.0) de avaliação de segurança de aplicações
 
 ## Estado
 
-Fase atual: M0 a M3 concluídos; M4 (multicanal) em andamento: canal HTTP (M4a), alvos reais pela plataforma com opt-in (M4b) adaptador MCP somente leitura com laboratório (M4c), servidores MCP reais pela plataforma (M4d) e adaptador de modelo para Ollama, OpenAI-compatível e Anthropic (M4e) prontos. Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
+Fase atual: M0 a M4 concluídos. O M4 (multicanal) entregou canal HTTP, alvos reais com opt-in, MCP somente leitura (laboratório e real), adaptador de modelo (Ollama, OpenAI-compatível e Anthropic) e a matriz de capacidades (ADR-0028). Próximo: M5. Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
 
 ## Fluxo de trabalho
 
@@ -65,6 +65,7 @@ npm install --prefix ~/.cache/secforge-promptfoo promptfoo@0.128.0   # engine op
 SECFORGE_PROMPTFOO_BIN=~/.cache/secforge-promptfoo/node_modules/.bin/promptfoo uv run secforge-ai lab run --channel promptfoo
 uv run secforge-ai report render reports/lab/report.json
 uv run secforge-ai schema export       # após mudar contratos; um teste confere schemas/
+uv run secforge-ai catalog matrix > docs/capability-matrix.md   # após mudar catálogo, canais ou pré-condições; um teste confere
 uv run secforge-ai db upgrade --data-dir data   # cria ou migra o banco local (extra server)
 uv run secforge-ai serve --data-dir data --ui-dir web/dist   # API + UI em 127.0.0.1:3000; token na 1ª vez
 uv run secforge-ai serve --data-dir data --allow-environment staging   # opt-in para alvos reais (ADR-0025)

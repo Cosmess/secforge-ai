@@ -4,6 +4,14 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado (matriz de capacidades, fecha o M4)
+
+- Matriz de capacidades por canal (ADR-0028), calculada a partir de `secforge.assessment.capabilities`:
+  - rotas de acesso (canal × laboratório ou alvo real) com capacidades fixas e condicionais, suíte e canais do `lab run`;
+  - por teste, se roda, se é condicional, se falta capacidade ou se está fora da suíte; e cobertura por categoria OWASP de cada edição.
+- As prévias de plano da API e os runners passam a usar as mesmas regras (suítes, capacidades de alvos reais, pré-condições MCP).
+- `secforge-ai catalog matrix [--format markdown|json]`, `GET /v1/catalogs/capability-matrix`, tela **Capacidades** e `docs/capability-matrix.md` gerado e conferido por teste.
+
 ### Adicionado (M4e)
 
 - Adaptador de modelo (ADR-0027) sobre o `PolicyHttpClient`, sem SDK de provedor:
