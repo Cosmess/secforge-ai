@@ -74,7 +74,7 @@ from secforge.domain import (
 from secforge.domain.base import IDENTIFIER_PATTERN
 from secforge.evidence import UnsafePathError
 from secforge.evidence.storage import contained_path
-from secforge.lab.runner import CHANNEL_LIMITATIONS, LabChannel
+from secforge.lab.runner import CHANNEL_LIMITATIONS, LabChannel, lab_suite
 from secforge.reports import render_markdown
 from secforge.scope import PolicyConfig, PolicyEngine, Resolver
 from secforge.store import (
@@ -137,9 +137,7 @@ def _digest(plan: LabPlan | TargetPlan) -> str:
 def _lab_preview(catalog: Catalog, plan: LabPlan) -> PlanPreview:
     _unknown_tests(catalog, plan.not_applicable)
     tests: list[PlannedTest] = []
-    for tc in catalog.testcases:
-        if tc.allowed_environment is not Environment.LAB:
-            continue  # suíte de alvos reais
+    for tc in lab_suite(catalog, plan.channel):
         reason: str | None = None
         if tc.id in plan.not_applicable:
             reason = f"não aplicável: {plan.not_applicable[tc.id]}"

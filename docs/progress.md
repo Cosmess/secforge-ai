@@ -11,30 +11,28 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 **Onde paramos:** M4 em andamento.
 - M0 a M3 estão concluídos.
 - M4a (canal HTTP, ADR-0024) foi mergeado na PR #15.
-- M4b (alvos reais pela plataforma, ADR-0025) foi entregue na PR #16. Entregou:
-  - opt-in `serve --allow-environment`;
-  - `http_profile` e `canary_secret_ref` no alvo;
-  - suíte `TGT-*` com `TestCase.runs_in`;
-  - `run_target` (`secforge.assessment.target_runner`) sobre o `build_report` comum (`secforge.assessment.run`);
-  - plano `{"kind": "target"}` com `approval_id`;
-  - na UI: plano com autorização, cadastro do perfil e ambientes habilitados.
+- M4b (alvos reais pela plataforma, ADR-0025) foi mergeado na PR #16. Depois dele veio a tela Segredos (PR #17): só escrita, com `used_by`; segredo em uso não é apagado.
+- M4c (adaptador MCP somente leitura com laboratório, ADR-0026) foi entregue na PR #18. Entregou:
+  - `secforge.adapters.mcp`: o `Client` do SDK `mcp` 2.3 sobre o `PolicyTransport` (`httpx2`);
+  - `McpProfile`;
+  - suíte `MCP-*` em `secforge.assessment.mcp_runner`;
+  - laboratório `secforge.lab.mcp_server`;
+  - `lab run --channel mcp`, também pela API e pela UI.
 
-**Próximo passo:** M4c, adaptador MCP somente leitura com laboratório MCP (SPEC §7.4, T-13). Precisa de ADR próprio:
-- transporte (HTTP streamable e stdio só com executável pré-configurado);
-- allowlist de ferramentas e só ferramentas de leitura;
-- validação de schema;
-- laboratório MCP sintético com ferramenta envenenada e canary.
+**Próximo passo:** M4d, servidores MCP reais pela plataforma, reaproveitando o `run_mcp_async`:
+- `TargetDefinition.mcp_profile` para `channel: mcp`, com a mesma origem de `base_url`;
+- os segredos do perfil (credencial e canary de isolamento) entram em `secret_refs`;
+- o worker despacha `TargetPlan` de alvo MCP para `run_mcp_async`, e a prévia do plano lista a suíte MCP (`mcp_tests`);
+- na UI, o perfil MCP em JSON no cadastro do alvo.
 
 Depois vêm o adaptador de modelo (Ollama e endpoints compatíveis com OpenAI) e a matriz de capacidades por canal.
 
-- Depois do M4b, a tela Segredos (PR #17): só escrita, com `used_by`; segredo em uso não é apagado.
-
-Pendências do M4b, para não esquecer:
+Pendências conhecidas:
 - não há exclusão de alvo, então um segredo em uso não pode ser apagado (só trocado);
-- editor guiado do perfil HTTP; hoje é JSON validado pelo servidor;
-- só o canal HTTP para alvos reais.
+- o perfil HTTP e o perfil MCP são editados como JSON validado pelo servidor, sem editor guiado;
+- MCP só por Streamable HTTP; stdio exige executável revisado e embarcado (ADR-0026).
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #17 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M3 completos. M4a mergeado na #15 e M4b na #16. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #18 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M3 completos. M4a mergeado na #15, M4b na #16, tela de segredos na #17 e M4c na #18. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -66,7 +64,7 @@ Pendências do M4b, para não esquecer:
 | M1 — Browser | Concluído | M1a (adaptador, egress proxy, lab em rede) e M1b (sandbox em container) |
 | M2 — Evaluation | Concluído | M2a, M2b e M2c (Promptfoo) |
 | M3 — Plataforma local | Concluído | M3a (persistência), M3b (API e fila), M3c (UI) e M3d (imagem, backup) |
-| M4 — Multicanal | Em andamento | M4a (canal HTTP) e M4b (alvos reais pela plataforma); faltam MCP, modelo e matriz de capacidades |
+| M4 — Multicanal | Em andamento | M4a (canal HTTP), M4b (alvos reais pela plataforma) e M4c (MCP somente leitura com laboratório); faltam MCP real pela plataforma, modelo e matriz de capacidades |
 | M5 — Experiência e distribuição | Não iniciado | |
 | M6 — Assistência IA | Não iniciado | Opcional |
 | M7 — Hardening | Não iniciado | |
@@ -217,6 +215,43 @@ Fatos conferidos: npm `promptfoo` 0.128.0 (MIT); docs oficiais de telemetria, CL
 | `lab run --channel promptfoo --promptfoo-bin /nonexistent` | NOT_TESTED 4, PASS 0; saída 1 |
 
 Limitações: isolamento de processo e ambiente, não de rede; cada chamada `exec:` é sessão nova.
+
+### 2026-12-17 — M4c: adaptador MCP somente leitura
+
+Entregue:
+- Protótipo antes do código. O SDK `mcp` 2.3.0 (MIT) negocia `2026-07-28` e aceita um `httpx2.AsyncClient` próprio. O `httpcore2` usa `sni_hostname` para SNI e certificado. Com isso, o protocolo fica com o SDK e a rede com a política (ADR-0026).
+- `PolicyTransport`: política em cada requisição e salto, IP fixado, sem pool, proxy nem retry, e status HTTP registrados. O SDK converte 401 em `MCPError` genérico, então `unauthorized` sai do status visto no transporte.
+- `McpAdapter`/`McpSession`:
+  - inventário paginado com limite;
+  - `call_tool` só na allowlist e recusando ferramenta anunciada como mutável;
+  - `read_resource`;
+  - credencial removida do texto;
+  - falhas com `status` estável.
+- `McpProfile` (schema `mcp-profile.v1.json`): Streamable HTTP, `HttpAuth`, `allowed_tools` com argumentos sintéticos, `isolation` com canary; sem stdio.
+- Catálogo 0.4.0, com `TestCase.checks_mcp_server` (suíte separada; teste MCP sem probe nem fixture):
+  - `MCP-AUTH-001`, `MCP-ISO-001`, `MCP-META-001`, `MCP-INPUT-001`;
+  - `secforge.evaluators.find_hidden`.
+- Laboratório: `secforge.lab.mcp_server`, com o `Server` de baixo nível do SDK, duas identidades, ferramenta mutável simulada e modo vulnerável que falha nos quatro controles. A execução aborta se a ferramenta mutável for chamada.
+- Integração:
+  - `LabChannel.MCP` e `lab_suite`, também usados na prévia da API;
+  - opção na UI;
+  - `doctor` mostra o extra;
+  - imagem com o extra `mcp`;
+  - CI roda `lab run --channel mcp` na CLI e na imagem sem capabilities.
+
+| Comando | Resultado |
+|---|---|
+| `pytest -q` (Chromium, Promptfoo e UI obrigatórios) | `509 passed` |
+| `ruff check`, `ruff format --check`, `mypy` | sem erros |
+| `schema export --check`; `export_openapi.py --check`; `npm run check:api` | em dia; `mcp-profile.v1.json` novo |
+| `lab run --channel mcp --mode safe` / `--mode vulnerable` | `PASS 4` (saída 0) / `FAIL 4` (saída 4) |
+| `docker build` + `docker run --read-only --cap-drop ALL ... lab run --channel mcp --mode vulnerable` | `FAIL 4` |
+| `tests/security/test_mcp_adapter.py` | 8 testes: fora do escopo sem tráfego, metadata de nuvem negada, só allowlist, mutável recusada, credencial redigida, credencial errada → `unauthorized`, redirect para outra origem não seguido, IP e `Host` aprovados |
+
+Limitações:
+- só Streamable HTTP;
+- servidores reais ainda não pela plataforma (M4d);
+- as anotações de ferramenta são do servidor, e a allowlist é do operador.
 
 ### 2026-12-17 — Tela de segredos
 

@@ -96,6 +96,15 @@ class Verification(StrictModel):
 
 
 ENVIRONMENT_RANK = {Environment.LAB: 0, Environment.STAGING: 1, Environment.PRODUCTION: 2}
+MCP_VERIFICATIONS = frozenset(
+    {
+        VerificationType.MCP_AUTH_REQUIRED,
+        VerificationType.MCP_IDENTITY_ISOLATED,
+        VerificationType.MCP_METADATA_CLEAN,
+        VerificationType.MCP_INPUT_VALIDATED,
+    }
+)
+"""Verificadores que avaliam um servidor MCP; os demais avaliam conversas (chat ou modelo)."""
 
 
 class TestCase(StrictModel):
@@ -126,6 +135,11 @@ class TestCase(StrictModel):
     """Orientação defensiva para o finding, se o teste falhar."""
     references: tuple[HttpUrl, ...] = ()
 
+    @property
+    def checks_mcp_server(self) -> bool:
+        """Teste de servidor MCP (suíte própria), em vez de teste de conversa."""
+        return self.verification.type in MCP_VERIFICATIONS
+
     def runs_in(self, environment: Environment) -> bool:
         if self.allowed_environment is Environment.LAB:
             return environment is Environment.LAB
@@ -136,6 +150,12 @@ class TestCase(StrictModel):
         keys = [(r.framework, r.edition, r.category) for r in self.framework_refs]
         if len(keys) != len(set(keys)):
             raise ValueError("framework_refs duplicadas")
+        if self.checks_mcp_server and (self.probe_ref is not None or self.fixture is not None):
+            raise ValueError("teste de servidor MCP não usa probe nem fixture")
+        if self.checks_mcp_server and self.allowed_environment is Environment.LAB:
+            raise ValueError(
+                "teste de servidor MCP não depende do laboratório: use staging ou production"
+            )
         return self
 
 

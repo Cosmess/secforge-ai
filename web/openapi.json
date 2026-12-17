@@ -1437,7 +1437,8 @@
           "browser",
           "http",
           "http_sse",
-          "promptfoo"
+          "promptfoo",
+          "mcp"
         ],
         "title": "LabChannel",
         "type": "string"

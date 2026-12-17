@@ -66,4 +66,14 @@ def run_checks() -> list[Check]:
             required=False,
         )
     )
+
+    has_mcp = importlib.util.find_spec("mcp") is not None
+    checks.append(
+        Check(
+            "Extra mcp",
+            has_mcp,
+            "SDK MCP instalado" if has_mcp else "sem o SDK MCP: canal mcp indisponível",
+            required=False,
+        )
+    )
     return checks

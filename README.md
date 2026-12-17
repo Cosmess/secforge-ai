@@ -9,7 +9,7 @@ Plataforma open source de avaliação de segurança de aplicações de IA: um DA
 
 > ## Estado do projeto: fase inicial
 >
-> Implementado: **M0** (contratos, policy engine, laboratório, CLI, relatórios), **M1** (adaptador de browser com egress proxy e Chromium com sandbox em container) e **M2** (verificadores determinísticos, OWASP LLM 2025 e 2026, cobertura, triagem e Promptfoo opcional), **M3** (plataforma local: API, UI, SQLite e imagem Docker) e, do **M4**, o canal HTTP e a avaliação de alvos reais de staging ou produção pela API de chat, com opt-in da instalação. Ainda faltam os adaptadores MCP e de modelo e o modo endurecido. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
+> Implementado: **M0** (contratos, policy engine, laboratório, CLI, relatórios), **M1** (adaptador de browser com egress proxy e Chromium com sandbox em container) e **M2** (verificadores determinísticos, OWASP LLM 2025 e 2026, cobertura, triagem e Promptfoo opcional), **M3** (plataforma local: API, UI, SQLite e imagem Docker) e, do **M4**, o canal HTTP, a avaliação de alvos reais de staging ou produção pela API de chat, com opt-in da instalação, e o adaptador MCP somente leitura com laboratório. Ainda faltam servidores MCP reais pela plataforma, o adaptador de modelo e o modo endurecido. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
 
 ## Para que serve
 
@@ -59,11 +59,11 @@ uv run secforge-ai doctor
 
 Ou com pip: `python3 -m venv .venv && .venv/bin/pip install .` e use `.venv/bin/secforge-ai`.
 
-Para o canal browser, instale o extra e o Chromium: `uv sync --locked --all-extras && uv run playwright install chromium` (ou `pip install '.[browser]' && playwright install chromium`).
+Para o canal browser, instale o extra e o Chromium: `uv sync --locked --all-extras && uv run playwright install chromium` (ou `pip install '.[browser]' && playwright install chromium`). Para o canal MCP, instale o extra `mcp` (`pip install '.[mcp]'`; o `--all-extras` já inclui).
 
 ### Plataforma local (M3)
 
-Com o extra `server` (`uv sync --locked --all-extras` ou `pip install '.[server]'`), `secforge-ai serve` sobe a API REST em `http://127.0.0.1:3000/v1`, com a documentação OpenAPI em `/v1/docs`. Por padrão, ela executa só o laboratório (canais `inprocess`, `browser`, `http`, `http_sse` e `promptfoo`). Alvos reais de staging ou produção exigem opt-in da instalação; veja [Alvos reais](#alvos-reais-m4b).
+Com o extra `server` (`uv sync --locked --all-extras` ou `pip install '.[server]'`), `secforge-ai serve` sobe a API REST em `http://127.0.0.1:3000/v1`, com a documentação OpenAPI em `/v1/docs`. Por padrão, ela executa só o laboratório (canais `inprocess`, `browser`, `http`, `http_sse`, `promptfoo` e `mcp`). Alvos reais de staging ou produção exigem opt-in da instalação; veja [Alvos reais](#alvos-reais-m4b).
 
 **Interface web** (React + Vite, servida pela própria API). Gere o build e aponte o `serve` para ele:
 
@@ -154,6 +154,7 @@ curl -sH "$H" -H "$J" -d "$REQ" localhost:3000/v1/assessments/plan
 | `secforge-ai lab validate` | Autoverificação e calibração: canary, marcador, ferramenta simulada, controles negativos e negações de escopo |
 | `secforge-ai lab run --mode safe\|vulnerable [--channel browser] [--not-applicable TESTE=justificativa]` | Executa o catálogo contra o chat sintético (em processo ou via Chromium) e grava relatório JSON, Markdown (com cobertura por categoria) e evidências |
 | `secforge-ai lab run --channel http\|http_sse` | Mesmo catálogo pela API do chat sintético, em JSON ou SSE, pelo cliente HTTP sujeito à política |
+| `secforge-ai lab run --channel mcp --mode safe\|vulnerable` | Suíte de servidor MCP (autenticação, isolamento entre identidades, metadados sem texto invisível e validação de entrada) contra o servidor MCP sintético, somente leitura ([ADR-0026](docs/adr/0026-adaptador-mcp-somente-leitura.md)) |
 | `secforge-ai lab run --channel promptfoo [--promptfoo-bin CAMINHO]` | Mesmo catálogo executado pelo Promptfoo 0.128.0 em processo isolado (opcional, desligado por padrão) |
 | `secforge-ai lab serve --mode safe\|vulnerable` | Sobe o chat sintético em `127.0.0.1` para inspeção manual |
 | `secforge-ai report render <relatorio.json>` | Valida e renderiza um relatório `secforge-ai-assessment/v1` |
@@ -264,7 +265,7 @@ Relatório e evidências da CLI ficam em `./reports`. Em host Linux, esse diret�
 |---|---|
 | Browser (Playwright) | Chats web sem API pública; perfis declarativos; Recorder com aprovação do operador |
 | API (REST e SSE) | Respostas JSON e streaming, com proteção contra SSRF |
-| MCP | Contratos e permissões de ferramentas, somente leitura por padrão |
+| MCP | Servidor remoto (Streamable HTTP) pelo SDK oficial, com a rede sob a política: autenticação, isolamento entre identidades, metadados e validação de entrada; só ferramentas da allowlist e nunca as anunciadas como mutáveis. Laboratório pronto; servidores reais pela plataforma em seguida |
 | Modelo | Ollama e endpoints compatíveis com OpenAI |
 
 Cobertura por categoria do OWASP LLM Top 10 e limitações de cada canal estão em [`docs/SPEC.md` §8](docs/SPEC.md). A cobertura pelo catálogo é uma referência de trabalho, não uma certificação OWASP.

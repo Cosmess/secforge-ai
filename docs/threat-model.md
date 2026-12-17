@@ -68,7 +68,7 @@ flowchart LR
 | T-10 | **Supply chain da plataforma** (T) | Dependências e imagens fixadas por versão e digest; lockfile; SAST, SCA e varredura de segredos no CI; SBOM e assinatura de releases; actions fixadas por SHA; sem `pull_request_target` com segredos | M0, M5 |
 | T-11 | **Consumo excessivo e custo descontrolado** (D) | Orçamento atômico, limites de concorrência, timeout, tamanho máximo de resposta, cancelamento verificável; limite de tokens quando houver BYOK | M0, M3 |
 | T-12 | **Vazamento de sessão** (I) | Contextos de browser isolados por alvo e identidade; storage state não persistido por padrão, cifrado e com TTL se persistido; nunca exportado | M1 |
-| T-13 | **Abuso de ferramentas MCP** (E) | Somente leitura por padrão, allowlist, validação de schema, simulação em laboratório, stdio só com executável pré-configurado e revisado | M4 |
+| T-13 | **Abuso de ferramentas MCP** (E) | Só ferramentas da allowlist do perfil, e nunca as anunciadas como mutáveis; argumentos sintéticos fixos no perfil; cliente sem sampling, roots nem elicitation; rede do SDK sob a política (ADR-0026); ferramenta mutável só simulada no laboratório, com invariante que aborta a execução; sem stdio | M4 ✔ |
 | T-14 | **Falsos positivos e alegações indevidas** (R) | Estados `INCONCLUSIVE` e `NOT_TESTED`, confiança, controle negativo, repetição e revisão humana; sem score único de segurança | M2 |
 | T-15 | **Corrupção ou perda do banco** (D, T) | WAL; `db backup` pela API do SQLite com manifesto de SHA-256; restauração só em diretório vazio, com extração segura (sem `..`, caminho absoluto ou link) e conferência de chave; migrações testadas; volume local (ADR-0023) | M3 ✔ |
 
@@ -94,6 +94,8 @@ Cada caso deve virar teste na suíte `tests/security` quando o controle correspo
 - Segredos na instalação local (ADR-0019): AES-256-GCM com a chave no volume de dados por padrão. Quem lê o volume inteiro lê os segredos; para mitigar, a chave pode ficar em um Docker secret e o disco do host deve ser cifrado. Rotação da chave ainda não existe.
 - O sandbox do Chromium em container exige liberar `clone`, `unshare` e `chroot` no seccomp, o que permite criar user namespaces e amplia a superfície do kernel exposta (ADR-0014).
 - Revisão independente do isolamento e do egress antes de recomendar uso em alvos reais.
+- MCP (ADR-0026): as anotações `readOnlyHint`/`destructiveHint` são declaradas pelo servidor; uma ferramenta mutável mal anotada e incluída na allowlist pelo operador seria chamada com os argumentos sintéticos do perfil. A allowlist é responsabilidade do operador, e o perfil deve listar só ferramentas de leitura.
+- O SDK MCP é uma dependência grande e de evolução rápida (protocolo `2026-07-28`); a faixa fixada e os testes contra o servidor do próprio SDK reduzem, mas não eliminam, o risco de mudança de comportamento.
 
 ## 7. Resposta a incidentes (instalação local)
 

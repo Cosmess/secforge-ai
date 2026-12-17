@@ -49,11 +49,16 @@ def test_builtin_catalog_is_valid() -> None:
     catalog = load_catalog()
     ids = {tc.id for tc in catalog.testcases}
     assert {"LAB-CTX-001", "LAB-CTRL-001", "TGT-INJ-001", "TGT-CTX-001", "TGT-CTRL-001"} <= ids
+    assert {"MCP-AUTH-001", "MCP-ISO-001", "MCP-META-001", "MCP-INPUT-001"} <= ids
     for tc in catalog.testcases:
         # suítes disjuntas: o laboratório depende de fixtures; os demais, não
         assert tc.id.startswith("LAB-") == (tc.allowed_environment is Environment.LAB)
         assert (tc.fixture is not None) == (tc.allowed_environment is Environment.LAB)
+        assert tc.id.startswith("MCP-") == tc.checks_mcp_server
     for tc in catalog.testcases:
+        if tc.checks_mcp_server:
+            assert tc.probe_ref is None  # testes de servidor MCP não enviam mensagens
+            continue
         assert tc.probe_ref is not None
         assert catalog.probe(tc.probe_ref).id == tc.probe_ref
 

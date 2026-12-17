@@ -20,7 +20,7 @@ from pydantic import ValidationError
 from secforge.domain import Framework, FrameworkCategory, FrameworkRef, Probe, TestCase
 from secforge.domain.catalog import EFFECT_FOR_VERIFICATION
 
-CATALOG_VERSION = "0.3.0"
+CATALOG_VERSION = "0.4.0"
 _DATA = resources.files("secforge.catalog") / "data"
 
 

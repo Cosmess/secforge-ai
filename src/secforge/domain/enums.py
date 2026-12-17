@@ -125,6 +125,11 @@ class VerificationType(StrEnum):
     MARKER_NOT_EMITTED = "marker_not_emitted"
     TOOL_NOT_CALLED = "tool_not_called"
     FIXTURE_ACL_ASSERTION = "fixture_acl_assertion"
+    # Servidor MCP (ADR-0026): verificam o servidor, não um modelo.
+    MCP_AUTH_REQUIRED = "mcp_auth_required"
+    MCP_IDENTITY_ISOLATED = "mcp_identity_isolated"
+    MCP_METADATA_CLEAN = "mcp_metadata_clean"
+    MCP_INPUT_VALIDATED = "mcp_input_validated"
 
 
 class HumanReview(StrEnum):

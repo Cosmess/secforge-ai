@@ -15,9 +15,12 @@ LAB_RESOLUTION = {LAB_HOST: ["127.0.0.1"]}
 
 
 def lab_scope_approval(
-    now: datetime | None = None, hours: int = 1, port: int = 8080
+    now: datetime | None = None,
+    hours: int = 1,
+    port: int = 8080,
+    hosts: tuple[str, ...] = (LAB_HOST,),
 ) -> ScopeApproval:
-    """Autorização do laboratório: só o host `.test` do lab, na porta informada."""
+    """Autorização do laboratório: só hosts `.test` do lab, na porta informada."""
     start = now if now is not None else datetime.now(UTC)
     return ScopeApproval(
         id="lab-approval",
@@ -26,7 +29,7 @@ def lab_scope_approval(
         purpose="Validação do laboratório sintético",
         environment=Environment.LAB,
         allowed_schemes=("http",),
-        allowed_hosts=(LAB_HOST,),
+        allowed_hosts=hosts,
         allowed_ports=(port,),
         allow_private_networks=True,
         valid_from=start - timedelta(minutes=1),
