@@ -125,6 +125,7 @@ def test_operator_flow_in_real_browser(server: tuple[str, str]) -> None:
         expect(page.get_by_text("Nenhum segredo cadastrado.")).to_be_visible()
 
         _check_catalog_and_reports(page)
+        _check_guided_target_and_settings(page, base)
 
         page.get_by_role("button", name="Sair").click()
         expect(page.get_by_role("heading", name="Primeiro acesso")).to_be_visible()
@@ -155,3 +156,30 @@ def _check_catalog_and_reports(page: Any) -> None:
     reports.locator("a[href^='#/targets/']").first.click()
     expect(page.get_by_test_id("history-summary")).to_contain_text("1 avaliação")
     expect(page.get_by_test_id("history")).to_contain_text("novo")
+
+
+def _check_guided_target_and_settings(page: Any, base: str) -> None:
+    expect = sync_api.expect
+    # Editor guiado: um chat de staging configurado sem escrever JSON, validado sem gravar.
+    page.goto(base + "/#/projects/laboratorio")
+    page.get_by_label("Identificador").fill("chat-stg")
+    page.get_by_label("Nome", exact=True).fill("Chat de staging")
+    page.get_by_label("Responsável (dono do sistema)").fill("Equipe do chat")
+    page.get_by_label("Ambiente").select_option("staging")
+    page.get_by_label("URL base").fill("https://chat.example.test/")
+    page.get_by_label("Endpoint do chat").fill("https://chat.example.test/api/chat")
+    page.get_by_role("button", name="Validar").click()
+    validation = page.get_by_test_id("validation")
+    expect(validation).to_contain_text("válido")
+    expect(validation).to_contain_text("--allow-environment staging")
+    expect(validation).to_contain_text("TGT-INJ-001")
+    page.get_by_role("button", name="Editar como JSON").click()
+    expect(page.get_by_label("Perfil HTTP (JSON)")).to_have_value(re.compile(r"\{\{message\}\}"))
+    page.get_by_role("button", name="Criar alvo").click()
+    expect(page.get_by_role("link", name="Chat de staging")).to_be_visible()
+
+    # Configurações: só leitura, com a opção do serve que muda cada uma.
+    page.get_by_role("link", name="Configurações").click()
+    settings = page.get_by_test_id("settings")
+    expect(settings).to_contain_text("Ambientes avaliáveis")
+    expect(settings).to_contain_text("--allow-environment")

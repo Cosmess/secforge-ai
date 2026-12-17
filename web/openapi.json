@@ -1696,6 +1696,59 @@
         "title": "HumanReview",
         "type": "string"
       },
+      "InstallationSetting": {
+        "additionalProperties": false,
+        "description": "Configuração da instalação, só leitura: muda-se ao reiniciar o `serve` (ADR-0030).",
+        "properties": {
+          "description": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "env": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Env",
+            "type": "string"
+          },
+          "flag": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Flag",
+            "type": "string"
+          },
+          "key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "value",
+          "flag",
+          "env",
+          "description"
+        ],
+        "title": "InstallationSetting",
+        "type": "object"
+      },
       "JsonValue": {},
       "LabChannel": {
         "enum": [
@@ -3222,6 +3275,69 @@
         "title": "TargetPlan",
         "type": "object"
       },
+      "TargetValidation": {
+        "additionalProperties": false,
+        "description": "Validação de um alvo sem gravá-lo: erros, avisos e o que rodaria (ADR-0030).",
+        "properties": {
+          "errors": {
+            "items": {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "limitations": {
+            "default": [],
+            "items": {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TargetDefinition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tests": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PlannedTest"
+            },
+            "title": "Tests",
+            "type": "array"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          },
+          "warnings": {
+            "items": {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "valid",
+          "errors",
+          "warnings"
+        ],
+        "title": "TargetValidation",
+        "type": "object"
+      },
       "TestResult": {
         "additionalProperties": false,
         "description": "Resultado de um caso de teste. `FAIL` não equivale a vulnerabilidade confirmada.",
@@ -4596,6 +4712,28 @@
         "summary": "Put Secret"
       }
     },
+    "/v1/settings": {
+      "get": {
+        "operationId": "installation_settings_v1_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InstallationSetting"
+                  },
+                  "title": "Response Installation Settings V1 Settings Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Installation Settings"
+      }
+    },
     "/v1/system": {
       "get": {
         "operationId": "system_v1_system_get",
@@ -4650,6 +4788,49 @@
           }
         },
         "summary": "Create Target"
+      }
+    },
+    "/v1/targets/validate": {
+      "post": {
+        "description": "Valida um alvo como o cadastro faria, sem gravar nem contatar o alvo.",
+        "operationId": "validate_target_v1_targets_validate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/JsonValue"
+                },
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetValidation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Validate Target"
       }
     },
     "/v1/targets/{target_id}": {

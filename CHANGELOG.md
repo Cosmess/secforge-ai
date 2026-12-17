@@ -4,6 +4,21 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado (M5b: editor guiado e configurações)
+
+- Editor guiado de perfis no cadastro de alvo (ADR-0030), por canal:
+  - HTTP: endpoint, corpo com `{{message}}`, JSON ou SSE, caminhos da resposta, autenticação e canary;
+  - MCP: endpoint, autenticação, ferramentas permitidas e isolamento;
+  - modelo: provedor, URL, modelo, chave, canary, `effort` e orçamento.
+  
+  O modo "Editar como JSON" mostra e permite ajustar o perfil gerado. Os segredos do alvo são derivados do perfil, com sugestões dos nomes já cadastrados.
+- `POST /v1/targets/validate`: valida um alvo como o cadastro faria, sem gravar nem contatar o alvo. Devolve todos os erros, avisos (ambiente não habilitado, autorização exigida) e os testes que rodariam. O botão **Validar** usa esse endpoint.
+- `GET /v1/settings` e tela **Configurações**: as opções com que o `serve` foi iniciado e a opção ou variável que muda cada uma. É só leitura por decisão: a interface não amplia o que a instalação permite.
+
+### Mudado
+
+- O cadastro e a validação de alvos compartilham as mesmas regras (`_check_target`).
+
 ### Adicionado (M5a: telas)
 
 - Histórico e regressões por alvo (ADR-0029): `GET /v1/targets/{id}/history` compara a avaliação concluída mais recente com a anterior, teste a teste e na mesma versão do teste (`regression`, `fixed`, `unchanged`, `new`, `not_comparable`), com taxa de falha por repetição. A tendência aparece na tela do alvo.

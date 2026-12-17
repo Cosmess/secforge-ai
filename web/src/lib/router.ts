@@ -15,6 +15,7 @@ export type Route =
   | { name: "capabilities" }
   | { name: "catalog" }
   | { name: "reports" }
+  | { name: "settings" }
   | { name: "not-found" };
 
 export function parseRoute(hash: string): Route {
@@ -28,6 +29,7 @@ export function parseRoute(hash: string): Route {
   if (head === "capabilities" && !id) return { name: "capabilities" };
   if (head === "catalog" && !id) return { name: "catalog" };
   if (head === "reports" && !id) return { name: "reports" };
+  if (head === "settings" && !id) return { name: "settings" };
   if (head === "projects" && id && !tail) return { name: "project", id };
   if (head === "targets" && id && tail === "new") return { name: "new-assessment", targetId: id };
   if (head === "targets" && id && !tail) return { name: "target", id };

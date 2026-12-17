@@ -12,6 +12,7 @@ import { NewAssessmentPage } from "./pages/NewAssessment";
 import { ProjectPage } from "./pages/Project";
 import { ReportsPage } from "./pages/Reports";
 import { SecretsPage } from "./pages/Secrets";
+import { SettingsPage } from "./pages/Settings";
 import { SystemPage } from "./pages/System";
 import { TargetPage } from "./pages/Target";
 
@@ -41,6 +42,8 @@ function page(route: Route) {
       return <CatalogPage />;
     case "reports":
       return <ReportsPage />;
+    case "settings":
+      return <SettingsPage />;
     default:
       return <p className="text-sm text-zinc-400">Página não encontrada.</p>;
   }

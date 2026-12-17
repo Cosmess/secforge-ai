@@ -56,7 +56,7 @@ Prioridade inicial: **M0, M1 e M2** (CLI, chat local e relatório) antes da UI c
 
 - [ ] Browser Recorder com aprovação do operador
 - [x] Telas: catálogo, histórico e regressões, relatórios e auditoria
-- [ ] Telas: editor guiado de perfis e configurações
+- [x] Telas: editor guiado de perfis e configurações (só leitura)
 - [ ] Imagens no GHCR (amd64 e arm64 testadas separadamente), SBOM e assinatura
 - [ ] Documentação de instalação e uso; release com changelog
 

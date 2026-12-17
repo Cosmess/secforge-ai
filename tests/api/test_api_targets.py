@@ -267,3 +267,59 @@ def test_unreachable_target_is_inconclusive_not_pass(staging: TestClient) -> Non
     }
     assert final["state"] == "partial"  # sem resposta não é PASS
     assert set(statuses.values()) == {"INCONCLUSIVE"}
+
+
+# -- validação sem gravar (ADR-0030) -------------------------------------------------------
+
+
+def test_validate_target_previews_without_saving(staging: TestClient) -> None:
+    response = staging.post("/v1/targets/validate", json=target(9))
+    assert response.status_code == 200
+    body = response.json()
+    assert body["valid"] is True
+    assert body["errors"] == []
+    assert any("autorização de escopo" in w for w in body["warnings"])
+    tests = {t["test_id"]: t for t in body["tests"]}
+    assert tests["TGT-INJ-001"]["will_run"] is True
+    assert tests["TGT-CTX-001"]["will_run"] is False  # sem canary_secret_ref
+    assert body["limitations"]
+    # Nada foi gravado nem auditado.
+    assert staging.get("/v1/targets/stg").status_code == 404
+    assert staging.post("/v1/targets", json=target(9)).status_code == 201
+    again = staging.post("/v1/targets/validate", json=target(9)).json()
+    assert again["valid"] is False
+    assert "alvo já existe: stg" in again["errors"]
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ({"http_profile": None}, "exige http_profile"),
+        ({"base_url": "http://outro.secforge.test:9/"}, "mesma origem"),
+        ({"secret_refs": ["nao-existe"]}, "inexistentes"),
+        ({"project_id": "nenhum"}, "projeto inexistente"),
+        ({"environment": "qa"}, "environment"),
+    ],
+)
+def test_validate_target_reports_errors(
+    staging: TestClient, overrides: dict[str, Any], message: str
+) -> None:
+    body = staging.post("/v1/targets/validate", json=target(9, **overrides)).json()
+    assert body["valid"] is False
+    assert any(message in e for e in body["errors"]), body["errors"]
+
+
+def test_validate_warns_when_environment_is_not_enabled(client: TestClient) -> None:
+    assert client.post("/v1/projects", json={"id": "p1", "name": "Projeto"}).status_code == 201
+    body = client.post("/v1/targets/validate", json=target(9)).json()
+    assert body["valid"] is True
+    assert any("--allow-environment staging" in w for w in body["warnings"])
+
+
+def test_settings_are_read_only_and_reflect_serve_options(staging: TestClient) -> None:
+    settings = {s["key"]: s for s in staging.get("/v1/settings").json()}
+    assert settings["allowed-environments"]["value"] == "lab, staging"
+    assert settings["allowed-environments"]["flag"] == "--allow-environment"
+    assert settings["promptfoo"]["value"].startswith("não configurada")
+    assert settings["browser-sandbox"]["value"] == "ligado"
+    assert staging.put("/v1/settings", json={}).status_code == 405

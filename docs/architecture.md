@@ -104,6 +104,7 @@ O escopo é um controle **determinístico e independente do LLM**:
   - fila com um executor numa thread, com lease, escopo revalidado entre testes e cancelamento cooperativo;
   - progresso por SSE.
 - **Interface** (`web/`, ADR-0022): React + Vite com cliente gerado do OpenAPI, token só na sessão da aba e no cabeçalho, e roteamento por hash. O build é servido pela própria API sob a mesma CSP estrita.
+- **Cadastro de alvo** (ADR-0030): o editor guiado gera o mesmo perfil declarativo que o modo JSON. `POST /v1/targets/validate` aplica as regras do cadastro sem gravar nem contatar o alvo. As configurações (`GET /v1/settings`) são só leitura: o que a instalação permite muda apenas ao reiniciar o `serve`.
 - **Segredos** cifrados com AES-256-GCM; a chave fica em `secret.key`, separada do banco (ADR-0019). O valor só sai para o executor.
 
 ```mermaid
