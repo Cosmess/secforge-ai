@@ -231,3 +231,96 @@ def test_token_rotate_prints_new_token_once(tmp_path: Path) -> None:
     store = Store.open(data)
     assert store.verify_api_token(token)
     store.close()
+
+
+def test_db_backup_and_restore(tmp_path: Path) -> None:
+    from secforge.store import Store  # noqa: PLC0415
+    from tests.conftest import NOW  # noqa: PLC0415
+
+    data = tmp_path / "data"
+    store = Store.open(data)
+    store.put_secret("k", "valor-sintetico", at=NOW, actor="op")
+    store.close()
+    archive = tmp_path / "b.tar.gz"
+
+    made = runner.invoke(app, ["db", "backup", str(archive), "--data-dir", str(data)])
+    assert made.exit_code == ExitCode.OK, made.output
+    assert "contém secret.key" in made.output
+    again = runner.invoke(app, ["db", "backup", str(archive), "--data-dir", str(data)])
+    assert again.exit_code == ExitCode.CHECKS_FAILED
+
+    restored = tmp_path / "restored"
+    done = runner.invoke(app, ["db", "restore", str(archive), "--data-dir", str(restored)])
+    assert done.exit_code == ExitCode.OK, done.output
+    store = Store.open(restored)
+    assert store.resolve_secret("k") == "valor-sintetico"
+    store.close()
+    busy = runner.invoke(app, ["db", "restore", str(archive), "--data-dir", str(restored)])
+    assert busy.exit_code == ExitCode.CHECKS_FAILED
+    assert "não está vazio" in busy.output
+    missing = runner.invoke(app, ["db", "restore", str(tmp_path / "x"), "--data-dir", "y"])
+    assert missing.exit_code == ExitCode.INVALID_INPUT
+
+
+def test_db_backup_exclude_key_requires_key_file(tmp_path: Path) -> None:
+    data = tmp_path / "data"
+    assert runner.invoke(app, ["db", "upgrade", "--data-dir", str(data)]).exit_code == 0
+    archive = tmp_path / "b.tar.gz"
+    made = runner.invoke(
+        app, ["db", "backup", str(archive), "--data-dir", str(data), "--exclude-key"]
+    )
+    assert made.exit_code == ExitCode.OK, made.output
+    assert "contém secret.key" not in made.output
+    target = tmp_path / "r"
+    refused = runner.invoke(app, ["db", "restore", str(archive), "--data-dir", str(target)])
+    assert refused.exit_code == ExitCode.CHECKS_FAILED
+    assert "--key-file" in refused.output
+    ok = runner.invoke(
+        app,
+        [
+            "db",
+            "restore",
+            str(archive),
+            "--data-dir",
+            str(target),
+            "--key-file",
+            str(data / "secret.key"),
+        ],
+    )
+    assert ok.exit_code == ExitCode.OK, ok.output
+
+
+@pytest.mark.parametrize(
+    ("flag", "printed"), [("--print-token", True), ("--no-print-token", False)]
+)
+def test_serve_print_token_option(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, flag: str, printed: bool
+) -> None:
+    import uvicorn  # noqa: PLC0415
+
+    from secforge.store import Store  # noqa: PLC0415
+
+    monkeypatch.setattr(uvicorn, "run", lambda *_a, **_k: None)
+    data = tmp_path / "data"
+    result = runner.invoke(app, ["serve", "--data-dir", str(data), flag])
+    assert result.exit_code == ExitCode.OK, result.output
+    assert ("guarde em local seguro" in result.output) is printed
+    store = Store.open(data)
+    assert store.has_api_token() is printed
+    store.close()
+    if not printed:
+        assert "token rotate" in result.output
+
+
+def test_db_backup_to_stdout_and_restore_from_stdin(tmp_path: Path) -> None:
+    data = tmp_path / "data"
+    assert runner.invoke(app, ["db", "upgrade", "--data-dir", str(data)]).exit_code == 0
+    made = runner.invoke(app, ["db", "backup", "-", "--data-dir", str(data)])
+    assert made.exit_code == ExitCode.OK, made.output
+    archive = made.stdout_bytes
+    assert archive[:2] == b"\x1f\x8b"  # gzip puro no stdout; mensagens vão para o stderr
+    assert "backup gravado em stdout" in made.stderr
+    target = tmp_path / "r"
+    done = runner.invoke(app, ["db", "restore", "-", "--data-dir", str(target)], input=archive)
+    assert done.exit_code == ExitCode.OK, done.output
+    assert (target / "secforge.db").is_file()
