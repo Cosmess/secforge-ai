@@ -66,6 +66,7 @@ jobs:
           uv run secforge-ai --help
           uv run secforge-ai doctor
           uv run secforge-ai catalog list
+          uv run secforge-ai catalog matrix --format json > /dev/null
           uv run secforge-ai lab validate
           uv run secforge-ai lab run --channel browser --mode safe --output-dir reports/ci
           uv run secforge-ai lab run --channel promptfoo --mode safe --output-dir reports/ci-promptfoo

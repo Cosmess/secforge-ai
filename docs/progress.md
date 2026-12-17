@@ -8,7 +8,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 **Última atualização:** 2026-12-17
 
-**Onde paramos:** M4 em andamento.
+**Onde paramos:** M4 concluído; próximo é o M5.
 - M0 a M3 estão concluídos.
 - M4a (canal HTTP, ADR-0024) foi mergeado na PR #15.
 - M4b (alvos reais pela plataforma, ADR-0025) foi mergeado na PR #16. Depois dele veio a tela Segredos (PR #17): só escrita, com `used_by`; segredo em uso não é apagado.
@@ -31,7 +31,20 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
   - alvos `model` pela plataforma (`run_target`);
   - laboratório `model_openai`, `model_ollama` e `model_anthropic`.
 
-**Próximo passo:** a matriz de capacidades por canal (item do ROADMAP), que fecha o M4. Ela deve dizer, por canal (browser, HTTP, MCP, modelo), quais capacidades e categorias OWASP cada um cobre, a partir das capacidades declaradas pelos adaptadores e do catálogo, e aparecer no relatório e na documentação (SPEC §8.1).
+- Matriz de capacidades (ADR-0028), entregue na PR #21, fecha o M4. A fonte única é `secforge.assessment.capabilities`, e a matriz aparece em:
+  - `catalog matrix`;
+  - `GET /v1/catalogs/capability-matrix`;
+  - tela Capacidades;
+  - `docs/capability-matrix.md`, gerado.
+
+**Próximo passo:** M5, experiência e distribuição (ROADMAP). Sugestão de ordem:
+1. telas restantes: catálogo, perfis, histórico e regressões, relatórios e configurações;
+2. editor guiado dos perfis HTTP, MCP e de modelo, hoje em JSON;
+3. imagens no GHCR (amd64 e arm64), SBOM e assinatura;
+4. documentação de uso e release com changelog;
+5. Browser Recorder com aprovação do operador.
+
+**Combinado com o usuário:** ao final, ele fará um teste integrado como usuário do produto, inclusive com a própria chave da Anthropic (canal `model`). Não usar chaves reais antes disso.
 
 Pendências conhecidas:
 - não há exclusão de alvo, então um segredo em uso não pode ser apagado (só trocado);
@@ -39,7 +52,7 @@ Pendências conhecidas:
 - MCP só por Streamable HTTP; stdio exige executável revisado e embarcado (ADR-0026).
 - Canal de modelo sem streaming e sem Anthropic via Bedrock, Vertex AI ou Foundry (ADR-0027).
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #20 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M3 completos. M4a mergeado na #15, M4b na #16, tela de segredos na #17, M4c na #18 M4d na #19 e M4e na #20. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #21 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M4 completos. M4a mergeado na #15, M4b na #16, tela de segredos na #17, M4c na #18 M4d na #19 e M4e na #20 e a matriz de capacidades na #21. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -71,7 +84,7 @@ Pendências conhecidas:
 | M1 — Browser | Concluído | M1a (adaptador, egress proxy, lab em rede) e M1b (sandbox em container) |
 | M2 — Evaluation | Concluído | M2a, M2b e M2c (Promptfoo) |
 | M3 — Plataforma local | Concluído | M3a (persistência), M3b (API e fila), M3c (UI) e M3d (imagem, backup) |
-| M4 — Multicanal | Em andamento | M4a (canal HTTP), M4b (alvos reais pela plataforma), M4c (MCP somente leitura com laboratório), M4d (MCP real pela plataforma) e M4e (modelo: Ollama, OpenAI-compatível e Anthropic); falta a matriz de capacidades |
+| M4 — Multicanal | Concluído | M4a (canal HTTP), M4b (alvos reais pela plataforma), M4c (MCP somente leitura com laboratório), M4d (MCP real pela plataforma), M4e (modelo: Ollama, OpenAI-compatível e Anthropic) e matriz de capacidades |
 | M5 — Experiência e distribuição | Não iniciado | |
 | M6 — Assistência IA | Não iniciado | Opcional |
 | M7 — Hardening | Não iniciado | |
@@ -222,6 +235,25 @@ Fatos conferidos: npm `promptfoo` 0.128.0 (MIT); docs oficiais de telemetria, CL
 | `lab run --channel promptfoo --promptfoo-bin /nonexistent` | NOT_TESTED 4, PASS 0; saída 1 |
 
 Limitações: isolamento de processo e ambiente, não de rede; cada chamada `exec:` é sessão nova.
+
+### 2026-12-17 — Matriz de capacidades (fecha o M4)
+
+Entregue (ADR-0028):
+- `secforge.assessment.capabilities`, fonte única de:
+  - suítes `LAB-*`, `TGT-*` e `MCP-*`, para as quais `lab_suite`, `target_tests` e `mcp_tests` delegam;
+  - capacidades efetivas de alvos HTTP e de modelo;
+  - pré-condições MCP.
+  As prévias de plano da API usam essas funções.
+- Nove rotas de acesso: HTTP, browser, Promptfoo, MCP e modelo no laboratório; HTTP, browser (não suportado), MCP e modelo em alvo real. Por teste, a célula é `runs`, `conditional`, `missing_capability`, `not_in_suite` ou `unsupported`; por categoria OWASP de cada edição, o nível é `verified`, `conditional` ou `none`.
+- `catalog matrix [--format markdown|json]`, `GET /v1/catalogs/capability-matrix`, tela **Capacidades** e `docs/capability-matrix.md` (gerado, conferido por teste); smoke no CI.
+
+| Comando | Resultado |
+|---|---|
+| `pytest -q` (Chromium, Promptfoo e UI obrigatórios) | `596 passed` |
+| `tests/unit/test_capability_matrix.py` | documento em dia; cada canal do `lab run` numa só rota; suíte da rota igual à do runner; capacidades do laboratório iguais às dos adaptadores e do runner; regras de alvo real iguais às da prévia em todas as combinações |
+| `tests/lab/test_capability_matrix_lab.py` | `lab run` real em 7 canais: `runs` vira PASS, `missing_capability` vira `NOT_TESTED` e os testes executados são os da suíte |
+| `tests/browser/test_ui_e2e.py` | tela Capacidades com rotas e células vindas da API |
+| `ruff`, `mypy`, `schema export --check`, `export_openapi.py --check`, `npm run check:api`, `npm run typecheck`/`test`/`build` | sem erros; `19 passed` na UI |
 
 ### 2026-12-17 — M4e: adaptador de modelo (Ollama, OpenAI-compatível e Anthropic)
 

@@ -3,6 +3,7 @@ import { type Route, useRoute } from "./lib/router";
 import { getToken } from "./lib/token";
 import { AssessmentPage } from "./pages/Assessment";
 import { AuditPage } from "./pages/Audit";
+import { CapabilitiesPage } from "./pages/Capabilities";
 import { FindingPage } from "./pages/Finding";
 import { HomePage } from "./pages/Home";
 import { LoginPage } from "./pages/Login";
@@ -32,6 +33,8 @@ function page(route: Route) {
       return <SystemPage />;
     case "secrets":
       return <SecretsPage />;
+    case "capabilities":
+      return <CapabilitiesPage />;
     default:
       return <p className="text-sm text-zinc-400">Página não encontrada.</p>;
   }

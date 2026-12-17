@@ -203,6 +203,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/catalogs/capability-matrix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Capability Matrix
+         * @description Matriz de capacidades por canal e tipo de acesso (ADR-0028).
+         */
+        get: operations["capability_matrix_v1_catalogs_capability_matrix_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/evidence/{evidence_id}": {
         parameters: {
             query?: never;
@@ -630,6 +650,15 @@ export interface components {
          * @enum {string}
          */
         Capability: "text_interaction" | "streaming" | "reset_session" | "multi_identity" | "synthetic_fixtures" | "tool_calls" | "screenshots";
+        /** CapabilityMatrix */
+        CapabilityMatrix: {
+            /** Catalog Version */
+            catalog_version: string;
+            /** Categories */
+            categories: components["schemas"]["CategoryCoverageRow"][];
+            /** Routes */
+            routes: components["schemas"]["MatrixRoute"][];
+        };
         /** CatalogFramework */
         CatalogFramework: {
             /** Editions */
@@ -661,12 +690,33 @@ export interface components {
             required_capabilities: components["schemas"]["Capability"][];
             severity: components["schemas"]["Severity"];
         };
+        /** CategoryCoverageRow */
+        CategoryCoverageRow: {
+            /** Category */
+            category: string;
+            /** Edition */
+            edition: string;
+            /** Framework */
+            framework: string;
+            /** Levels */
+            levels: {
+                [key: string]: "verified" | "conditional" | "none";
+            };
+            /** Name */
+            name: string;
+        };
         /**
          * Channel
          * @description Canal de interação com o alvo (SPEC §4).
          * @enum {string}
          */
         Channel: "browser" | "http" | "mcp" | "model";
+        /** ConditionalCapability */
+        ConditionalCapability: {
+            capability: components["schemas"]["Capability"];
+            /** Condition */
+            condition: string;
+        };
         /**
          * Confidence
          * @enum {string}
@@ -1106,6 +1156,45 @@ export interface components {
             not_applicable?: {
                 [key: string]: string;
             };
+        };
+        /** MatrixCell */
+        MatrixCell: {
+            /** Detail */
+            detail?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "runs" | "conditional" | "missing_capability" | "not_in_suite" | "unsupported";
+            /** Test Id */
+            test_id: string;
+        };
+        /** MatrixRoute */
+        MatrixRoute: {
+            /**
+             * Access
+             * @enum {string}
+             */
+            access: "lab" | "target";
+            /** Capabilities */
+            capabilities: components["schemas"]["Capability"][];
+            /** Cells */
+            cells: components["schemas"]["MatrixCell"][];
+            channel: components["schemas"]["Channel"];
+            /** Conditional Capabilities */
+            conditional_capabilities: components["schemas"]["ConditionalCapability"][];
+            /** Id */
+            id: string;
+            /** Lab Channels */
+            lab_channels: string[];
+            /** Note */
+            note: string | null;
+            /** Suite */
+            suite: ("lab" | "target" | "mcp") | null;
+            /** Supported By Platform */
+            supported_by_platform: boolean;
+            /** Title */
+            title: string;
         };
         /** McpExecution */
         McpExecution: {
@@ -2067,6 +2156,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CatalogInfo"];
+                };
+            };
+        };
+    };
+    capability_matrix_v1_catalogs_capability_matrix_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityMatrix"];
                 };
             };
         };

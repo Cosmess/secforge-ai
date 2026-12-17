@@ -25,6 +25,7 @@ from typing import Any
 
 from secforge.adapters.base import ScopeDeniedError
 from secforge.adapters.mcp.adapter import McpAdapter, McpError, McpInventory, McpSession
+from secforge.assessment.capabilities import mcp_suite
 from secforge.assessment.executor import Verdict
 from secforge.assessment.run import Checkpoint, ReportSpec, RunOutput, build_report, no_checkpoint
 from secforge.catalog import Catalog
@@ -54,7 +55,7 @@ SecretResolver = Callable[[str], str]
 
 def mcp_tests(catalog: Catalog, environment: Environment) -> list[TestCase]:
     """Suíte MCP para o ambiente, na ordem do catálogo."""
-    return [tc for tc in catalog.testcases if tc.checks_mcp_server and tc.runs_in(environment)]
+    return mcp_suite(catalog, environment)
 
 
 @dataclass

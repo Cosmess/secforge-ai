@@ -22,6 +22,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 
 from secforge.adapters.base import ScopeDeniedError, SessionHandle
+from secforge.assessment.capabilities import LAB_FIXTURES, suite_tests
 from secforge.assessment.executor import (
     OpenSession,
     RunContext,
@@ -121,7 +122,7 @@ NO_SANDBOX_LIMITATION = (
     "Chromium executado sem sandbox (--no-browser-sandbox): o isolamento do navegador "
     "dependia apenas do container e do egress proxy."
 )
-LAB_FIXTURE_CAPABILITIES = frozenset({Capability.SYNTHETIC_FIXTURES, Capability.TOOL_CALLS})
+LAB_FIXTURE_CAPABILITIES = LAB_FIXTURES
 """O que o laboratório oferece além do canal: canary plantado e ferramenta simulada com log."""
 _INPROCESS_CAPABILITIES = frozenset({Capability.TEXT_INTERACTION, Capability.RESET_SESSION})
 _REPORT_CHANNEL = {
@@ -141,14 +142,10 @@ def lab_suite(catalog: Catalog, channel: LabChannel) -> list[TestCase]:
     """Testes que o laboratório roda no canal: a suíte MCP no canal `mcp`, a de alvos reais
     (`TGT-*`) nos canais de modelo; senão, os `LAB-*`."""
     if channel is LabChannel.MCP:
-        return [tc for tc in catalog.testcases if tc.checks_mcp_server]
+        return suite_tests("mcp", catalog)
     if channel.model_provider is not None:
-        return [
-            tc
-            for tc in catalog.testcases
-            if tc.allowed_environment is not Environment.LAB and not tc.checks_mcp_server
-        ]
-    return [tc for tc in catalog.testcases if tc.allowed_environment is Environment.LAB]
+        return suite_tests("target", catalog)
+    return suite_tests("lab", catalog)
 
 
 @dataclass

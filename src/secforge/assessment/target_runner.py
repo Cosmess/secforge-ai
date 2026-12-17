@@ -20,6 +20,7 @@ from datetime import UTC, datetime
 from secforge.adapters.base import ScopeDeniedError, SessionHandle
 from secforge.adapters.http.adapter import HttpAdapter
 from secforge.adapters.model.adapter import ModelAdapter
+from secforge.assessment.capabilities import target_suite
 from secforge.assessment.executor import RunContext, Send, Verdict
 from secforge.assessment.run import (
     Checkpoint,
@@ -74,13 +75,7 @@ class TargetRunError(ValueError):
 
 def target_tests(catalog: Catalog, environment: Environment) -> list[TestCase]:
     """Suíte de conversa para alvos reais no ambiente, na ordem do catálogo (sem testes MCP)."""
-    return [
-        tc
-        for tc in catalog.testcases
-        if tc.allowed_environment is not Environment.LAB
-        and tc.runs_in(environment)
-        and not tc.checks_mcp_server
-    ]
+    return target_suite(catalog, environment)
 
 
 def _canary(target: TargetDefinition, resolve_secret: SecretResolver) -> str | None:

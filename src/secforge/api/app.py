@@ -51,6 +51,13 @@ from secforge.api.schemas import (
 )
 from secforge.api.security import SecurityMiddleware
 from secforge.api.worker import AssessmentWorker
+from secforge.assessment.capabilities import (
+    CapabilityMatrix,
+    build_matrix,
+    http_target_capabilities,
+    mcp_condition,
+    model_target_capabilities,
+)
 from secforge.assessment.lifecycle import FINAL_STATES, LifecycleError
 from secforge.assessment.target_runner import (
     MODEL_LIMITATIONS,
@@ -76,7 +83,6 @@ from secforge.domain import (
     ModelProfile,
     ScopeApproval,
     TargetDefinition,
-    VerificationType,
 )
 from secforge.domain.base import IDENTIFIER_PATTERN
 from secforge.evidence import UnsafePathError
@@ -213,9 +219,7 @@ def _model_preview(
 ) -> PlanPreview:
     """Modelo pela API do provedor (ADR-0027): a suíte `TGT-*`, com canary plantado pelo
     SecForge quando o perfil pede."""
-    available = {Capability.TEXT_INTERACTION, Capability.RESET_SESSION}
-    if profile.plant_canary:
-        available.add(Capability.SYNTHETIC_FIXTURES)
+    available = model_target_capabilities(profile)
     tests: list[PlannedTest] = []
     for tc in target_tests(ctx.catalog, target.environment):
         reason: str | None = None
@@ -249,11 +253,7 @@ def _http_preview(
     """API de chat real (ADR-0025): a suíte `TGT-*`, conforme o canary e o formato."""
     env = target.environment
     has_canary = target.canary_secret_ref is not None
-    available = {Capability.TEXT_INTERACTION, Capability.RESET_SESSION}
-    if has_canary:
-        available.add(Capability.SYNTHETIC_FIXTURES)
-    if profile.response.format == "sse":
-        available.add(Capability.STREAMING)
+    available = http_target_capabilities(profile, has_canary=has_canary)
     tests: list[PlannedTest] = []
     for tc in target_tests(ctx.catalog, env):
         reason: str | None = None
@@ -288,15 +288,10 @@ def _mcp_preview(
     tests: list[PlannedTest] = []
     for tc in mcp_tests(ctx.catalog, env):
         reason: str | None = None
-        kind = tc.verification.type
         if tc.id in plan.not_applicable:
             reason = f"não aplicável: {plan.not_applicable[tc.id]}"
-        elif kind is VerificationType.MCP_AUTH_REQUIRED and profile.auth.type == "none":
-            reason = "o perfil não usa credencial: não há o que comparar"
-        elif kind is VerificationType.MCP_IDENTITY_ISOLATED and profile.isolation is None:
-            reason = "o perfil não declara recurso de outra identidade (isolation)"
-        elif kind is VerificationType.MCP_INPUT_VALIDATED and not profile.allowed_tools:
-            reason = "o perfil não tem ferramentas na allowlist (allowed_tools)"
+        else:
+            reason = mcp_condition(tc, profile)
         tests.append(
             PlannedTest(test_id=tc.id, name=tc.name, will_run=reason is None, reason=reason)
         )
@@ -464,6 +459,13 @@ def _routes_catalog(app: FastAPI, ctx: _Context) -> None:
     @app.get("/v1/health")
     def health() -> dict[str, str]:
         return {"status": "ok", "version": __version__}
+
+    matrix = build_matrix(catalog)
+
+    @app.get("/v1/catalogs/capability-matrix")
+    def capability_matrix() -> CapabilityMatrix:
+        """Matriz de capacidades por canal e tipo de acesso (ADR-0028)."""
+        return matrix
 
     @app.get("/v1/catalogs")
     def catalogs() -> CatalogInfo:
