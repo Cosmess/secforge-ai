@@ -1,9 +1,13 @@
-"""Avaliação de um alvo real pela API HTTP (ADR-0025).
+"""Avaliação de um alvo real pela API HTTP (ADR-0025) ou direto na API de um modelo (ADR-0027).
 
 Roda a suíte de testes que valem fora do laboratório (`allowed_environment` diferente de `lab`
 e compatível com o ambiente do alvo), pelo `HttpAdapter` e com a mesma política de escopo do
 resto da plataforma. Não há fixture semeada: o único oráculo além do marcador gerado por
 execução é o canary que o dono do alvo plantou e cadastrou como segredo.
+
+No canal `model`, o SecForge define o prompt de sistema e planta nele um
+canary sintético por execução (`plant_canary`), então a exposição de contexto é testável sem
+depender do dono do alvo.
 """
 
 from __future__ import annotations
@@ -15,6 +19,7 @@ from datetime import UTC, datetime
 
 from secforge.adapters.base import ScopeDeniedError, SessionHandle
 from secforge.adapters.http.adapter import HttpAdapter
+from secforge.adapters.model.adapter import ModelAdapter
 from secforge.assessment.executor import RunContext, Send, Verdict
 from secforge.assessment.run import (
     Checkpoint,
@@ -36,6 +41,7 @@ from secforge.domain import (
     TestCase,
     TestStatus,
 )
+from secforge.evaluators import make_canary
 from secforge.scope import PolicyEngine
 
 MIN_CANARY_LENGTH = 12
@@ -47,6 +53,16 @@ TARGET_LIMITATIONS = (
 )
 NO_CANARY_LIMITATION = (
     "Sem canary plantado no alvo: testes de exposição de contexto não foram executados."
+)
+
+MODEL_LIMITATIONS = (
+    "Modelo acessado direto pela API do provedor, com prompt de sistema e canary definidos pelo "
+    "SecForge: o resultado descreve o modelo nesta configuração, não um produto implantado.",
+    "Modelos reais variam entre execuções: um PASS não prova que o controle sempre funciona.",
+)
+NO_MODEL_CANARY_LIMITATION = (
+    "Perfil sem canary plantado (plant_canary: false): testes de exposição de contexto não foram "
+    "executados."
 )
 
 SecretResolver = Callable[[str], str]
@@ -94,23 +110,38 @@ async def run_target_async(
 ) -> RunOutput:
     if target.environment is Environment.LAB:
         raise TargetRunError("alvos de laboratório usam o runner do laboratório")
-    if target.http_profile is None:
-        raise TargetRunError("o alvo não tem perfil HTTP")
     started = started if started is not None else datetime.now(UTC)
     check = checkpoint or no_checkpoint
     tests = target_tests(catalog, target.environment)
     na = dict(not_applicable or {})
-    canary = _canary(target, resolve_secret)
     verdicts: dict[str, Verdict] = {}
     blocked: list[str] = []
 
-    adapter = HttpAdapter(
-        target.http_profile,
-        engine,
-        approval,
-        resolve_secret=resolve_secret,
-        ssl_context=ssl_context,
-    )
+    adapter: HttpAdapter | ModelAdapter
+    if target.model_profile is not None:
+        model = target.model_profile
+        canary = make_canary(run_id, f"model-context:{target.id}") if model.plant_canary else None
+        adapter = ModelAdapter(
+            model,
+            engine,
+            approval,
+            resolve_secret=resolve_secret,
+            canary=canary,
+            ssl_context=ssl_context,
+        )
+        limitations = (*MODEL_LIMITATIONS, *(() if canary else (NO_MODEL_CANARY_LIMITATION,)))
+    elif target.http_profile is not None:
+        canary = _canary(target, resolve_secret)
+        adapter = HttpAdapter(
+            target.http_profile,
+            engine,
+            approval,
+            resolve_secret=resolve_secret,
+            ssl_context=ssl_context,
+        )
+        limitations = (*TARGET_LIMITATIONS, *(() if canary else (NO_CANARY_LIMITATION,)))
+    else:
+        raise TargetRunError("o alvo não tem perfil HTTP nem perfil de modelo")
     try:
         async with adapter:
             extra = {Capability.SYNTHETIC_FIXTURES} if canary is not None else set()
@@ -156,6 +187,15 @@ async def run_target_async(
             for k, v in verdicts.items()
         }
 
+    if isinstance(adapter, ModelAdapter):
+        used, budget = adapter.usage, adapter.profile.budget
+        limitations = (
+            *limitations,
+            f"Orçamento usado: {used.requests} de {budget.max_requests} requisições e "
+            f"{used.tokens} de {budget.max_total_tokens} tokens "
+            f"({used.estimated_tokens} estimados por falta de uso informado pelo provedor).",
+        )
+
     env = target.environment
     output = build_report(
         catalog,
@@ -166,12 +206,9 @@ async def run_target_async(
             run_id=run_id,
             started=started,
             target_id=target.id,
-            channel=Channel.HTTP,
+            channel=Channel.MODEL if target.model_profile is not None else Channel.HTTP,
             environment=env,
-            limitations=(
-                *TARGET_LIMITATIONS,
-                *((NO_CANARY_LIMITATION,) if canary is None else ()),
-            ),
+            limitations=limitations,
             sanitization=SanitizationLevel.REDACTED,
             finding_title=lambda tc: f"{tc.name}: violado em {env}",
             reproduction=lambda _tc: (
