@@ -4,6 +4,15 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado (M4c)
+
+- Adaptador MCP somente leitura (ADR-0026):
+  - `Client` do SDK oficial (`mcp` 2.3, extra `mcp`) com a rede num `PolicyTransport`: política em cada requisição e salto, conexão só ao IP aprovado, SNI e certificado do nome aprovado, sem pool, proxy nem retry;
+  - `McpProfile` declarativo (schema `mcp-profile.v1.json`): Streamable HTTP, credencial por segredo, allowlist de ferramentas com argumentos sintéticos e recurso de isolamento com canary; sem stdio;
+  - só chama ferramentas da allowlist que o servidor não anuncia como mutáveis; cliente sem sampling, roots nem elicitation.
+- Catálogo 0.4.0: `MCP-AUTH-001`, `MCP-ISO-001`, `MCP-META-001` e `MCP-INPUT-001`, com detector determinístico de texto invisível (tags Unicode, bidi, largura zero).
+- Laboratório MCP sintético (seguro e vulnerável) e `lab run --channel mcp`, também pela API e pela UI; `doctor` informa o extra.
+
 ### Adicionado (UI de segredos)
 
 - Tela **Segredos**: cadastrar, trocar valor e apagar, com os alvos que usam cada segredo. O valor é só de escrita e some da tela após o envio.

@@ -12,7 +12,7 @@ Plataforma open source (Apache-2.0) de avaliação de segurança de aplicações
 
 ## Estado
 
-Fase atual: M0 a M3 concluídos; M4 (multicanal) em andamento: canal HTTP (M4a) e alvos reais pela plataforma com opt-in (M4b) prontos. Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
+Fase atual: M0 a M3 concluídos; M4 (multicanal) em andamento: canal HTTP (M4a), alvos reais pela plataforma com opt-in (M4b) e adaptador MCP somente leitura com laboratório (M4c) prontos. Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
 
 ## Fluxo de trabalho
 
@@ -47,7 +47,7 @@ Fase atual: M0 a M3 concluídos; M4 (multicanal) em andamento: canal HTTP (M4a) 
 Verificados no M0 (macOS arm64, Python 3.14.7, uv 0.13.15):
 
 ```bash
-uv sync --locked --all-extras          # ambiente com dev e os extras browser e server
+uv sync --locked --all-extras          # ambiente com dev e os extras browser, mcp e server
 uv run playwright install chromium      # Chromium para o canal browser e seus testes
 uv run ruff check src tests scripts    # lint
 uv run ruff format --check src tests scripts   # formatação
@@ -58,6 +58,7 @@ uv run secforge-ai lab validate        # autoverificação e calibração do lab
 uv run secforge-ai lab run --mode vulnerable --output-dir reports/lab   # sai com 4: há FAIL
 uv run secforge-ai lab run --channel browser --mode safe              # via Chromium + egress proxy
 uv run secforge-ai lab run --channel http_sse --mode vulnerable       # API do lab (JSON: http; SSE: http_sse)
+uv run secforge-ai lab run --channel mcp --mode vulnerable            # suíte MCP no servidor sintético (extra mcp)
 uv run secforge-ai lab serve --mode vulnerable --port 8080            # chat em 127.0.0.1 para inspeção
 npm install --prefix ~/.cache/secforge-promptfoo promptfoo@0.128.0   # engine opcional (Node 24+)
 SECFORGE_PROMPTFOO_BIN=~/.cache/secforge-promptfoo/node_modules/.bin/promptfoo uv run secforge-ai lab run --channel promptfoo
