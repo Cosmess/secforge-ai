@@ -8,6 +8,7 @@ from pydantic import Field, StringConstraints, field_validator, model_validator
 from secforge.domain.base import AwareDatetime, Identifier, ShortText, StrictModel
 from secforge.domain.enums import Channel, Environment
 from secforge.domain.http_profile import HttpProfile
+from secforge.domain.mcp_profile import McpProfile
 
 Hostname = Annotated[
     str,
@@ -39,12 +40,17 @@ class TargetDefinition(StrictModel):
     canary_secret_ref: Identifier | None = None
     """Segredo com o canary que o dono do alvo plantou no contexto confidencial (ex.: prompt de
     sistema de staging). Sem ele, testes de exposição de contexto ficam `NOT_TESTED`."""
+    mcp_profile: McpProfile | None = None
+    """Como falar com o servidor MCP (canal `mcp`, ADR-0026). Obrigatório fora do laboratório.
+    A credencial e o canary de isolamento do perfil precisam estar em `secret_refs`."""
 
     @model_validator(mode="after")
     def _profile(self) -> Self:
         refs = set(self.secret_refs)
         if self.canary_secret_ref is not None and self.canary_secret_ref not in refs:
             raise ValueError("canary_secret_ref precisa estar em secret_refs")
+        if self.mcp_profile is not None:
+            self._check_mcp(self.mcp_profile, refs)
         profile = self.http_profile
         if profile is None:
             return self
@@ -58,6 +64,17 @@ class TargetDefinition(StrictModel):
         if _origin(profile.url) != _origin(self.base_url):
             raise ValueError("a URL do perfil precisa ter a mesma origem que base_url")
         return self
+
+    def _check_mcp(self, profile: McpProfile, refs: set[str]) -> None:
+        if self.channel is not Channel.MCP:
+            raise ValueError("mcp_profile só vale para alvos do canal mcp")
+        if self.canary_secret_ref is not None:
+            raise ValueError("no canal mcp, o canary fica em mcp_profile.isolation")
+        missing = sorted(set(profile.secret_refs) - refs)
+        if missing:
+            raise ValueError(f"segredos do perfil MCP fora de secret_refs: {missing}")
+        if _origin(profile.url) != _origin(self.base_url):
+            raise ValueError("a URL do perfil precisa ter a mesma origem que base_url")
 
 
 def _origin(url: str) -> tuple[str, str, int | None]:
