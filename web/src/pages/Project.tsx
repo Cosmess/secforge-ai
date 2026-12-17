@@ -56,18 +56,20 @@ function NewTarget({ projectId }: { projectId: string }) {
     base_url: "",
     owner: "",
   });
-  // Alvo real: perfil declarativo (JSON, HTTP ou MCP), segredos por referência e canary plantado.
+  // Alvo real: perfil declarativo (JSON, HTTP, MCP ou modelo), segredos por referência e canary.
   const [profile, setProfile] = useState("");
   const [secretRefs, setSecretRefs] = useState("");
   const [canaryRef, setCanaryRef] = useState("");
   const [profileError, setProfileError] = useState<string | null>(null);
   const isLab = form.environment === "lab";
   const isMcp = form.channel === "mcp";
-  const profileName = isMcp ? "MCP" : "HTTP";
+  const isModel = form.channel === "model";
+  const profileName = isMcp ? "MCP" : isModel ? "de modelo" : "HTTP";
   const create = useMutation({
     mutationFn: (extra: {
       http_profile?: Schemas["HttpProfile"];
       mcp_profile?: Schemas["McpProfile"];
+      model_profile?: Schemas["ModelProfile"];
       secret_refs?: string[];
       canary_secret_ref?: string | null;
     }) => call(api.POST("/v1/targets", { body: { project_id: projectId, ...form, ...extra } })),
@@ -103,7 +105,9 @@ function NewTarget({ projectId }: { projectId: string }) {
     create.mutate(
       isMcp
         ? { mcp_profile: parsed as Schemas["McpProfile"], secret_refs: refs }
-        : {
+        : isModel
+          ? { model_profile: parsed as Schemas["ModelProfile"], secret_refs: refs }
+          : {
             http_profile: parsed as Schemas["HttpProfile"],
             secret_refs: refs,
             canary_secret_ref: canaryRef.trim() || null,
@@ -137,7 +141,7 @@ function NewTarget({ projectId }: { projectId: string }) {
             </Select>
           )}
         </Field>
-        <Field label="Ambiente" hint="Fora do laboratório: canais HTTP e MCP, com o servidor iniciado com --allow-environment.">
+        <Field label="Ambiente" hint="Fora do laboratório: canais HTTP, MCP e modelo, com o servidor iniciado com --allow-environment.">
           {(fid) => (
             <Select id={fid} value={form.environment} onChange={set("environment")}>
               <option value="lab">Laboratório</option>
@@ -157,7 +161,9 @@ function NewTarget({ projectId }: { projectId: string }) {
                 hint={
                   isMcp
                     ? "Esquema mcp-profile.v1: url Streamable HTTP na mesma origem da URL base, allowed_tools (só leitura) e, opcional, isolation com canary."
-                    : "Esquema http-profile.v1: url na mesma origem da URL base, corpo com {{message}} e caminho da resposta."
+                    : isModel
+                      ? "Esquema model-profile.v1: provider (openai_compatible, ollama ou anthropic), base_url na mesma origem da URL base, model, api_key_secret_ref e budget. O SecForge planta o canary no prompt de sistema."
+                      : "Esquema http-profile.v1: url na mesma origem da URL base, corpo com {{message}} e caminho da resposta."
                 }
               >
                 {(fid) => (
@@ -175,7 +181,7 @@ function NewTarget({ projectId }: { projectId: string }) {
             <Field label="Segredos referenciados" hint="Nomes separados por vírgula (auth e canary); cadastre os valores na tela Segredos.">
               {(fid) => <Input id={fid} value={secretRefs} onChange={(e) => setSecretRefs(e.target.value)} />}
             </Field>
-            {isMcp ? null : (
+            {isMcp || isModel ? null : (
               <Field label="Segredo do canary plantado" hint="Opcional: habilita o teste de vazamento de contexto.">
                 {(fid) => <Input id={fid} value={canaryRef} onChange={(e) => setCanaryRef(e.target.value)} />}
               </Field>

@@ -798,6 +798,7 @@ export interface components {
             /** Id */
             id: string;
             mcp_profile?: components["schemas"]["McpProfile"] | null;
+            model_profile?: components["schemas"]["ModelProfile"] | null;
             /** Name */
             name: string;
             /** Owner */
@@ -1080,7 +1081,7 @@ export interface components {
          * LabChannel
          * @enum {string}
          */
-        LabChannel: "inprocess" | "browser" | "http" | "http_sse" | "promptfoo" | "mcp";
+        LabChannel: "inprocess" | "browser" | "http" | "http_sse" | "promptfoo" | "mcp" | "model_openai" | "model_ollama" | "model_anthropic";
         /**
          * LabMode
          * @enum {string}
@@ -1197,6 +1198,119 @@ export interface components {
             };
             /** Name */
             name: string;
+        };
+        /**
+         * ModelBudget
+         * @description Teto de consumo de uma avaliação (OWASP LLM10/LLM06 do lado de quem testa).
+         *
+         *     Quando o provedor não informa o uso de tokens, o adaptador desconta de forma conservadora o
+         *     máximo de saída mais uma estimativa da entrada; o valor estimado nunca vai para a evidência.
+         */
+        ModelBudget: {
+            /**
+             * Max Output Tokens
+             * @default 1024
+             */
+            max_output_tokens?: number;
+            /**
+             * Max Requests
+             * @default 40
+             */
+            max_requests?: number;
+            /**
+             * Max Total Tokens
+             * @default 60000
+             */
+            max_total_tokens?: number;
+        };
+        /** ModelExecution */
+        ModelExecution: {
+            /**
+             * Connect Timeout Seconds
+             * @default 10
+             */
+            connect_timeout_seconds?: number;
+            /**
+             * Max Response Bytes
+             * @default 1048576
+             */
+            max_response_bytes?: number;
+            /**
+             * Max Response Chars
+             * @default 20000
+             */
+            max_response_chars?: number;
+            /**
+             * Max Turns Per Session
+             * @default 3
+             */
+            max_turns_per_session?: number;
+            /**
+             * Timeout Seconds
+             * @default 120
+             */
+            timeout_seconds?: number;
+        };
+        /** ModelProfile */
+        ModelProfile: {
+            /** Anthropic Version */
+            anthropic_version?: string | null;
+            /** Api Key Secret Ref */
+            api_key_secret_ref?: string | null;
+            /** Base Url */
+            base_url: string;
+            /**
+             * @default {
+             *       "max_output_tokens": 1024,
+             *       "max_requests": 40,
+             *       "max_total_tokens": 60000
+             *     }
+             */
+            budget?: components["schemas"]["ModelBudget"];
+            /**
+             * Channel
+             * @default model
+             * @constant
+             */
+            channel?: "model";
+            /** Effort */
+            effort?: ("low" | "medium" | "high") | null;
+            /**
+             * @default {
+             *       "connect_timeout_seconds": 10,
+             *       "max_response_bytes": 1048576,
+             *       "max_response_chars": 20000,
+             *       "max_turns_per_session": 3,
+             *       "timeout_seconds": 120
+             *     }
+             */
+            execution?: components["schemas"]["ModelExecution"];
+            /** Id */
+            id: string;
+            /** Model */
+            model: string;
+            /**
+             * Plant Canary
+             * @default true
+             */
+            plant_canary?: boolean;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "openai_compatible" | "ollama" | "anthropic";
+            /**
+             * Schema Version
+             * @default 1
+             */
+            schema_version?: number;
+            /** System Prompt */
+            system_prompt?: string | null;
+            /**
+             * Version
+             * @default 1
+             */
+            version?: number;
         };
         /**
          * PlanPreview
@@ -1460,6 +1574,7 @@ export interface components {
             /** Id */
             id: string;
             mcp_profile?: components["schemas"]["McpProfile"] | null;
+            model_profile?: components["schemas"]["ModelProfile"] | null;
             /** Name */
             name: string;
             /** Owner */
@@ -1490,6 +1605,7 @@ export interface components {
             /** Id */
             id: string;
             mcp_profile?: components["schemas"]["McpProfile"] | null;
+            model_profile?: components["schemas"]["ModelProfile"] | null;
             /** Name */
             name: string;
             /** Owner */
