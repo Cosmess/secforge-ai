@@ -12,7 +12,7 @@ Plataforma open source (Apache-2.0) de avaliação de segurança de aplicações
 
 ## Estado
 
-Fase atual: M0 a M3 concluídos; M4 (multicanal) em andamento: canal HTTP (M4a), alvos reais pela plataforma com opt-in (M4b) e adaptador MCP somente leitura com laboratório (M4c) prontos. Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
+Fase atual: M0 a M3 concluídos; M4 (multicanal) em andamento: canal HTTP (M4a), alvos reais pela plataforma com opt-in (M4b) adaptador MCP somente leitura com laboratório (M4c) e servidores MCP reais pela plataforma (M4d) prontos. Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
 
 ## Fluxo de trabalho
 

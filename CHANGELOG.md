@@ -4,6 +4,15 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado (M4d)
+
+- Servidores MCP reais pela plataforma (adendo ao ADR-0026):
+  - alvo com `mcp_profile`, cujos segredos precisam estar em `secret_refs`;
+  - prévia com a suíte `MCP-*` e o motivo de cada teste que não roda;
+  - execução pelo worker com `run_mcp`.
+- Fora do laboratório, os canais aceitos são `http` e `mcp`.
+- UI: perfil MCP em JSON no cadastro do alvo.
+
 ### Adicionado (M4c)
 
 - Adaptador MCP somente leitura (ADR-0026):

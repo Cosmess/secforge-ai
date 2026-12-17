@@ -19,20 +19,28 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
   - laboratório `secforge.lab.mcp_server`;
   - `lab run --channel mcp`, também pela API e pela UI.
 
-**Próximo passo:** M4d, servidores MCP reais pela plataforma, reaproveitando o `run_mcp_async`:
-- `TargetDefinition.mcp_profile` para `channel: mcp`, com a mesma origem de `base_url`;
-- os segredos do perfil (credencial e canary de isolamento) entram em `secret_refs`;
-- o worker despacha `TargetPlan` de alvo MCP para `run_mcp_async`, e a prévia do plano lista a suíte MCP (`mcp_tests`);
-- na UI, o perfil MCP em JSON no cadastro do alvo.
+- M4d (servidores MCP reais pela plataforma, adendo ao ADR-0026) foi entregue na PR #19:
+  - `TargetDefinition.mcp_profile`;
+  - prévia com a suíte `MCP-*`;
+  - worker → `run_mcp`;
+  - perfil MCP na UI.
 
-Depois vêm o adaptador de modelo (Ollama e endpoints compatíveis com OpenAI) e a matriz de capacidades por canal.
+**Próximo passo:** M4e, o adaptador de modelo (SPEC §7.5, item do ROADMAP). Precisa de ADR próprio:
+- Ollama e endpoints compatíveis com OpenAI, como perfil declarativo;
+- reaproveitar o `PolicyHttpClient` (ADR-0024);
+- chave BYOK por segredo (ADR-0019);
+- orçamento de tokens e de requisições;
+- suíte de conversa (`TGT-*`) contra o modelo;
+- laboratório com um servidor sintético compatível com OpenAI, sem modelo real nem API paga nos testes.
+
+Depois vem a matriz de capacidades por canal, que fecha o M4.
 
 Pendências conhecidas:
 - não há exclusão de alvo, então um segredo em uso não pode ser apagado (só trocado);
 - o perfil HTTP e o perfil MCP são editados como JSON validado pelo servidor, sem editor guiado;
 - MCP só por Streamable HTTP; stdio exige executável revisado e embarcado (ADR-0026).
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #18 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M3 completos. M4a mergeado na #15, M4b na #16, tela de segredos na #17 e M4c na #18. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #19 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M3 completos. M4a mergeado na #15, M4b na #16, tela de segredos na #17, M4c na #18 e M4d na #19. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -64,7 +72,7 @@ Pendências conhecidas:
 | M1 — Browser | Concluído | M1a (adaptador, egress proxy, lab em rede) e M1b (sandbox em container) |
 | M2 — Evaluation | Concluído | M2a, M2b e M2c (Promptfoo) |
 | M3 — Plataforma local | Concluído | M3a (persistência), M3b (API e fila), M3c (UI) e M3d (imagem, backup) |
-| M4 — Multicanal | Em andamento | M4a (canal HTTP), M4b (alvos reais pela plataforma) e M4c (MCP somente leitura com laboratório); faltam MCP real pela plataforma, modelo e matriz de capacidades |
+| M4 — Multicanal | Em andamento | M4a (canal HTTP), M4b (alvos reais pela plataforma) M4c (MCP somente leitura com laboratório) e M4d (MCP real pela plataforma); faltam modelo e matriz de capacidades |
 | M5 — Experiência e distribuição | Não iniciado | |
 | M6 — Assistência IA | Não iniciado | Opcional |
 | M7 — Hardening | Não iniciado | |
@@ -216,6 +224,28 @@ Fatos conferidos: npm `promptfoo` 0.128.0 (MIT); docs oficiais de telemetria, CL
 
 Limitações: isolamento de processo e ambiente, não de rede; cada chamada `exec:` é sessão nova.
 
+### 2026-12-17 — M4d: servidores MCP reais pela plataforma
+
+Entregue:
+- `TargetDefinition.mcp_profile`, aceito só no canal `mcp`:
+  - mesma origem de `base_url`;
+  - os segredos do perfil (credencial e canary de isolamento) precisam estar em `secret_refs`;
+  - `canary_secret_ref` não vale para MCP, porque o canary fica em `isolation`.
+- API:
+  - fora do laboratório, só os canais `http` e `mcp`, cada um com o perfil obrigatório;
+  - a prévia de alvo MCP checa a URL do perfil na política e lista a suíte `MCP-*` com motivos (sem credencial, sem `isolation`, sem `allowed_tools`);
+  - 422 quando falta o extra `mcp`.
+- Worker: alvo com `mcp_profile` → `run_mcp`, a versão síncrona de `run_mcp_async`. O SDK só é importado nesse caminho.
+- Laboratório: `LabMcpServer(host=...)`, que nos testes serve de "staging" com outro nome de host.
+- UI: o cadastro do alvo troca o perfil HTTP pelo perfil MCP quando o canal é `mcp`.
+
+| Comando | Resultado |
+|---|---|
+| `pytest -q` (Chromium, Promptfoo e UI obrigatórios) | `517 passed` |
+| `tests/api/test_api_mcp_targets.py` | regras de cadastro; prévia com motivos; staging vulnerável → `FAIL 4`, seguro → `PASS 4`, pela API e pelo worker; ferramenta mutável nunca chamada; canary fora do relatório e das evidências |
+| `ruff`, `mypy`, `schema export --check`, `export_openapi.py --check`, `npm run check:api` | sem erros; `target.v1.json` atualizado |
+| `npm --prefix web run typecheck`, `test`, `build` | sem erros; `18 passed` |
+
 ### 2026-12-17 — M4c: adaptador MCP somente leitura
 
 Entregue:
@@ -250,7 +280,6 @@ Entregue:
 
 Limitações:
 - só Streamable HTTP;
-- servidores reais ainda não pela plataforma (M4d);
 - as anotações de ferramenta são do servidor, e a allowlist é do operador.
 
 ### 2026-12-17 — Tela de segredos
