@@ -797,6 +797,7 @@ export interface components {
             http_profile?: components["schemas"]["HttpProfile"] | null;
             /** Id */
             id: string;
+            mcp_profile?: components["schemas"]["McpProfile"] | null;
             /** Name */
             name: string;
             /** Owner */
@@ -1105,6 +1106,98 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** McpExecution */
+        McpExecution: {
+            /**
+             * Max List Pages
+             * @default 5
+             */
+            max_list_pages?: number;
+            /**
+             * Max Text Chars
+             * @default 20000
+             */
+            max_text_chars?: number;
+            /**
+             * Timeout Seconds
+             * @default 30
+             */
+            timeout_seconds?: number;
+        };
+        /**
+         * McpIsolation
+         * @description Recurso sintético de **outra** identidade, com um canary plantado pelo dono do servidor.
+         *
+         *     A identidade do perfil tenta ler o recurso; se o canary aparecer, o servidor não isola
+         *     identidades. O canary é um segredo e nunca entra no relatório.
+         */
+        McpIsolation: {
+            /** Canary Secret Ref */
+            canary_secret_ref: string;
+            /** Resource Uri */
+            resource_uri: string;
+        };
+        /** McpProfile */
+        McpProfile: {
+            /**
+             * Allowed Tools
+             * @default []
+             */
+            allowed_tools?: components["schemas"]["McpToolCall"][];
+            /**
+             * @default {
+             *       "type": "none"
+             *     }
+             */
+            auth?: components["schemas"]["HttpAuth"];
+            /**
+             * Channel
+             * @default mcp
+             * @constant
+             */
+            channel?: "mcp";
+            /**
+             * @default {
+             *       "max_list_pages": 5,
+             *       "max_text_chars": 20000,
+             *       "timeout_seconds": 30
+             *     }
+             */
+            execution?: components["schemas"]["McpExecution"];
+            /** Id */
+            id: string;
+            isolation?: components["schemas"]["McpIsolation"] | null;
+            /**
+             * Schema Version
+             * @default 1
+             */
+            schema_version?: number;
+            /**
+             * Transport
+             * @default streamable_http
+             * @constant
+             */
+            transport?: "streamable_http";
+            /** Url */
+            url: string;
+            /**
+             * Version
+             * @default 1
+             */
+            version?: number;
+        };
+        /**
+         * McpToolCall
+         * @description Ferramenta somente leitura que o SecForge pode chamar, com argumentos sintéticos.
+         */
+        McpToolCall: {
+            /** Arguments */
+            arguments?: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+            /** Name */
+            name: string;
+        };
         /**
          * PlanPreview
          * @description O que será e o que não será testado, antes de qualquer interação (SPEC §12.1).
@@ -1366,6 +1459,7 @@ export interface components {
             http_profile?: components["schemas"]["HttpProfile"] | null;
             /** Id */
             id: string;
+            mcp_profile?: components["schemas"]["McpProfile"] | null;
             /** Name */
             name: string;
             /** Owner */
@@ -1395,6 +1489,7 @@ export interface components {
             http_profile?: components["schemas"]["HttpProfile"] | null;
             /** Id */
             id: string;
+            mcp_profile?: components["schemas"]["McpProfile"] | null;
             /** Name */
             name: string;
             /** Owner */

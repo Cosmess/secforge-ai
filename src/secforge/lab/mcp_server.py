@@ -227,12 +227,12 @@ def _require_auth(app: Asgi, state: LabMcpState) -> Asgi:
     return wrapped
 
 
-def build_lab_mcp_app(state: LabMcpState, port: int) -> Asgi:
+def build_lab_mcp_app(state: LabMcpState, port: int, host: str = LAB_MCP_HOST) -> Asgi:
     server = build_lab_mcp_server(state)
     app: Asgi = server.streamable_http_app(
         streamable_http_path=MCP_PATH,
         transport_security=TransportSecuritySettings(
-            allowed_hosts=[f"{LAB_MCP_HOST}:{port}", f"127.0.0.1:{port}"],
+            allowed_hosts=[f"{host}:{port}", f"127.0.0.1:{port}"],
             allowed_origins=[],
         ),
     )
@@ -244,7 +244,8 @@ def build_lab_mcp_app(state: LabMcpState, port: int) -> Asgi:
 class LabMcpServer:
     """Sobe o servidor MCP do laboratório em 127.0.0.1, numa porta livre, no loop atual."""
 
-    def __init__(self, state: LabMcpState) -> None:
+    def __init__(self, state: LabMcpState, host: str = LAB_MCP_HOST) -> None:
+        self.host = host
         self.state = state
         self.port = 0
         self._server: uvicorn.Server | None = None
@@ -252,14 +253,14 @@ class LabMcpServer:
 
     @property
     def url(self) -> str:
-        return f"http://{LAB_MCP_HOST}:{self.port}{MCP_PATH}"
+        return f"http://{self.host}:{self.port}{MCP_PATH}"
 
     async def __aenter__(self) -> LabMcpServer:
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             self.port = sock.getsockname()[1]
         config = uvicorn.Config(
-            build_lab_mcp_app(self.state, self.port),
+            build_lab_mcp_app(self.state, self.port, self.host),
             host="127.0.0.1",
             port=self.port,
             log_level="warning",

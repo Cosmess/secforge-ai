@@ -15,6 +15,7 @@ from secforge.domain import (
     FindingState,
     FrameworkRef,
     HttpProfile,
+    McpProfile,
     Severity,
     TestResult,
     TestStatus,
@@ -74,6 +75,7 @@ class CreateTarget(StrictModel):
     secret_refs: tuple[Identifier, ...] = ()
     http_profile: HttpProfile | None = None
     canary_secret_ref: Identifier | None = None
+    mcp_profile: McpProfile | None = None
 
 
 class TargetDetail(TargetDefinition):
