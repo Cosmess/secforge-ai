@@ -30,3 +30,4 @@ Cada decisão relevante é registrada em um ADR numerado, com contexto, decisão
 | [0024](0024-canal-http-cliente-com-politica.md) | Canal HTTP com cliente próprio sujeito à política | Aceito |
 | [0025](0025-avaliacao-de-alvos-reais.md) | Avaliação de alvos reais pela plataforma | Aceito |
 | [0026](0026-adaptador-mcp-somente-leitura.md) | Adaptador MCP somente leitura, sobre o SDK oficial e a política de rede | Aceito |
+| [0027](0027-adaptador-de-modelo.md) | Adaptador de modelo: Ollama, compatível com OpenAI e Anthropic | Aceito |

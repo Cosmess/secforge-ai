@@ -93,6 +93,9 @@ export function NewAssessmentPage({ targetId }: { targetId: string }) {
                     <option value="http_sse">API HTTP (SSE, streaming)</option>
                     <option value="promptfoo">Promptfoo (engine opcional)</option>
                     <option value="mcp">Servidor MCP sintético (somente leitura)</option>
+                    <option value="model_openai">Modelo sintético (formato OpenAI)</option>
+                    <option value="model_ollama">Modelo sintético (formato Ollama)</option>
+                    <option value="model_anthropic">Modelo sintético (formato Anthropic)</option>
                   </Select>
                 )}
               </Field>

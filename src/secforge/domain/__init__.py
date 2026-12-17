@@ -44,6 +44,7 @@ from secforge.domain.http_profile import (
 )
 from secforge.domain.interaction import Capabilities, Interaction, Observation, TokenUsage
 from secforge.domain.mcp_profile import McpExecution, McpIsolation, McpProfile, McpToolCall
+from secforge.domain.model_profile import ModelBudget, ModelExecution, ModelProfile
 from secforge.domain.profile import (
     BrowserAuthentication,
     BrowserExecution,
@@ -101,6 +102,9 @@ __all__ = [
     "McpIsolation",
     "McpProfile",
     "McpToolCall",
+    "ModelBudget",
+    "ModelExecution",
+    "ModelProfile",
     "Observation",
     "Probe",
     "ProbeCarrier",

@@ -199,8 +199,9 @@ def lab_run(
         LabChannel,
         typer.Option(
             help="inprocess (sem rede), browser (Chromium + egress proxy), http e http_sse "
-            "(API JSON ou SSE pelo cliente com política) ou promptfoo (engine opcional em "
-            "processo isolado)."
+            "(API JSON ou SSE pelo cliente com política), promptfoo (engine opcional em "
+            "processo isolado), mcp (servidor MCP sintético) ou model_openai, model_ollama e "
+            "model_anthropic (modelo sintético no formato de cada provedor)."
         ),
     ] = LabChannel.INPROCESS,
     browser_sandbox: Annotated[

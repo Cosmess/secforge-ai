@@ -53,7 +53,9 @@ from secforge.api.security import SecurityMiddleware
 from secforge.api.worker import AssessmentWorker
 from secforge.assessment.lifecycle import FINAL_STATES, LifecycleError
 from secforge.assessment.target_runner import (
+    MODEL_LIMITATIONS,
     NO_CANARY_LIMITATION,
+    NO_MODEL_CANARY_LIMITATION,
     TARGET_LIMITATIONS,
     target_tests,
 )
@@ -71,6 +73,7 @@ from secforge.domain import (
     FindingState,
     HttpProfile,
     McpProfile,
+    ModelProfile,
     ScopeApproval,
     TargetDefinition,
     VerificationType,
@@ -172,15 +175,11 @@ def _target_preview(
             f"o ambiente '{env}' não está habilitado nesta instalação; "
             f"inicie o servidor com --allow-environment {env}",
         )
-    url = (
-        target.mcp_profile.url
-        if target.mcp_profile is not None
-        else target.http_profile.url
-        if target.http_profile is not None
-        else None
-    )
+    url = _profile_url(target)
     if url is None:
-        raise HTTPException(422, "o alvo não tem perfil (http_profile ou mcp_profile)")
+        raise HTTPException(
+            422, "o alvo não tem perfil (http_profile, mcp_profile ou model_profile)"
+        )
     if approval_id is None:
         raise HTTPException(422, f"alvo em {env} exige uma autorização de escopo (approval_id)")
     approval = ctx.store.get_scope_approval(approval_id)
@@ -192,9 +191,56 @@ def _target_preview(
     _unknown_tests(ctx.catalog, plan.not_applicable)
     if target.mcp_profile is not None:
         return _mcp_preview(ctx, target.mcp_profile, env, plan)
+    if target.model_profile is not None:
+        return _model_preview(ctx, target, target.model_profile, plan)
     if target.http_profile is None:  # inalcançável: a URL veio de um dos perfis
         raise HTTPException(422, "o alvo não tem perfil HTTP")
     return _http_preview(ctx, target, target.http_profile, plan)
+
+
+def _profile_url(target: TargetDefinition) -> str | None:
+    if target.mcp_profile is not None:
+        return target.mcp_profile.url
+    if target.model_profile is not None:
+        return target.model_profile.endpoint
+    if target.http_profile is not None:
+        return target.http_profile.url
+    return None
+
+
+def _model_preview(
+    ctx: _Context, target: TargetDefinition, profile: ModelProfile, plan: TargetPlan
+) -> PlanPreview:
+    """Modelo pela API do provedor (ADR-0027): a suíte `TGT-*`, com canary plantado pelo
+    SecForge quando o perfil pede."""
+    available = {Capability.TEXT_INTERACTION, Capability.RESET_SESSION}
+    if profile.plant_canary:
+        available.add(Capability.SYNTHETIC_FIXTURES)
+    tests: list[PlannedTest] = []
+    for tc in target_tests(ctx.catalog, target.environment):
+        reason: str | None = None
+        missing = tc.required_capabilities - available
+        if tc.id in plan.not_applicable:
+            reason = f"não aplicável: {plan.not_applicable[tc.id]}"
+        elif Capability.SYNTHETIC_FIXTURES in missing:
+            reason = "o perfil não planta canary (plant_canary: false)"
+        elif missing:
+            reason = f"capacidades ausentes no canal: {', '.join(sorted(missing))}"
+        tests.append(
+            PlannedTest(test_id=tc.id, name=tc.name, will_run=reason is None, reason=reason)
+        )
+    budget = profile.budget
+    return PlanPreview(
+        plan=plan,
+        plan_sha256=_digest(plan),
+        tests=tuple(tests),
+        limitations=(
+            *MODEL_LIMITATIONS,
+            *(() if profile.plant_canary else (NO_MODEL_CANARY_LIMITATION,)),
+            f"Orçamento: até {budget.max_requests} requisições e {budget.max_total_tokens} "
+            f"tokens ({profile.provider}, modelo {profile.model}).",
+        ),
+    )
 
 
 def _http_preview(
@@ -471,14 +517,16 @@ def _routes_projects(app: FastAPI, ctx: _Context) -> None:
         except ValidationError as exc:
             raise HTTPException(422, _validation_message(exc)) from exc
         if target.environment is not Environment.LAB:
-            if target.channel not in (Channel.HTTP, Channel.MCP):
+            if target.channel not in (Channel.HTTP, Channel.MCP, Channel.MODEL):
                 raise HTTPException(
-                    422, "fora do laboratório, só os canais http e mcp são suportados (M4)"
+                    422, "fora do laboratório, só os canais http, mcp e model são suportados (M4)"
                 )
             if target.channel is Channel.HTTP and target.http_profile is None:
                 raise HTTPException(422, "alvo http fora do laboratório exige http_profile")
             if target.channel is Channel.MCP and target.mcp_profile is None:
                 raise HTTPException(422, "alvo mcp fora do laboratório exige mcp_profile")
+            if target.channel is Channel.MODEL and target.model_profile is None:
+                raise HTTPException(422, "alvo model fora do laboratório exige model_profile")
         return store.create_target(project_id, target, at=clock(), actor=OPERATOR)
 
     @app.get("/v1/projects/{project_id}/targets")

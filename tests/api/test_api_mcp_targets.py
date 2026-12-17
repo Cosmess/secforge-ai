@@ -154,7 +154,7 @@ def run(client: TestClient) -> dict[str, Any]:
         ({"secret_refs": ["mcp-token"]}, "fora de secret_refs"),
         ({"channel": "http"}, "só vale para alvos do canal mcp"),
         ({"base_url": "http://outro.secforge.test:1/"}, "mesma origem"),
-        ({"channel": "model", "mcp_profile": None}, "http e mcp"),
+        ({"channel": "browser", "mcp_profile": None}, "http, mcp e model"),
     ],
 )
 def test_mcp_target_registration_rules(
