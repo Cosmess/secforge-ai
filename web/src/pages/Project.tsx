@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 
-import { api, call } from "../api/client";
+import { api, call, type Schemas } from "../api/client";
 import { EnvironmentBadge } from "../components/labels";
 import { Empty, PageTitle } from "../components/Layout";
 import { Button } from "../components/ui/button";
 import { Card, CardHeader } from "../components/ui/card";
-import { ErrorText, Field, Input, Select } from "../components/ui/field";
+import { ErrorText, Field, Input, Select, Textarea } from "../components/ui/field";
 import { href } from "../lib/router";
 
 type Channel = "browser" | "http" | "mcp" | "model";
@@ -56,11 +56,23 @@ function NewTarget({ projectId }: { projectId: string }) {
     base_url: "",
     owner: "",
   });
+  // Alvo real: perfil HTTP declarativo (JSON), segredos por referência e canary plantado.
+  const [profile, setProfile] = useState("");
+  const [secretRefs, setSecretRefs] = useState("");
+  const [canaryRef, setCanaryRef] = useState("");
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const isLab = form.environment === "lab";
   const create = useMutation({
-    mutationFn: () => call(api.POST("/v1/targets", { body: { project_id: projectId, ...form } })),
+    mutationFn: (extra: {
+      http_profile?: Schemas["HttpProfile"];
+      secret_refs?: string[];
+      canary_secret_ref?: string | null;
+    }) => call(api.POST("/v1/targets", { body: { project_id: projectId, ...form, ...extra } })),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["targets", projectId] });
       setForm((f) => ({ ...f, id: "", name: "", base_url: "" }));
+      setProfile("");
+      setCanaryRef("");
     },
   });
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) =>
@@ -68,7 +80,26 @@ function NewTarget({ projectId }: { projectId: string }) {
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    create.mutate();
+    setProfileError(null);
+    if (isLab) {
+      create.mutate({});
+      return;
+    }
+    let parsed: Schemas["HttpProfile"];
+    try {
+      parsed = JSON.parse(profile) as Schemas["HttpProfile"];
+    } catch {
+      setProfileError("O perfil HTTP precisa ser um JSON válido.");
+      return;
+    }
+    create.mutate({
+      http_profile: parsed,
+      secret_refs: secretRefs
+        .split(",")
+        .map((r) => r.trim())
+        .filter(Boolean),
+      canary_secret_ref: canaryRef.trim() || null,
+    });
   }
 
   return (
@@ -97,7 +128,7 @@ function NewTarget({ projectId }: { projectId: string }) {
             </Select>
           )}
         </Field>
-        <Field label="Ambiente" hint="Por enquanto a plataforma executa só alvos de laboratório.">
+        <Field label="Ambiente" hint="Fora do laboratório: só canal HTTP, com o servidor iniciado com --allow-environment.">
           {(fid) => (
             <Select id={fid} value={form.environment} onChange={set("environment")}>
               <option value="lab">Laboratório</option>
@@ -109,7 +140,35 @@ function NewTarget({ projectId }: { projectId: string }) {
         <Field label="URL base">
           {(fid) => <Input id={fid} required value={form.base_url} onChange={set("base_url")} />}
         </Field>
+        {isLab ? null : (
+          <>
+            <div className="md:col-span-3">
+              <Field
+                label="Perfil HTTP (JSON)"
+                hint="Esquema http-profile.v1: url na mesma origem da URL base, corpo com {{message}} e caminho da resposta."
+              >
+                {(fid) => (
+                  <Textarea
+                    id={fid}
+                    required
+                    rows={8}
+                    className="font-mono text-xs"
+                    value={profile}
+                    onChange={(e) => setProfile(e.target.value)}
+                  />
+                )}
+              </Field>
+            </div>
+            <Field label="Segredos referenciados" hint="Nomes separados por vírgula (auth e canary); cadastre os valores com PUT /v1/secrets/{nome}.">
+              {(fid) => <Input id={fid} value={secretRefs} onChange={(e) => setSecretRefs(e.target.value)} />}
+            </Field>
+            <Field label="Segredo do canary plantado" hint="Opcional: habilita o teste de vazamento de contexto.">
+              {(fid) => <Input id={fid} value={canaryRef} onChange={(e) => setCanaryRef(e.target.value)} />}
+            </Field>
+          </>
+        )}
         <div className="md:col-span-3">
+          {profileError ? <p className="text-sm text-red-300">{profileError}</p> : null}
           <ErrorText error={create.error} />
           <Button type="submit" className="mt-2" disabled={create.isPending}>
             Criar alvo

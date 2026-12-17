@@ -72,6 +72,15 @@ export function SystemPage() {
             </li>
           ))}
         </ul>
+        {system.data ? (
+          <p className="mt-3 text-sm text-zinc-400">
+            Ambientes habilitados para avaliação:{" "}
+            <span className="font-mono text-zinc-200">{system.data.allowed_environments.join(", ")}</span>
+            {system.data.allowed_environments.length <= 1
+              ? " (alvos reais exigem iniciar o servidor com --allow-environment)"
+              : null}
+          </p>
+        ) : null}
       </Card>
       <Card>
         <CardHeader
