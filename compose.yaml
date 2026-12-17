@@ -1,12 +1,18 @@
-# Uso: docker compose run --rm secforge lab run --channel browser --mode vulnerable
-# Relatórios ficam em ./reports (no Linux, o diretório precisa aceitar escrita do uid 10001).
-# Opções de segurança explicadas no ADR-0014.
+# Plataforma local: docker compose up -d   → http://127.0.0.1:3000
+# Token da API (na primeira vez e para trocar): docker compose exec secforge secforge-ai token rotate
+# Avaliação avulsa pela CLI: docker compose run --rm secforge lab run --channel browser --mode vulnerable
+# Relatórios da CLI ficam em ./reports (no Linux, o diretório precisa aceitar escrita do uid 10001).
+# Banco, chave de segredos e evidências ficam no volume secforge-data (backup: docs/operations.md).
+# Opções de segurança explicadas no ADR-0014 e no ADR-0023.
 services:
   secforge:
     build: .
     image: ${SECFORGE_IMAGE:-secforge-ai:local}
     init: true
     read_only: true
+    ports:
+      # Só a própria máquina: a API não foi feita para ficar exposta na rede.
+      - "127.0.0.1:${SECFORGE_HOST_PORT:-3000}:3000"
     tmpfs:
       - /tmp:size=256m
       - /home/secforge:size=64m
@@ -17,4 +23,8 @@ services:
       - no-new-privileges:true
       - seccomp=./deploy/seccomp/chromium.json
     volumes:
+      - secforge-data:/data
       - ./reports:/work/reports
+
+volumes:
+  secforge-data:
