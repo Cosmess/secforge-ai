@@ -8,7 +8,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 **Última atualização:** 2026-12-17
 
-**Onde paramos:** M5 em andamento. M5a (telas de catálogo, histórico e regressões e relatórios, ADR-0029) entregue na PR #22; M5b (editor guiado de perfis, validação sem gravar e configurações só leitura, ADR-0030) na PR #23.
+**Onde paramos:** M5 em andamento. M5a (telas de catálogo, histórico e regressões e relatórios, ADR-0029) entregue na PR #22; M5b (editor guiado de perfis, validação sem gravar e configurações só leitura, ADR-0030) na PR #23; M5c (imagens amd64 e arm64 verificadas em runners nativos e pipeline de release com SBOM, assinatura e proveniência, ADR-0031) na PR #24.
 - M0 a M3 estão concluídos.
 - M4a (canal HTTP, ADR-0024) foi mergeado na PR #15.
 - M4b (alvos reais pela plataforma, ADR-0025) foi mergeado na PR #16. Depois dele veio a tela Segredos (PR #17): só escrita, com `used_by`; segredo em uso não é apagado.
@@ -47,10 +47,16 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
   - `POST /v1/targets/validate` e botão Validar;
   - `GET /v1/settings` e tela Configurações (só leitura).
 
+- M5c (ADR-0031), entregue na PR #24:
+  - `scripts/smoke_container.sh`, rodado no CI em matriz `ubuntu-26.04` (amd64) e `ubuntu-26.04-arm` (arm64);
+  - `release.yml`: na tag `vX.Y.Z`, publica no GHCR o índice multiarquitetura, com assinatura cosign keyless, SBOM SPDX como atestação e proveniência SLSA. Em PR, faz só o ensaio, sem publicar.
+
 **Próximo passo:** continuar o M5 (ROADMAP). Sugestão de ordem:
-1. M5c: imagens no GHCR (amd64 e arm64 testadas separadamente), SBOM e assinatura;
-2. documentação de uso e release com changelog;
-3. Browser Recorder com aprovação do operador.
+1. M5d: documentação de instalação e uso e a primeira release:
+   - versão `0.1.0` no `pyproject.toml` e CHANGELOG fechado;
+   - **pedir confirmação ao usuário antes de criar a tag**, que publica a imagem;
+   - depois da publicação, tornar público o pacote no GHCR (ação do dono) e verificar com `cosign verify`;
+2. Browser Recorder com aprovação do operador.
 
 **Combinado com o usuário:** ao final, ele fará um teste integrado como usuário do produto, inclusive com a própria chave da Anthropic (canal `model`). Não usar chaves reais antes disso.
 
@@ -60,7 +66,7 @@ Pendências conhecidas:
 - MCP só por Streamable HTTP; stdio exige executável revisado e embarcado (ADR-0026).
 - Canal de modelo sem streaming e sem Anthropic via Bedrock, Vertex AI ou Foundry (ADR-0027).
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #23 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M4 completos. M4a mergeado na #15, M4b na #16, tela de segredos na #17, M4c na #18 M4d na #19 e M4e na #20 e a matriz de capacidades na #21; M5a na #22 e M5b na #23. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #24 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M4 completos. M4a mergeado na #15, M4b na #16, tela de segredos na #17, M4c na #18 M4d na #19 e M4e na #20 e a matriz de capacidades na #21; M5a na #22, M5b na #23 e M5c na #24. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -93,11 +99,33 @@ Pendências conhecidas:
 | M2 — Evaluation | Concluído | M2a, M2b e M2c (Promptfoo) |
 | M3 — Plataforma local | Concluído | M3a (persistência), M3b (API e fila), M3c (UI) e M3d (imagem, backup) |
 | M4 — Multicanal | Concluído | M4a (canal HTTP), M4b (alvos reais pela plataforma), M4c (MCP somente leitura com laboratório), M4d (MCP real pela plataforma), M4e (modelo: Ollama, OpenAI-compatível e Anthropic) e matriz de capacidades |
-| M5 — Experiência e distribuição | Em andamento | M5a (telas de catálogo, histórico e regressões e relatórios) e M5b (editor guiado e configurações) |
+| M5 — Experiência e distribuição | Em andamento | M5a (telas), M5b (editor guiado e configurações) e M5c (imagens amd64/arm64, SBOM e assinatura) |
 | M6 — Assistência IA | Não iniciado | Opcional |
 | M7 — Hardening | Não iniciado | |
 
 ## Registro
+
+### 2026-12-17 — M5c: imagens amd64 e arm64, SBOM e assinatura
+
+Entregue (ADR-0031):
+- `scripts/smoke_container.sh`: arquitetura, não-root, sandbox do Chromium com seccomp, laboratório browser e MCP, plataforma (`smoke_platform.sh`) e falha fechada.
+- CI: job de container em matriz nativa (`ubuntu-26.04` e `ubuntu-26.04-arm`).
+- `.github/workflows/release.yml`:
+  - build e verificação nativos e SBOM SPDX (Syft);
+  - push por arquitetura, índice multiarquitetura (`:<versão>` e `:<major.minor>`, sem `latest`);
+  - cosign keyless no índice e nas imagens, SBOM como atestação, proveniência SLSA e `cosign verify` no fim.
+- Actions novas fixadas por SHA, com a versão conferida na API do GitHub: `anchore/sbom-action` v0.24.4, `sigstore/cosign-installer` v4.1.4, `actions/attest-build-provenance` v4.2.2, `actions/upload-artifact` v7.0.2 e `actions/download-artifact` v8.0.2.
+
+| Comando | Resultado |
+|---|---|
+| `scripts/smoke_container.sh` local (macOS, Docker 29.7.2, arm64) | `linux/arm64`: todas as verificações passaram |
+| CI, PR #24: Container amd64 e Container arm64 | ambos passaram |
+| `release.yml` em ensaio (PR #24): Imagem amd64 e Imagem arm64 | verificações passaram; SBOM com 248 (amd64) e 246 (arm64) pacotes, incluindo `secforge-ai`, `fastapi` e `playwright`; publish pulado (não é tag) |
+
+Pendente:
+- o caminho de publicação (login, push, índice, assinatura e atestações) só roda de verdade na primeira tag;
+- o pacote GHCR nasce privado;
+- Trivy na imagem fica para depois (a SCA de Python e npm já roda no CI).
 
 ### 2026-12-17 — M5b: editor guiado de perfis e configurações
 

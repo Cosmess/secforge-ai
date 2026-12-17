@@ -108,6 +108,27 @@ docker compose up -d
 
 O token restaurado é o mesmo do backup. Se quiser, troque-o com `token rotate`.
 
+## Imagem publicada (GHCR)
+
+A partir da primeira release, a imagem fica em `ghcr.io/cosmess/secforge-ai:<versão>` para `linux/amd64` e `linux/arm64`. As duas arquiteturas são construídas e verificadas em runners nativos antes do push ([ADR-0031](adr/0031-imagens-multiarquitetura-sbom-e-assinatura.md)). Não há tag `latest`: fixe a versão ou o digest.
+
+Antes de rodar, verifique a assinatura (cosign keyless, emitida para o workflow de release):
+
+```bash
+VERSION=0.1.0   # a versão que vai usar
+cosign verify ghcr.io/cosmess/secforge-ai:$VERSION \
+  --certificate-identity "https://github.com/Cosmess/secforge-ai/.github/workflows/release.yml@refs/tags/v$VERSION" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+# SBOM SPDX de uma arquitetura (atestação assinada):
+cosign verify-attestation --type spdxjson ghcr.io/cosmess/secforge-ai:$VERSION \
+  --certificate-identity "https://github.com/Cosmess/secforge-ai/.github/workflows/release.yml@refs/tags/v$VERSION" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
+# Proveniência do build (SLSA):
+gh attestation verify oci://ghcr.io/cosmess/secforge-ai:$VERSION --repo Cosmess/secforge-ai
+```
+
+Para usar a imagem publicada com o `compose.yaml`, defina `SECFORGE_IMAGE=ghcr.io/cosmess/secforge-ai:$VERSION` e rode `docker compose up -d` sem `--build`.
+
 ## Atualizar
 
 ```bash
