@@ -152,6 +152,8 @@ flowchart LR
 
 A UI é publicada apenas em `127.0.0.1`. Ambientes compartilhados não são suportados (SPEC §15).
 
+**Distribuição** (ADR-0031): imagem para `linux/amd64` e `linux/arm64`, cada uma construída e verificada em runner nativo (CI de cada PR e release). A release publica `ghcr.io/cosmess/secforge-ai:<versão>` como índice multiarquitetura, assinado com cosign keyless, com SBOM SPDX por arquitetura como atestação e proveniência SLSA. Não há tag `latest`.
+
 ## 8. Extensibilidade
 
 - **Novo canal:** implementar o protocolo `TargetAdapter` (`probe`, `open_session`, `interact`, `reset_session`, `close_session`) e declarar as `Capabilities`.

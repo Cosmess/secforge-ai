@@ -9,7 +9,7 @@ Plataforma open source de avaliação de segurança de aplicações de IA: um DA
 
 > ## Estado do projeto: fase inicial
 >
-> Implementado: **M0** (contratos, policy engine, laboratório, CLI, relatórios), **M1** (adaptador de browser com egress proxy e Chromium com sandbox em container) e **M2** (verificadores determinísticos, OWASP LLM 2025 e 2026, cobertura, triagem e Promptfoo opcional), **M3** (plataforma local: API, UI, SQLite e imagem Docker) e, do **M4**, o canal HTTP, a avaliação de alvos reais de staging ou produção pela API de chat, com opt-in da instalação, o adaptador MCP somente leitura, com laboratório e servidores reais pela plataforma, o adaptador de modelo (Ollama, OpenAI-compatível e Anthropic) e a matriz de capacidades. Do **M5**, já existem as telas de catálogo, histórico e regressões e relatórios, o editor guiado de perfis com validação sem gravar e as configurações. Ainda faltam a distribuição assinada, o Browser Recorder e o modo endurecido. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
+> Implementado: **M0** (contratos, policy engine, laboratório, CLI, relatórios), **M1** (adaptador de browser com egress proxy e Chromium com sandbox em container) e **M2** (verificadores determinísticos, OWASP LLM 2025 e 2026, cobertura, triagem e Promptfoo opcional), **M3** (plataforma local: API, UI, SQLite e imagem Docker) e, do **M4**, o canal HTTP, a avaliação de alvos reais de staging ou produção pela API de chat, com opt-in da instalação, o adaptador MCP somente leitura, com laboratório e servidores reais pela plataforma, o adaptador de modelo (Ollama, OpenAI-compatível e Anthropic) e a matriz de capacidades. Do **M5**, já existem as telas de catálogo, histórico e regressões e relatórios, o editor guiado de perfis com validação sem gravar e as configurações. O pipeline de imagens multiarquitetura (amd64 e arm64), assinadas e com SBOM, está pronto; a primeira publicação acontece com a primeira release. Ainda faltam a release, o Browser Recorder e o modo endurecido. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
 
 ## Para que serve
 
@@ -260,7 +260,7 @@ Códigos de saída, para uso em CI: `0` sucesso, `1` verificação falhou, `2` u
 
 ## Início rápido com Docker
 
-Uma imagem traz API, interface, fila, SQLite e Chromium com sandbox. Ainda não é publicada em registry, então construa localmente:
+Uma imagem traz API, interface, fila, SQLite e Chromium com sandbox, para `linux/amd64` e `linux/arm64`. As duas arquiteturas são verificadas em runners nativos a cada PR. As releases publicam a imagem em `ghcr.io/cosmess/secforge-ai`, assinada com cosign, com SBOM SPDX e proveniência SLSA; veja como verificar em [`docs/operations.md`](docs/operations.md#imagem-publicada-ghcr) ([ADR-0031](docs/adr/0031-imagens-multiarquitetura-sbom-e-assinatura.md)). Para construir localmente:
 
 ```bash
 git clone https://github.com/Cosmess/secforge-ai.git && cd secforge-ai
@@ -315,7 +315,7 @@ Relatório e evidências da CLI ficam em `./reports`. Em host Linux, esse diret�
 
 `--no-browser-sandbox` existe só para ambientes descartáveis: a execução avisa e o relatório registra a limitação.
 
-**Planejado:** imagem publicada em `ghcr.io/cosmess/secforge-ai` com SBOM e assinatura (M5) e modo endurecido com o browser em sidecar para alvos reais (M7).
+**Planejado:** modo endurecido com o browser em sidecar para alvos reais (M7).
 
 ## Canais e cobertura
 

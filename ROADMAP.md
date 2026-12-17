@@ -57,7 +57,8 @@ Prioridade inicial: **M0, M1 e M2** (CLI, chat local e relatório) antes da UI c
 - [ ] Browser Recorder com aprovação do operador
 - [x] Telas: catálogo, histórico e regressões, relatórios e auditoria
 - [x] Telas: editor guiado de perfis e configurações (só leitura)
-- [ ] Imagens no GHCR (amd64 e arm64 testadas separadamente), SBOM e assinatura
+- [x] Imagens amd64 e arm64 testadas separadamente (runners nativos) e pipeline de publicação no GHCR com SBOM, assinatura e proveniência
+- [ ] Primeira publicação no GHCR (com a primeira release)
 - [ ] Documentação de instalação e uso; release com changelog
 
 ## M6 — Assistência IA (opcional)

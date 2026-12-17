@@ -109,8 +109,17 @@ jobs:
         run: npm audit --audit-level=high
 
   container:
-    name: Container (imagem, sandbox e plataforma)
-    runs-on: ubuntu-latest
+    # Cada arquitetura em runner nativo (ADR-0031): nada de emulação para declarar suporte.
+    name: Container ${{ matrix.arch }} (imagem, sandbox e plataforma)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-26.04
+          - arch: arm64
+            runner: ubuntu-26.04-arm
+    runs-on: ${{ matrix.runner }}
     env:
       IMAGE: secforge-ai:ci
     steps:
@@ -118,47 +127,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Build da imagem
-        run: docker build -t "$IMAGE" .
-      - name: Roda como não-root
-        run: test "$(docker run --rm --entrypoint id "$IMAGE" -u)" = "10001"
-      - name: Sandbox ativo com o perfil seccomp (renderer isolado)
-        run: |
-          docker run --rm --init --cap-drop ALL --security-opt no-new-privileges \
-            --security-opt seccomp="$PWD/deploy/seccomp/chromium.json" \
-            --read-only --tmpfs /tmp --tmpfs /home/secforge \
-            -v "$PWD/scripts/probe_chromium_sandbox.py:/opt/probe.py:ro" \
-            --entrypoint python "$IMAGE" /opt/probe.py
-      - name: Laboratório pelo compose (espera FAIL no modo vulnerable, saída 4)
-        run: |
-          mkdir -p reports && chmod 777 reports
-          set +e
-          SECFORGE_IMAGE="$IMAGE" docker compose run --rm secforge lab run --channel browser --mode vulnerable --output-dir reports/ci
-          rc=$?
-          set -e
-          test "$rc" -eq 4
-          test -s reports/ci/report.json
-      - name: Laboratório MCP no container (sem capabilities, espera FAIL no modo vulnerable)
-        run: |
-          set +e
-          docker run --rm --init --cap-drop ALL --security-opt no-new-privileges \
-            --read-only --tmpfs /tmp --tmpfs /home/secforge "$IMAGE" \
-            lab run --channel mcp --mode vulnerable --output-dir /tmp/r
-          rc=$?
-          set -e
-          test "$rc" -eq 4
-      - name: Plataforma no Docker (saúde, token, UI, avaliação pela API, backup e restauração)
-        run: SECFORGE_IMAGE="$IMAGE" scripts/smoke_platform.sh
-      - name: Sem o perfil, falha fechada (sem fallback para --no-sandbox)
-        run: |
-          set +e
-          out=$(docker run --rm --init --cap-drop ALL --security-opt no-new-privileges \
-            --read-only --tmpfs /tmp --tmpfs /home/secforge "$IMAGE" \
-            lab run --channel browser --mode safe --output-dir /tmp/r 2>&1)
-          rc=$?
-          set -e
-          echo "$out"
-          test "$rc" -eq 1
-          echo "$out" | grep -q "não iniciou com sandbox"
+        run: docker buildx build --provenance=false --sbom=false --load -t "$IMAGE" .
+      - name: Verificações da imagem (arquitetura, não-root, sandbox, laboratório, plataforma)
+        run: EXPECT_ARCH=${{ matrix.arch }} scripts/smoke_container.sh
 
   audit:
     name: Auditoria de dependências

@@ -4,6 +4,17 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado (M5c: imagens)
+
+- Imagem verificada em `linux/amd64` e `linux/arm64`, cada uma em runner nativo do GitHub, a cada PR (ADR-0031). As verificações ficam em `scripts/smoke_container.sh`: arquitetura, não-root, sandbox do Chromium, laboratório browser e MCP, plataforma e falha fechada.
+- Workflow `release.yml`: na tag `vX.Y.Z`, publica `ghcr.io/cosmess/secforge-ai:<versão>` (índice multiarquitetura, sem `latest`) com:
+  - assinatura cosign keyless;
+  - SBOM SPDX por arquitetura como atestação;
+  - proveniência SLSA.
+  
+  Em PRs que mudam o fluxo, roda o build, as verificações e o SBOM sem publicar.
+- `docs/operations.md`: como verificar a assinatura, o SBOM e a proveniência antes de usar a imagem.
+
 ### Adicionado (M5b: editor guiado e configurações)
 
 - Editor guiado de perfis no cadastro de alvo (ADR-0030), por canal:
