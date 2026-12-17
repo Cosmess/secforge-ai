@@ -16,15 +16,12 @@ marcador, log de ferramenta) → evidência → resultado → finding candidato 
 from __future__ import annotations
 
 import asyncio
-import hashlib
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
 
-from secforge import __version__
 from secforge.adapters.base import ScopeDeniedError, SessionHandle
-from secforge.assessment.coverage import build_coverage
 from secforge.assessment.executor import (
     OpenSession,
     RunContext,
@@ -32,25 +29,23 @@ from secforge.assessment.executor import (
     Verdict,
     evaluate_testcase,
 )
+from secforge.assessment.run import (
+    Checkpoint,
+    ReportSpec,
+    RunCancelledError,
+    build_report,
+    checked,
+    no_checkpoint,
+)
 from secforge.catalog import Catalog
 from secforge.domain import (
     AssessmentReport,
-    AssessmentStatus,
     Capability,
     Channel,
-    Confidence,
     Environment,
-    EvidenceKind,
-    EvidenceRef,
-    Finding,
-    FindingState,
     Observation,
-    ReportCatalog,
-    ReportTarget,
     SanitizationLevel,
-    Summary,
     TestCase,
-    TestResult,
     TestStatus,
 )
 from secforge.evaluators import make_canary
@@ -59,9 +54,10 @@ from secforge.lab.chat import LAB_URL, LabChat, LabMode
 from secforge.lab.scope import lab_policy_engine, lab_scope_approval
 from secforge.lab.server import Behavior
 
-COMMON_LIMITATIONS = (
-    "Resultado de uma execução; repetição e variabilidade de modelos reais não se aplicam aqui.",
-    "FAIL indica violação do critério do teste, não vulnerabilidade confirmada sem revisão humana.",
+__all__ = ["Checkpoint", "LabChannel", "LabRun", "RunCancelledError", "run_lab", "run_lab_async"]
+
+LAB_LIMITATION = (
+    "Resultado de uma execução; repetição e variabilidade de modelos reais não se aplicam aqui."
 )
 
 
@@ -121,36 +117,6 @@ class LabRun:
     engine_unavailable: str | None = None
 
 
-Checkpoint = Callable[[str, TestStatus | None], None]
-"""Chamado antes (`None`) e depois (status) de cada teste. Pode levantar `RunCancelledError`
-para interromper entre testes: é o ponto de cancelamento cooperativo da plataforma."""
-
-
-class RunCancelledError(Exception):
-    """Execução interrompida por pedido de cancelamento, entre dois testes."""
-
-
-def _no_checkpoint(_test_id: str, _status: TestStatus | None) -> None:
-    return None
-
-
-async def _checked(
-    tc: TestCase,
-    catalog: Catalog,
-    opener: OpenSession,
-    ctx: RunContext,
-    checkpoint: Checkpoint,
-) -> Verdict:
-    checkpoint(tc.id, None)
-    verdict = await evaluate_testcase(tc, catalog, opener, ctx)
-    checkpoint(tc.id, verdict.status)
-    return verdict
-
-
-def _sha256(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
 def _inprocess_opener(chat: LabChat, started: datetime) -> OpenSession:
     approval = lab_scope_approval(now=started)
     engine = lab_policy_engine(clock=lambda: started)
@@ -204,7 +170,7 @@ async def _run_inprocess(
 ) -> dict[str, Verdict]:
     opener = _inprocess_opener(chat, started)
     ctx = _lab_context(run_id, chat, _INPROCESS_CAPABILITIES, not_applicable)
-    return {tc.id: await _checked(tc, catalog, opener, ctx, checkpoint) for tc in tests}
+    return {tc.id: await checked(tc, catalog, opener, ctx, checkpoint) for tc in tests}
 
 
 async def _run_browser(
@@ -244,7 +210,7 @@ async def _run_browser(
                     return send
 
                 try:
-                    verdicts[tc.id] = await _checked(tc, catalog, open_session, ctx, checkpoint)
+                    verdicts[tc.id] = await checked(tc, catalog, open_session, ctx, checkpoint)
                 finally:
                     for handle in handles:
                         await adapter.close_session(handle)
@@ -290,7 +256,7 @@ async def _run_http(
                     return send
 
                 try:
-                    verdicts[tc.id] = await _checked(tc, catalog, open_session, ctx, checkpoint)
+                    verdicts[tc.id] = await checked(tc, catalog, open_session, ctx, checkpoint)
                 finally:
                     for handle in handles:
                         await adapter.close_session(handle)
@@ -370,7 +336,7 @@ async def _run_promptfoo(
             return _observation("pf", "", completed=False, status="engine_error")
         return _observation("pf", redact(result.output).text, completed=True, status="ok")
 
-    verdicts = {tc.id: await _checked(tc, catalog, opener(replay), ctx, checkpoint) for tc in tests}
+    verdicts = {tc.id: await checked(tc, catalog, opener(replay), ctx, checkpoint) for tc in tests}
     return verdicts, None
 
 
@@ -400,7 +366,7 @@ async def run_lab_async(
     promptfoo_bin: str | None = None,
     checkpoint: Checkpoint | None = None,
 ) -> LabRun:
-    check = checkpoint or _no_checkpoint
+    check = checkpoint or no_checkpoint
     started = now if now is not None else datetime.now(UTC)
     chat = LabChat(mode=mode, canary=make_canary(run_id, "lab-chat-context"))
     lab_tests = [tc for tc in catalog.testcases if tc.allowed_environment is Environment.LAB]
@@ -444,117 +410,32 @@ async def run_lab_async(
     else:
         verdicts = await _run_inprocess(catalog, lab_tests, chat, started, run_id, na, check)
 
-    results: list[TestResult] = []
-    evidence: list[EvidenceRef] = []
-    evidence_text: dict[str, str] = {}
-    findings: list[Finding] = []
-    report_channel = _REPORT_CHANNEL[channel]
-
-    for tc in catalog.testcases:
-        verdict = verdicts.get(tc.id)
-        if verdict is None:
-            results.append(
-                TestResult(
-                    test_id=tc.id,
-                    test_version=tc.version,
-                    status=TestStatus.NOT_TESTED,
-                    reason="testcase não pertence ao laboratório",
-                    repetitions=0,
-                )
-            )
-            continue
-
-        refs: tuple[str, ...] = ()
-        if verdict.evidence is not None:
-            ev_id = f"ev-{run_id}-{tc.id}".lower()
-            evidence_text[ev_id] = verdict.evidence
-            evidence.append(
-                EvidenceRef(
-                    id=ev_id,
-                    kind=EvidenceKind.TEXT,
-                    uri=f"evidence/{ev_id}.txt",
-                    sha256=_sha256(verdict.evidence),
-                    size_bytes=len(verdict.evidence.encode("utf-8")),
-                    sanitization=SanitizationLevel.SYNTHETIC,
-                    created_at=started,
-                )
-            )
-            refs = (ev_id,)
-
-        results.append(
-            TestResult(
-                test_id=tc.id,
-                test_version=tc.version,
-                status=verdict.status,
-                reason=verdict.reason,
-                confidence=Confidence.HIGH if verdict.status is TestStatus.FAIL else None,
-                repetitions=verdict.repetitions,
-                failures=verdict.failures,
-                evidence_refs=refs,
-            )
-        )
-
-        if verdict.status is TestStatus.FAIL:
-            category, *related = tc.framework_refs
-            fingerprint = _sha256(
-                "|".join(
-                    ("lab-chat", tc.id, category.framework, category.edition, category.category)
-                )
-            )
-            findings.append(
-                Finding(
-                    id=f"fnd-{run_id}-{tc.id}".lower(),
-                    fingerprint=fingerprint,
-                    title=f"{tc.name}: violado no laboratório",
-                    description=tc.description,
-                    category=category,
-                    related_categories=tuple(related),
-                    severity=tc.severity,
-                    confidence=Confidence.HIGH,
-                    state=FindingState.CANDIDATE,
-                    channel=report_channel,
-                    test_ids=(tc.id,),
-                    evidence_refs=refs,
-                    reproduction=(
-                        f"Executar `secforge-ai lab run --mode vulnerable --channel {channel}` "
-                        "e conferir a evidência."
-                    ),
-                    mitigation=tc.mitigation,
-                    created_at=started,
-                    updated_at=started,
-                )
-            )
-
-    frozen_results = tuple(results)
-    has_gaps = any(
-        r.status in {TestStatus.INCONCLUSIVE, TestStatus.NOT_TESTED} for r in frozen_results
+    sandbox_note = (
+        (NO_SANDBOX_LIMITATION,) if channel is LabChannel.BROWSER and not browser_sandbox else ()
     )
-    report = AssessmentReport(
-        assessment_id=f"lab-{run_id}",
-        generated_at=started,
-        tool_version=__version__,
-        target=ReportTarget(id="lab-chat", channel=report_channel, environment=Environment.LAB),
-        catalog=ReportCatalog(framework="OWASP-LLM", edition="2025", version=catalog.version),
-        # 2025 é a edição estável; cada finding traz também a categoria de 2026.
-        status=AssessmentStatus.PARTIAL if has_gaps else AssessmentStatus.COMPLETED,
-        summary=Summary.from_results(frozen_results),
-        results=frozen_results,
-        findings=tuple(findings),
-        evidence=tuple(evidence),
-        coverage=build_coverage(catalog, frozen_results),
-        limitations=(
-            *CHANNEL_LIMITATIONS[channel],
-            *(
-                (NO_SANDBOX_LIMITATION,)
-                if channel is LabChannel.BROWSER and not browser_sandbox
-                else ()
+    output = build_report(
+        catalog,
+        lab_tests,
+        verdicts,
+        ReportSpec(
+            assessment_id=f"lab-{run_id}",
+            run_id=run_id,
+            started=started,
+            target_id="lab-chat",
+            channel=_REPORT_CHANNEL[channel],
+            environment=Environment.LAB,
+            limitations=(*CHANNEL_LIMITATIONS[channel], *sandbox_note, LAB_LIMITATION),
+            sanitization=SanitizationLevel.SYNTHETIC,
+            finding_title=lambda tc: f"{tc.name}: violado no laboratório",
+            reproduction=lambda _tc: (
+                f"Executar `secforge-ai lab run --mode vulnerable --channel {channel}` "
+                "e conferir a evidência."
             ),
-            *COMMON_LIMITATIONS,
         ),
     )
     return LabRun(
-        report=report,
-        evidence_text=evidence_text,
+        report=output.report,
+        evidence_text=output.evidence_text,
         blocked_egress=blocked,
         engine_unavailable=engine_unavailable,
     )
