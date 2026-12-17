@@ -8,7 +8,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 **Última atualização:** 2026-12-17
 
-**Onde paramos:** M3 concluído (M3a #9, M3b #10, M3c #11 e M3d, PR da branch `feat/m3-imagem`).
+**Onde paramos:** M3 concluído (M3a #9, M3b #10, M3c #11 e M3d #13).
 - A plataforma sobe com `docker compose up -d`, com API, UI, fila, SQLite e Chromium numa imagem só.
 - Backup e restauração estão em `db backup` / `db restore` (ADR-0023, `docs/operations.md`).
 
@@ -20,7 +20,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 Depois vêm o MCP somente leitura com laboratório MCP, o adaptador de modelo (Ollama e endpoints compatíveis com OpenAI) e a matriz de capacidades.
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #11 mergeadas (M0 a M2 completos; M3a, M3b e M3c); a do M3d está aberta ou mergeada, confira com `gh pr list --state all`. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #11 e #13 mergeadas (M0 a M3 completos). Dependabot pode ter PRs abertas (confira com `gh pr list`). O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
