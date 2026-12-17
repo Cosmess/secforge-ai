@@ -20,3 +20,7 @@ updates:
     commit-message:
       prefix: "chore(deps)"
     open-pull-requests-limit: 5
+    ignore:
+      # openapi-typescript 7.x exige TypeScript ^5; liberar quando o gerador suportar o 7.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
