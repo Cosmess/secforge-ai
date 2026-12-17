@@ -948,7 +948,7 @@ export interface components {
          * LabChannel
          * @enum {string}
          */
-        LabChannel: "inprocess" | "browser" | "promptfoo";
+        LabChannel: "inprocess" | "browser" | "http" | "http_sse" | "promptfoo";
         /**
          * LabMode
          * @enum {string}

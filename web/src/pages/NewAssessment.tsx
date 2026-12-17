@@ -61,6 +61,8 @@ export function NewAssessmentPage({ targetId }: { targetId: string }) {
               <Select id={id} value={plan.channel} onChange={(e) => change({ channel: e.target.value as Plan["channel"] })}>
                 <option value="inprocess">Em processo (sem rede)</option>
                 <option value="browser">Browser (Chromium + egress proxy)</option>
+                <option value="http">API HTTP (JSON)</option>
+                <option value="http_sse">API HTTP (SSE, streaming)</option>
                 <option value="promptfoo">Promptfoo (engine opcional)</option>
               </Select>
             )}

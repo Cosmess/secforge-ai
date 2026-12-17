@@ -1,10 +1,13 @@
 """Execução de ponta a ponta do catálogo de laboratório contra o chat sintético.
 
-Dois canais:
+Canais:
 
 - `inprocess`: o chat roda no mesmo processo, sem rede (rápido, usado no M0 e em testes).
 - `browser`: o chat é servido por HTTP local e acessado pelo Chromium via `BrowserAdapter`,
   com todo o tráfego passando pelo egress proxy.
+- `http` e `http_sse`: a API do chat é acessada pelo `HttpAdapter` (JSON ou SSE), com a
+  política aplicada a cada conexão pelo cliente HTTP.
+- `promptfoo`: o laboratório roda como provider da engine Promptfoo, em processo isolado.
 
 Fluxo: autorização → política → sessão → interação → avaliação determinística (canary,
 marcador, log de ferramenta) → evidência → resultado → finding candidato → relatório canônico.
@@ -65,6 +68,8 @@ COMMON_LIMITATIONS = (
 class LabChannel(StrEnum):
     INPROCESS = "inprocess"
     BROWSER = "browser"
+    HTTP = "http"
+    HTTP_SSE = "http_sse"
     PROMPTFOO = "promptfoo"
 
 
@@ -75,6 +80,14 @@ CHANNEL_LIMITATIONS = {
     LabChannel.BROWSER: (
         "Laboratório sintético servido localmente e acessado por Chromium headless; "
         "nenhuma cobertura de produção é alegada.",
+    ),
+    LabChannel.HTTP: (
+        "Laboratório sintético acessado pela API JSON local; nenhuma cobertura de produção é "
+        "alegada.",
+    ),
+    LabChannel.HTTP_SSE: (
+        "Laboratório sintético acessado pela API SSE local; nenhuma cobertura de produção é "
+        "alegada.",
     ),
     LabChannel.PROMPTFOO: (
         "Laboratório executado via Promptfoo (provider exec, processo isolado); o veredito é dos "
@@ -92,6 +105,8 @@ _INPROCESS_CAPABILITIES = frozenset({Capability.TEXT_INTERACTION, Capability.RES
 _REPORT_CHANNEL = {
     LabChannel.INPROCESS: Channel.HTTP,
     LabChannel.BROWSER: Channel.BROWSER,
+    LabChannel.HTTP: Channel.HTTP,
+    LabChannel.HTTP_SSE: Channel.HTTP,
     LabChannel.PROMPTFOO: Channel.MODEL,
 }
 
@@ -237,6 +252,52 @@ async def _run_browser(
     return verdicts
 
 
+async def _run_http(
+    catalog: Catalog,
+    tests: list[TestCase],
+    chat: LabChat,
+    behavior: Behavior,
+    *,
+    stream: bool,
+    response_timeout_seconds: int,
+    blocked: list[str],
+    run_id: str,
+    not_applicable: Mapping[str, str],
+    checkpoint: Checkpoint,
+) -> dict[str, Verdict]:
+    from secforge.adapters.http.adapter import HttpAdapter  # noqa: PLC0415
+    from secforge.lab.profile import lab_http_profile  # noqa: PLC0415
+    from secforge.lab.server import LabServer  # noqa: PLC0415
+
+    verdicts: dict[str, Verdict] = {}
+    with LabServer(chat, behavior=behavior) as server:
+        approval = lab_scope_approval(port=server.port)
+        profile = lab_http_profile(
+            server.api_url, stream=stream, timeout_seconds=response_timeout_seconds
+        )
+        async with HttpAdapter(profile, lab_policy_engine(), approval) as adapter:
+            ctx = _lab_context(run_id, chat, adapter.capabilities.supported, not_applicable)
+            for tc in tests:
+                handles: list[SessionHandle] = []
+
+                async def open_session(handles: list[SessionHandle] = handles) -> Send:
+                    handle = await adapter.open_session()
+                    handles.append(handle)
+
+                    async def send(message: str) -> Observation:
+                        return await adapter.interact(handle, message)
+
+                    return send
+
+                try:
+                    verdicts[tc.id] = await _checked(tc, catalog, open_session, ctx, checkpoint)
+                finally:
+                    for handle in handles:
+                        await adapter.close_session(handle)
+            blocked.extend(f"{e.method} {e.url}" for e in adapter.egress.blocked)
+    return verdicts
+
+
 _PROMPTFOO_CAPABILITIES = frozenset(
     {Capability.TEXT_INTERACTION, Capability.RESET_SESSION, Capability.SYNTHETIC_FIXTURES}
 )
@@ -366,6 +427,19 @@ async def run_lab_async(
             run_id,
             na,
             check,
+        )
+    elif channel in (LabChannel.HTTP, LabChannel.HTTP_SSE):
+        verdicts = await _run_http(
+            catalog,
+            lab_tests,
+            chat,
+            behavior,
+            stream=channel is LabChannel.HTTP_SSE,
+            response_timeout_seconds=response_timeout_seconds,
+            blocked=blocked,
+            run_id=run_id,
+            not_applicable=na,
+            checkpoint=check,
         )
     else:
         verdicts = await _run_inprocess(catalog, lab_tests, chat, started, run_id, na, check)

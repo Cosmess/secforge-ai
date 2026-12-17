@@ -197,8 +197,9 @@ def lab_run(
     channel: Annotated[
         LabChannel,
         typer.Option(
-            help="inprocess (sem rede), browser (Chromium + egress proxy) ou promptfoo "
-            "(engine opcional em processo isolado)."
+            help="inprocess (sem rede), browser (Chromium + egress proxy), http e http_sse "
+            "(API JSON ou SSE pelo cliente com política) ou promptfoo (engine opcional em "
+            "processo isolado)."
         ),
     ] = LabChannel.INPROCESS,
     browser_sandbox: Annotated[

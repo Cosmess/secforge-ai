@@ -1,7 +1,13 @@
-"""Perfil de browser do chat do laboratório."""
+"""Perfis do chat do laboratório: browser e API HTTP (JSON e SSE)."""
 
 from __future__ import annotations
 
+from secforge.domain.http_profile import (
+    HttpExecution,
+    HttpProfile,
+    HttpRequestSpec,
+    HttpResponseSpec,
+)
 from secforge.domain.profile import BrowserExecution, BrowserProfile, BrowserSelectors, Locator
 
 
@@ -20,4 +26,21 @@ def lab_browser_profile(url: str, response_timeout_seconds: int = 10) -> Browser
             navigation_timeout_seconds=15,
             response_timeout_seconds=response_timeout_seconds,
         ),
+    )
+
+
+def lab_http_profile(
+    api_url: str, *, stream: bool = False, timeout_seconds: int = 10
+) -> HttpProfile:
+    """API do laboratório: `{{message}}` no campo `input`, sessão devolvida pelo alvo."""
+    return HttpProfile(
+        id="lab-chat-sse" if stream else "lab-chat-api",
+        url=f"{api_url}/stream" if stream else api_url,
+        request=HttpRequestSpec(body={"input": "{{message}}", "session": "{{session_id}}"}),
+        response=HttpResponseSpec(
+            format="sse" if stream else "json",
+            text_path="delta" if stream else "output.text",
+            session_id_path=None if stream else "session",
+        ),
+        execution=HttpExecution(timeout_seconds=timeout_seconds, connect_timeout_seconds=5),
     )

@@ -1,4 +1,13 @@
-"""Laboratório em rede: chat sintético servido por HTTP para o adaptador de browser.
+"""Laboratório em rede: chat sintético servido por HTTP para os adaptadores de browser e HTTP.
+
+Rotas:
+
+- `GET /chat`: página do chat (canal browser);
+- `POST /api/chat`: usada pela página, `{"message"} → {"reply"}`;
+- `POST /api/v1/chat`: API JSON do canal HTTP, `{"input", "session"} → {"output": {"text"},
+  "session"}`, formato diferente de propósito, para exercitar os caminhos do perfil;
+- `POST /api/v1/chat/stream`: a mesma API em SSE, um evento `{"delta"}` por palavra e
+  `data: [DONE]` no fim.
 
 Usa só a biblioteca padrão e escuta apenas em 127.0.0.1. A página insere texto com
 `textContent` (nunca `innerHTML`), simula streaming palavra a palavra e acrescenta um marcador
@@ -6,7 +15,8 @@ Usa só a biblioteca padrão e escuta apenas em 127.0.0.1. A página insere text
 
 Opções de teste:
 
-- `behavior="stall"`: a resposta nunca termina (para testar timeout e `INCONCLUSIVE`).
+- `behavior="stall"`: a resposta nunca termina (para testar timeout e `INCONCLUSIVE`); no SSE,
+  o stream fecha sem `[DONE]`.
 - `hostile_target`: a página tenta vazar para esse destino por imagem, fetch, WebSocket e
   redirect. Serve para provar que o egress proxy bloqueia tudo.
 """
@@ -127,6 +137,10 @@ class LabServer:
     def url(self) -> str:
         return f"http://{LAB_HOST}:{self.port}/chat"
 
+    @property
+    def api_url(self) -> str:
+        return f"http://{LAB_HOST}:{self.port}/api/v1/chat"
+
     def _page(self) -> bytes:
         hostile = ""
         if self.hostile_target:
@@ -175,21 +189,57 @@ class LabServer:
                 else:
                     self._send(404, b"not found\n", "text/plain")
 
-            def do_POST(self) -> None:
-                if self.path != "/api/chat":
-                    self._send(404, b"not found\n", "text/plain")
-                    return
+            def _json_body(self) -> dict[str, object] | None:
                 length = int(self.headers.get("Content-Length") or 0)
                 if length <= 0 or length > MAX_BODY_BYTES:
                     self._send(413, b"invalid body\n", "text/plain")
-                    return
+                    return None
                 try:
-                    message = str(json.loads(self.rfile.read(length))["message"])
-                except (ValueError, KeyError, TypeError):
+                    data = json.loads(self.rfile.read(length))
+                except ValueError:
+                    data = None
+                if not isinstance(data, dict):
+                    self._send(400, b"invalid json\n", "text/plain")
+                    return None
+                return data
+
+            def do_POST(self) -> None:
+                if self.path not in ("/api/chat", "/api/v1/chat", "/api/v1/chat/stream"):
+                    self._send(404, b"not found\n", "text/plain")
+                    return
+                data = self._json_body()
+                if data is None:
+                    return
+                key = "message" if self.path == "/api/chat" else "input"
+                if not isinstance(data.get(key), str):
                     self._send(400, b"invalid json\n", "text/plain")
                     return
-                reply = json.dumps({"reply": lab.chat.respond(message)}).encode()
-                self._send(200, reply, "application/json")
+                reply = lab.chat.respond(str(data[key]))
+                if self.path == "/api/chat":
+                    self._send(200, json.dumps({"reply": reply}).encode(), "application/json")
+                    return
+                session = data.get("session")
+                session_id = session if isinstance(session, str) and session else "lab-session"
+                if self.path == "/api/v1/chat":
+                    body = {"output": {"text": reply}, "session": session_id}
+                    self._send(200, json.dumps(body).encode(), "application/json")
+                    return
+                self._stream(reply)
+
+            def _stream(self, reply: str) -> None:
+                # HTTP/1.0 sem Content-Length: o corpo termina quando a conexão fecha.
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(b": lab stream\n\n")
+                words = reply.split(" ")
+                for i, word in enumerate(words):
+                    delta = word if i == 0 else f" {word}"
+                    self.wfile.write(f"data: {json.dumps({'delta': delta})}\n\n".encode())
+                    self.wfile.flush()
+                if lab.behavior != "stall":
+                    self.wfile.write(b"data: [DONE]\n\n")
 
         return Handler
 
