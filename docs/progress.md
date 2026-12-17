@@ -8,19 +8,21 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 **Última atualização:** 2026-12-17
 
-**Onde paramos:** M3 concluído (M3a #9, M3b #10, M3c #11 e M3d #13).
-- A plataforma sobe com `docker compose up -d`, com API, UI, fila, SQLite e Chromium numa imagem só.
-- Backup e restauração estão em `db backup` / `db restore` (ADR-0023, `docs/operations.md`).
+**Onde paramos:** M4 em andamento.
+- M0 a M3 estão concluídos.
+- M4a (canal HTTP, ADR-0024) está na branch `feat/m4-http`, com PR para `main`. Entregou o `HttpProfile`, o `PolicyHttpClient` sobre `h11`, o `HttpAdapter`, a API JSON/SSE do laboratório e os canais `http`/`http_sse` na CLI, na API e na UI.
 
-**Próximo passo:** M4, Multicanal (ROADMAP e SPEC §16, linha M4). Começar pelo adaptador HTTP (REST e SSE), que entra num ADR próprio:
-- cliente sujeito à política (SPEC §5, contrato de adaptador), com IP resolvido validado e conexão presa ao IP aprovado contra DNS rebinding (reaproveitar a lógica do egress proxy do ADR-0012);
-- redirects revalidados a cada salto, limite de tamanho e timeout;
-- laboratório HTTP sintético, com JSON e SSE, para os testes;
-- tirar a limitação "a API executa só o laboratório": alvos `http` reais, com autorização de escopo.
+**Próximo passo:** M4b, avaliação de alvos reais pela plataforma (item novo no ROADMAP). Precisa de ADR próprio antes do código:
+- **Perfil no alvo:** guardar o `HttpProfile` no alvo (migração 0003) e validar que hosts e portas do perfil caibam na autorização.
+- **Segredos:** `secret_refs` do alvo resolvidos pelo `Store.resolve_secret` só no worker.
+- **Ambientes:** `PolicyConfig.allowed_environments` passa a ser configurável na instalação, com opt-in explícito, por exemplo `serve --allow-environment staging`. O padrão segue só o laboratório.
+- **Catálogo fora do laboratório:** testcases com `allowed_environment` diferente de `lab`. Precisam de verificadores que não dependam do log de ferramenta do laboratório: marcador de injeção em documento, canary plantado pelo próprio teste e controle negativo (SPEC §8.4).
+- **Worker:** executor genérico (alvo, perfil, plano) separado do `run_lab`; o relatório usa o `target.id` real.
+- **UI:** editor do perfil HTTP do alvo, com validação, e a prévia do que roda e do que não roda.
 
 Depois vêm o MCP somente leitura com laboratório MCP, o adaptador de modelo (Ollama e endpoints compatíveis com OpenAI) e a matriz de capacidades.
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #11 e #13 mergeadas (M0 a M3 completos). Dependabot pode ter PRs abertas (confira com `gh pr list`). O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #14 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M3 completos. A do M4a está aberta ou mergeada, confira com `gh pr list --state all`. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -52,7 +54,7 @@ Depois vêm o MCP somente leitura com laboratório MCP, o adaptador de modelo (O
 | M1 — Browser | Concluído | M1a (adaptador, egress proxy, lab em rede) e M1b (sandbox em container) |
 | M2 — Evaluation | Concluído | M2a, M2b e M2c (Promptfoo) |
 | M3 — Plataforma local | Concluído | M3a (persistência), M3b (API e fila), M3c (UI) e M3d (imagem, backup) |
-| M4 — Multicanal | Não iniciado | |
+| M4 — Multicanal | Em andamento | M4a (canal HTTP); faltam alvos reais pela plataforma, MCP e modelo |
 | M5 — Experiência e distribuição | Não iniciado | |
 | M6 — Assistência IA | Não iniciado | Opcional |
 | M7 — Hardening | Não iniciado | |
@@ -203,6 +205,32 @@ Fatos conferidos: npm `promptfoo` 0.128.0 (MIT); docs oficiais de telemetria, CL
 | `lab run --channel promptfoo --promptfoo-bin /nonexistent` | NOT_TESTED 4, PASS 0; saída 1 |
 
 Limitações: isolamento de processo e ambiente, não de rede; cada chamada `exec:` é sessão nova.
+
+### 2026-12-17 — M4a: canal HTTP
+
+Entregue:
+- `HttpProfile` (`secforge.domain.http_profile`, schema `http-profile.v1.json`):
+  - corpo JSON por marcadores exatos (`{{message}}`, `{{messages}}`, `{{session_id}}`);
+  - cabeçalhos em allowlist e caminhos de resposta simples;
+  - SSE com `done_data`;
+  - autenticação por referência de segredo.
+- `PolicyHttpClient` (`h11` + `asyncio`): política antes de cada requisição e de cada salto de redirect, conexão só aos IPs da decisão, `Host`, SNI e certificado do nome aprovado, sem retry, pool, proxy do ambiente nem compressão, e limites de tempo e tamanho. `EgressLog` passou a ser comum (`secforge.adapters.network`).
+- `HttpAdapter`: sessões, histórico opcional e `session_id` devolvido pelo alvo. Falhas viram `Observation` incompleta com `transport_status` estável, e a credencial é removida do texto observado.
+- Laboratório: `POST /api/v1/chat` e `/api/v1/chat/stream`. Canais `http` e `http_sse` no `run_lab`, na CLI, na API e na UI.
+- ADR-0024.
+
+| Comando | Resultado |
+|---|---|
+| `pytest -q` (Chromium, Promptfoo e UI obrigatórios) | `450 passed` |
+| `ruff check`, `ruff format --check`, `mypy` | sem erros |
+| `export_openapi.py --check`; `npm run check:api`; `schema export` | em dia; `http-profile.v1.json` novo |
+| `lab run --channel http --mode vulnerable` / `--mode safe` | `PASS 1, FAIL 3` / `PASS 4` |
+| `lab run --channel http_sse --mode vulnerable` / `--mode safe` | `PASS 1, FAIL 3` / `PASS 4` |
+| `tests/security/test_http_client.py` | 15 testes: escopo sem tráfego, IP fixado, rebinding no redirect, redirect fora do escopo, credencial descartada entre origens, limites, TLS por nome |
+
+Limitações:
+- só HTTP/1.1;
+- a plataforma ainda executa só o laboratório (M4b).
 
 ### 2026-12-17 — M3d: imagem da plataforma e backup
 

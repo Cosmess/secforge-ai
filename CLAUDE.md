@@ -12,7 +12,7 @@ Plataforma open source (Apache-2.0) de avaliação de segurança de aplicações
 
 ## Estado
 
-Fase atual: M0 a M3 concluídos (plataforma local completa: persistência, API, UI, imagem e backup); próximo: M4 (multicanal). Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
+Fase atual: M0 a M3 concluídos; M4 (multicanal) em andamento: canal HTTP pronto (M4a). Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
 
 ## Fluxo de trabalho
 
@@ -57,6 +57,7 @@ uv run secforge-ai doctor              # diagnóstico da instalação
 uv run secforge-ai lab validate        # autoverificação e calibração do laboratório (19 verificações)
 uv run secforge-ai lab run --mode vulnerable --output-dir reports/lab   # sai com 4: há FAIL
 uv run secforge-ai lab run --channel browser --mode safe              # via Chromium + egress proxy
+uv run secforge-ai lab run --channel http_sse --mode vulnerable       # API do lab (JSON: http; SSE: http_sse)
 uv run secforge-ai lab serve --mode vulnerable --port 8080            # chat em 127.0.0.1 para inspeção
 npm install --prefix ~/.cache/secforge-promptfoo promptfoo@0.128.0   # engine opcional (Node 24+)
 SECFORGE_PROMPTFOO_BIN=~/.cache/secforge-promptfoo/node_modules/.bin/promptfoo uv run secforge-ai lab run --channel promptfoo

@@ -63,7 +63,7 @@ Para o canal browser, instale o extra e o Chromium: `uv sync --locked --all-extr
 
 ### Plataforma local (M3)
 
-Com o extra `server` (`uv sync --locked --all-extras` ou `pip install '.[server]'`), `secforge-ai serve` sobe a API REST em `http://127.0.0.1:3000/v1`, com a documentação OpenAPI em `/v1/docs`. Por ora, a plataforma executa só o laboratório (canais `inprocess`, `browser` e `promptfoo`).
+Com o extra `server` (`uv sync --locked --all-extras` ou `pip install '.[server]'`), `secforge-ai serve` sobe a API REST em `http://127.0.0.1:3000/v1`, com a documentação OpenAPI em `/v1/docs`. Por ora, a plataforma executa só o laboratório (canais `inprocess`, `browser`, `http`, `http_sse` e `promptfoo`).
 
 **Interface web** (React + Vite, servida pela própria API). Gere o build e aponte o `serve` para ele:
 
@@ -121,6 +121,7 @@ curl -sNH "$H" localhost:3000/v1/assessments/<id>/events          # progresso ao
 | `secforge-ai catalog list [--format json]` | Lista os testcases do catálogo embutido |
 | `secforge-ai lab validate` | Autoverificação e calibração: canary, marcador, ferramenta simulada, controles negativos e negações de escopo |
 | `secforge-ai lab run --mode safe\|vulnerable [--channel browser] [--not-applicable TESTE=justificativa]` | Executa o catálogo contra o chat sintético (em processo ou via Chromium) e grava relatório JSON, Markdown (com cobertura por categoria) e evidências |
+| `secforge-ai lab run --channel http\|http_sse` | Mesmo catálogo pela API do chat sintético, em JSON ou SSE, pelo cliente HTTP sujeito à política |
 | `secforge-ai lab run --channel promptfoo [--promptfoo-bin CAMINHO]` | Mesmo catálogo executado pelo Promptfoo 0.128.0 em processo isolado (opcional, desligado por padrão) |
 | `secforge-ai lab serve --mode safe\|vulnerable` | Sobe o chat sintético em `127.0.0.1` para inspeção manual |
 | `secforge-ai report render <relatorio.json>` | Valida e renderiza um relatório `secforge-ai-assessment/v1` |
@@ -138,6 +139,16 @@ uv run secforge-ai report render reports/lab/report.json
 ```
 
 Com `--channel browser`, o mesmo fluxo roda num Chromium headless: o chat é servido localmente, o adaptador digita a mensagem, espera o fim do streaming e captura a resposta. Todo o tráfego do navegador passa por um egress proxy que aplica a política de escopo a cada conexão, inclusive redirects e WebSockets ([ADR-0012](docs/adr/0012-egress-proxy-no-navegador.md)).
+
+Com `--channel http` ou `--channel http_sse`, o catálogo fala com a API do chat sintético, em JSON ou SSE, por um perfil declarativo (`HttpProfile`, schema em [`schemas/http-profile.v1.json`](schemas/http-profile.v1.json)).
+
+O cliente HTTP é próprio, para que a política valha em cada conexão ([ADR-0024](docs/adr/0024-canal-http-cliente-com-politica.md)):
+- aplica a política antes de cada requisição e de cada salto de redirect;
+- conecta só ao IP aprovado, mantendo nome, SNI e certificado do host original;
+- não segue redirect por padrão, não repete requisições e limita tamanho e tempo;
+- descarta a credencial ao trocar de origem.
+
+A credencial do alvo vem de uma referência de segredo e é removida de qualquer texto observado.
 
 O catálogo de laboratório verifica três mecanismos, todos com efeito inofensivo e decididos sem LLM juiz ([ADR-0016](docs/adr/0016-verificadores-deterministicos.md)):
 
