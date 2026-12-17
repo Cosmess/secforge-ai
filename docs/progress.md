@@ -10,7 +10,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 **Onde paramos:** M4 em andamento.
 - M0 a M3 estão concluídos.
-- M4a (canal HTTP, ADR-0024) está na branch `feat/m4-http`, com PR para `main`. Entregou o `HttpProfile`, o `PolicyHttpClient` sobre `h11`, o `HttpAdapter`, a API JSON/SSE do laboratório e os canais `http`/`http_sse` na CLI, na API e na UI.
+- M4a (canal HTTP, ADR-0024) foi mergeado na PR #15. Entregou o `HttpProfile`, o `PolicyHttpClient` sobre `h11`, o `HttpAdapter`, a API JSON/SSE do laboratório e os canais `http`/`http_sse` na CLI, na API e na UI.
 
 **Próximo passo:** M4b, avaliação de alvos reais pela plataforma (item novo no ROADMAP). Precisa de ADR próprio antes do código:
 - **Perfil no alvo:** guardar o `HttpProfile` no alvo (migração 0003) e validar que hosts e portas do perfil caibam na autorização.
@@ -22,7 +22,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 Depois vêm o MCP somente leitura com laboratório MCP, o adaptador de modelo (Ollama e endpoints compatíveis com OpenAI) e a matriz de capacidades.
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #14 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M3 completos. A do M4a está aberta ou mergeada, confira com `gh pr list --state all`. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #15 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M3 completos. M4a mergeado na #15. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
