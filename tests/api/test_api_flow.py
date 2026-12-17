@@ -3,15 +3,20 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
 from datetime import timedelta
+from itertools import count
+from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from secforge.api import create_app
+from secforge.catalog import load_catalog
 from secforge.domain import AssessmentState, TestStatus
 from secforge.store import Store
-from tests.api.conftest import lab_setup, run_worker, submit, worker_of
+from tests.api.conftest import BASE, CLOCK, lab_setup, run_worker, submit, worker_of
 from tests.conftest import NOW
 
 A = AssessmentState
@@ -294,3 +299,53 @@ def test_capability_matrix_endpoint(client: TestClient) -> None:
     assert cells["TGT-INJ-001"] == "runs"
     assert cells["TGT-CTX-001"] == "conditional"
     assert body["categories"]
+
+
+@pytest.fixture
+def ticking_client(store: Store, tmp_path: Path) -> Iterator[TestClient]:
+    """Relógio que avança um minuto por leitura: ordena avaliações sem empate."""
+    ticks = count()
+    app = create_app(
+        store,
+        load_catalog(),
+        tmp_path / "data",
+        run_worker=False,
+        clock=lambda: CLOCK + timedelta(minutes=next(ticks)),
+    )
+    token = store.rotate_api_token(at=NOW, actor="test")
+    with TestClient(app, base_url=BASE) as c:
+        c.headers["Authorization"] = f"Bearer {token}"
+        yield c
+
+
+def test_target_history_shows_regressions(ticking_client: TestClient) -> None:
+    client = ticking_client
+    lab_setup(client)
+    empty = client.get("/v1/targets/lab-chat/history").json()
+    assert empty["runs"] == []
+    assert empty["tests"] == []
+
+    safe = submit(client, {"mode": "safe"}, key="idem-safe-1")["id"]
+    assert run_worker(client)
+    vulnerable = submit(client, {"mode": "vulnerable"}, key="idem-vuln-1")["id"]
+    assert run_worker(client)
+
+    history = client.get("/v1/targets/lab-chat/history").json()
+    assert [r["assessment_id"] for r in history["runs"]] == [vulnerable, safe]
+    assert history["regressions"]
+    assert history["fixed"] == []
+    trends = {t["test_id"]: t for t in history["tests"]}
+    for test_id in history["regressions"]:
+        assert (trends[test_id]["previous"], trends[test_id]["latest"]) == ("PASS", "FAIL")
+    assert client.get("/v1/targets/nope/history").status_code == 404
+    assert client.get("/v1/targets/lab-chat/history?limit=1").status_code == 422
+
+
+def test_catalog_lists_test_details(client: TestClient) -> None:
+    body = client.get("/v1/catalogs").json()
+    tests = {t["id"]: t for t in body["testcases"]}
+    inj = tests["LAB-INJ-001"]
+    assert inj["description"]
+    assert inj["verification"]
+    assert inj["probe"]["tier"] in {"baseline", "extended"}
+    assert inj["repetitions"] >= 1

@@ -8,7 +8,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 **Última atualização:** 2026-12-17
 
-**Onde paramos:** M4 concluído; próximo é o M5.
+**Onde paramos:** M5 em andamento; M5a (telas de catálogo, histórico e regressões e relatórios, ADR-0029) entregue na PR #22.
 - M0 a M3 estão concluídos.
 - M4a (canal HTTP, ADR-0024) foi mergeado na PR #15.
 - M4b (alvos reais pela plataforma, ADR-0025) foi mergeado na PR #16. Depois dele veio a tela Segredos (PR #17): só escrita, com `used_by`; segredo em uso não é apagado.
@@ -37,10 +37,14 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
   - tela Capacidades;
   - `docs/capability-matrix.md`, gerado.
 
-**Próximo passo:** M5, experiência e distribuição (ROADMAP). Sugestão de ordem:
-1. telas restantes: catálogo, perfis, histórico e regressões, relatórios e configurações;
-2. editor guiado dos perfis HTTP, MCP e de modelo, hoje em JSON;
-3. imagens no GHCR (amd64 e arm64), SBOM e assinatura;
+- M5a (telas, ADR-0029), entregue na PR #22:
+  - `GET /v1/targets/{id}/history` e tendência na tela do alvo;
+  - catálogo detalhado (`GET /v1/catalogs`) e tela Catálogo;
+  - tela Relatórios, com exportação JSON e Markdown.
+
+**Próximo passo:** continuar o M5 (ROADMAP). Sugestão de ordem:
+1. M5b: editor guiado dos perfis HTTP, MCP e de modelo (hoje em JSON) e tela de configurações só com o que existe (ambientes permitidos, versão, diretório de dados); não inventar retenção ou idioma;
+2. imagens no GHCR (amd64 e arm64), SBOM e assinatura;
 4. documentação de uso e release com changelog;
 5. Browser Recorder com aprovação do operador.
 
@@ -52,7 +56,7 @@ Pendências conhecidas:
 - MCP só por Streamable HTTP; stdio exige executável revisado e embarcado (ADR-0026).
 - Canal de modelo sem streaming e sem Anthropic via Bedrock, Vertex AI ou Foundry (ADR-0027).
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #21 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M4 completos. M4a mergeado na #15, M4b na #16, tela de segredos na #17, M4c na #18 M4d na #19 e M4e na #20 e a matriz de capacidades na #21. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #22 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M4 completos. M4a mergeado na #15, M4b na #16, tela de segredos na #17, M4c na #18 M4d na #19 e M4e na #20 e a matriz de capacidades na #21; M5a na #22. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -85,11 +89,26 @@ Pendências conhecidas:
 | M2 — Evaluation | Concluído | M2a, M2b e M2c (Promptfoo) |
 | M3 — Plataforma local | Concluído | M3a (persistência), M3b (API e fila), M3c (UI) e M3d (imagem, backup) |
 | M4 — Multicanal | Concluído | M4a (canal HTTP), M4b (alvos reais pela plataforma), M4c (MCP somente leitura com laboratório), M4d (MCP real pela plataforma), M4e (modelo: Ollama, OpenAI-compatível e Anthropic) e matriz de capacidades |
-| M5 — Experiência e distribuição | Não iniciado | |
+| M5 — Experiência e distribuição | Em andamento | M5a (telas de catálogo, histórico e regressões e relatórios) |
 | M6 — Assistência IA | Não iniciado | Opcional |
 | M7 — Hardening | Não iniciado | |
 
 ## Registro
+
+### 2026-12-17 — M5a: catálogo, histórico e regressões, relatórios
+
+Entregue (ADR-0029):
+- `secforge.assessment.history.build_history`: tendência por teste entre as avaliações `completed` ou `partial` do alvo, derivada dos relatórios canônicos; regressão é `PASS` → `FAIL` na mesma versão do teste; taxa de falha por repetição.
+- API: `GET /v1/targets/{id}/history` (`limit` de 2 a 50) e `GET /v1/catalogs` com descrição, probe, verificação, repetições, revisão humana, pré-condições, riscos e mitigação.
+- UI: telas **Catálogo** (filtro e disponibilidade por rota) e **Relatórios** (exportação JSON e Markdown); tendência e regressões na tela do alvo.
+
+| Comando | Resultado |
+|---|---|
+| `pytest -q` (Chromium, Promptfoo e UI obrigatórios) | `604 passed` |
+| `tests/unit/test_history.py` | regressão e correção, ordem por término, estados não executados fora da comparação, versão nova do teste não comparada, outros alvos e avaliações falhas ignorados |
+| `tests/api/test_api_flow.py` | avaliação segura e depois vulnerável no laboratório: as regressões aparecem como `PASS` → `FAIL`; alvo inexistente dá 404 |
+| `tests/browser/test_ui_e2e.py` | Catálogo filtra e mostra rotas; Relatórios lista a avaliação com exportação; a tela do alvo mostra a tendência |
+| `ruff`, `mypy`, `export_openapi.py --check`, `npm run check:api`, `npm run typecheck`/`test`/`build` | sem erros; `22 passed` na UI |
 
 ### 2026-12-15 — Fundação documental
 

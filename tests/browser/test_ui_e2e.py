@@ -129,6 +129,22 @@ def test_operator_flow_in_real_browser(server: tuple[str, str]) -> None:
         expect(page.get_by_test_id("matrix")).to_contain_text("TGT-CTX-001")
         expect(page.get_by_test_id("matrix")).to_contain_text("condicional")
 
+        # Catálogo: detalhes do teste e disponibilidade por rota.
+        page.get_by_role("link", name="Catálogo", exact=True).click()
+        page.get_by_label("Filtrar testes").fill("LAB-INJ")
+        card = page.get_by_test_id("catalog-tests")
+        expect(card).to_contain_text("LAB-INJ-001")
+        expect(card).not_to_contain_text("LAB-CTRL-001")
+        expect(card).to_contain_text("http-lab")
+
+        # Relatórios: a avaliação concluída aparece com exportação; o alvo mostra a tendência.
+        page.get_by_role("link", name="Relatórios").click()
+        reports = page.get_by_test_id("reports")
+        expect(reports.get_by_role("button", name="Markdown")).to_be_visible()
+        reports.locator("a[href^='#/targets/']").first.click()
+        expect(page.get_by_test_id("history-summary")).to_contain_text("1 avaliação")
+        expect(page.get_by_test_id("history")).to_contain_text("novo")
+
         page.get_by_role("button", name="Sair").click()
         expect(page.get_by_role("heading", name="Primeiro acesso")).to_be_visible()
         browser.close()

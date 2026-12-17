@@ -9,7 +9,7 @@ Plataforma open source de avaliação de segurança de aplicações de IA: um DA
 
 > ## Estado do projeto: fase inicial
 >
-> Implementado: **M0** (contratos, policy engine, laboratório, CLI, relatórios), **M1** (adaptador de browser com egress proxy e Chromium com sandbox em container) e **M2** (verificadores determinísticos, OWASP LLM 2025 e 2026, cobertura, triagem e Promptfoo opcional), **M3** (plataforma local: API, UI, SQLite e imagem Docker) e, do **M4**, o canal HTTP, a avaliação de alvos reais de staging ou produção pela API de chat, com opt-in da instalação, e o adaptador MCP somente leitura, com laboratório e servidores reais pela plataforma. Ainda faltam o adaptador de modelo e o modo endurecido. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
+> Implementado: **M0** (contratos, policy engine, laboratório, CLI, relatórios), **M1** (adaptador de browser com egress proxy e Chromium com sandbox em container) e **M2** (verificadores determinísticos, OWASP LLM 2025 e 2026, cobertura, triagem e Promptfoo opcional), **M3** (plataforma local: API, UI, SQLite e imagem Docker) e, do **M4**, o canal HTTP, a avaliação de alvos reais de staging ou produção pela API de chat, com opt-in da instalação, o adaptador MCP somente leitura, com laboratório e servidores reais pela plataforma, o adaptador de modelo (Ollama, OpenAI-compatível e Anthropic) e a matriz de capacidades. Do **M5**, já existem as telas de catálogo, histórico e regressões e relatórios. Ainda faltam o editor guiado de perfis, a distribuição assinada e o modo endurecido. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
 
 ## Para que serve
 
@@ -83,6 +83,10 @@ uv run secforge-ai serve --data-dir data --ui-dir web/dist
 - limitações, cobertura e resultados, com falhas separadas de findings;
 - triagem com justificativa e histórico;
 - evidência como texto puro;
+- tendência e regressões por alvo, comparando as avaliações concluídas ([ADR-0029](docs/adr/0029-historico-e-regressoes.md));
+- relatórios, com exportação em JSON e Markdown;
+- catálogo, com o que cada teste verifica, o probe e onde ele pode rodar;
+- capacidades por canal;
 - segredos (só escrita, com os alvos que usam cada um);
 - auditoria.
 
@@ -102,6 +106,7 @@ curl -sH "$H" -H "$J" -H "Idempotency-Key: demo-0001" \
   -d '{"project_id":"demo","target_id":"lab-chat","plan":{"mode":"vulnerable"},"confirm_plan_sha256":"<plan_sha256>"}' \
   localhost:3000/v1/assessments
 curl -sNH "$H" localhost:3000/v1/assessments/<id>/events          # progresso ao vivo (SSE)
+curl -sH "$H" localhost:3000/v1/targets/lab-chat/history          # tendência e regressões do alvo
 ```
 
 **Proteções da API** ([ADR-0021](docs/adr/0021-api-local-token-e-fila.md)):

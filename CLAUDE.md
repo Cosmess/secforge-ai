@@ -12,7 +12,7 @@ Plataforma open source (Apache-2.0) de avaliação de segurança de aplicações
 
 ## Estado
 
-Fase atual: M0 a M4 concluídos. O M4 (multicanal) entregou canal HTTP, alvos reais com opt-in, MCP somente leitura (laboratório e real), adaptador de modelo (Ollama, OpenAI-compatível e Anthropic) e a matriz de capacidades (ADR-0028). Próximo: M5. Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
+Fase atual: M0 a M4 concluídos. O M4 (multicanal) entregou canal HTTP, alvos reais com opt-in, MCP somente leitura (laboratório e real), adaptador de modelo (Ollama, OpenAI-compatível e Anthropic) e a matriz de capacidades (ADR-0028). M5 em andamento: M5a entregou as telas de catálogo, histórico e regressões (ADR-0029) e relatórios. Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
 
 ## Fluxo de trabalho
 

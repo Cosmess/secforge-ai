@@ -32,3 +32,4 @@ Cada decisão relevante é registrada em um ADR numerado, com contexto, decisão
 | [0026](0026-adaptador-mcp-somente-leitura.md) | Adaptador MCP somente leitura, sobre o SDK oficial e a política de rede | Aceito |
 | [0027](0027-adaptador-de-modelo.md) | Adaptador de modelo: Ollama, compatível com OpenAI e Anthropic | Aceito |
 | [0028](0028-matriz-de-capacidades.md) | Matriz de capacidades derivada do código | Aceito |
+| [0029](0029-historico-e-regressoes.md) | Histórico e regressões por alvo | Aceito |

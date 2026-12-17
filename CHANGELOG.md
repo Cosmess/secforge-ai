@@ -4,6 +4,13 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado (M5a: telas)
+
+- Histórico e regressões por alvo (ADR-0029): `GET /v1/targets/{id}/history` compara a avaliação concluída mais recente com a anterior, teste a teste e na mesma versão do teste (`regression`, `fixed`, `unchanged`, `new`, `not_comparable`), com taxa de falha por repetição. A tendência aparece na tela do alvo.
+- `GET /v1/catalogs` passa a trazer a descrição, a versão, o probe (camada e efeito), a verificação, as repetições, a revisão humana, as pré-condições, os riscos e a mitigação de cada teste.
+- Tela **Catálogo**: testes com filtro, detalhes e disponibilidade por rota (da matriz de capacidades).
+- Tela **Relatórios**: avaliações concluídas com exportação em JSON e Markdown.
+
 ### Adicionado (matriz de capacidades, fecha o M4)
 
 - Matriz de capacidades por canal (ADR-0028), calculada a partir de `secforge.assessment.capabilities`:
