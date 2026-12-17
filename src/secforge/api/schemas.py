@@ -188,6 +188,28 @@ class SystemStatus(StrictModel):
     """Ambientes habilitados nesta instalação; fora de `lab`, só com opt-in no `serve`."""
 
 
+class InstallationSetting(StrictModel):
+    """Configuração da instalação, só leitura: muda-se ao reiniciar o `serve` (ADR-0030)."""
+
+    key: Identifier
+    label: ShortText
+    value: ShortText
+    flag: ShortText
+    env: ShortText
+    description: ShortText
+
+
+class TargetValidation(StrictModel):
+    """Validação de um alvo sem gravá-lo: erros, avisos e o que rodaria (ADR-0030)."""
+
+    valid: bool
+    errors: tuple[ShortText, ...]
+    warnings: tuple[ShortText, ...]
+    target: TargetDefinition | None = None
+    tests: tuple[PlannedTest, ...] = ()
+    limitations: tuple[ShortText, ...] = ()
+
+
 class CatalogFramework(StrictModel):
     framework: ShortText
     name: ShortText

@@ -35,6 +35,9 @@ export function Layout({ children }: { children: ReactNode }) {
           <a href={href("system")} className="text-zinc-300 hover:text-zinc-100">
             Sistema
           </a>
+          <a href={href("settings")} className="text-zinc-300 hover:text-zinc-100">
+            Configurações
+          </a>
           <span className="ml-auto font-mono text-xs text-zinc-500">127.0.0.1 · local</span>
           <button
             type="button"

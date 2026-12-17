@@ -441,6 +441,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Installation Settings */
+        get: operations["installation_settings_v1_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/system": {
         parameters: {
             query?: never;
@@ -469,6 +486,26 @@ export interface paths {
         put?: never;
         /** Create Target */
         post: operations["create_target_v1_targets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/targets/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate Target
+         * @description Valida um alvo como o cadastro faria, sem gravar nem contatar o alvo.
+         */
+        post: operations["validate_target_v1_targets_validate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1211,6 +1248,24 @@ export interface components {
          * @enum {string}
          */
         HumanReview: "none" | "required_on_failure" | "always";
+        /**
+         * InstallationSetting
+         * @description Configuração da instalação, só leitura: muda-se ao reiniciar o `serve` (ADR-0030).
+         */
+        InstallationSetting: {
+            /** Description */
+            description: string;
+            /** Env */
+            env: string;
+            /** Flag */
+            flag: string;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
         JsonValue: unknown;
         /**
          * LabChannel
@@ -1836,6 +1891,29 @@ export interface components {
             not_applicable?: {
                 [key: string]: string;
             };
+        };
+        /**
+         * TargetValidation
+         * @description Validação de um alvo sem gravá-lo: erros, avisos e o que rodaria (ADR-0030).
+         */
+        TargetValidation: {
+            /** Errors */
+            errors: string[];
+            /**
+             * Limitations
+             * @default []
+             */
+            limitations?: string[];
+            target?: components["schemas"]["TargetDefinition"] | null;
+            /**
+             * Tests
+             * @default []
+             */
+            tests?: components["schemas"]["PlannedTest"][];
+            /** Valid */
+            valid: boolean;
+            /** Warnings */
+            warnings: string[];
         };
         /**
          * TestResult
@@ -2737,6 +2815,26 @@ export interface operations {
             };
         };
     };
+    installation_settings_v1_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallationSetting"][];
+                };
+            };
+        };
+    };
     system_v1_system_get: {
         parameters: {
             query?: never;
@@ -2777,6 +2875,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TargetDefinition"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    validate_target_v1_targets_validate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: components["schemas"]["JsonValue"];
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TargetValidation"];
                 };
             };
             /** @description Validation Error */

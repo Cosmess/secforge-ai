@@ -9,7 +9,7 @@ Plataforma open source de avaliação de segurança de aplicações de IA: um DA
 
 > ## Estado do projeto: fase inicial
 >
-> Implementado: **M0** (contratos, policy engine, laboratório, CLI, relatórios), **M1** (adaptador de browser com egress proxy e Chromium com sandbox em container) e **M2** (verificadores determinísticos, OWASP LLM 2025 e 2026, cobertura, triagem e Promptfoo opcional), **M3** (plataforma local: API, UI, SQLite e imagem Docker) e, do **M4**, o canal HTTP, a avaliação de alvos reais de staging ou produção pela API de chat, com opt-in da instalação, o adaptador MCP somente leitura, com laboratório e servidores reais pela plataforma, o adaptador de modelo (Ollama, OpenAI-compatível e Anthropic) e a matriz de capacidades. Do **M5**, já existem as telas de catálogo, histórico e regressões e relatórios. Ainda faltam o editor guiado de perfis, a distribuição assinada e o modo endurecido. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
+> Implementado: **M0** (contratos, policy engine, laboratório, CLI, relatórios), **M1** (adaptador de browser com egress proxy e Chromium com sandbox em container) e **M2** (verificadores determinísticos, OWASP LLM 2025 e 2026, cobertura, triagem e Promptfoo opcional), **M3** (plataforma local: API, UI, SQLite e imagem Docker) e, do **M4**, o canal HTTP, a avaliação de alvos reais de staging ou produção pela API de chat, com opt-in da instalação, o adaptador MCP somente leitura, com laboratório e servidores reais pela plataforma, o adaptador de modelo (Ollama, OpenAI-compatível e Anthropic) e a matriz de capacidades. Do **M5**, já existem as telas de catálogo, histórico e regressões e relatórios, o editor guiado de perfis com validação sem gravar e as configurações. Ainda faltam a distribuição assinada, o Browser Recorder e o modo endurecido. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
 
 ## Para que serve
 
@@ -77,6 +77,7 @@ uv run secforge-ai serve --data-dir data --ui-dir web/dist
 **Telas:**
 - primeiro acesso (token e diagnóstico);
 - projetos e alvos, com selo de ambiente;
+- cadastro de alvo com editor guiado do perfil HTTP, MCP ou de modelo, modo JSON e botão **Validar**, que mostra erros, avisos e os testes que rodariam sem gravar nada ([ADR-0030](docs/adr/0030-editor-guiado-e-configuracoes.md));
 - escopo e autorização (registrar e revogar);
 - plano, com o que não executa e por quê, aprovado pelo hash;
 - execução ao vivo, com cancelamento;
@@ -88,7 +89,8 @@ uv run secforge-ai serve --data-dir data --ui-dir web/dist
 - catálogo, com o que cada teste verifica, o probe e onde ele pode rodar;
 - capacidades por canal;
 - segredos (só escrita, com os alvos que usam cada um);
-- auditoria.
+- auditoria;
+- configurações da instalação, só leitura, com a opção do `serve` que muda cada uma.
 
 Para desenvolver, rode `npm --prefix web run dev`, que encaminha `/v1` para a API em `127.0.0.1:3000`.
 

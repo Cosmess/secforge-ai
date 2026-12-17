@@ -9,6 +9,7 @@ describe("parseRoute", () => {
     ["#/capabilities", { name: "capabilities" }],
     ["#/catalog", { name: "catalog" }],
     ["#/reports", { name: "reports" }],
+    ["#/settings", { name: "settings" }],
     ["#/reports/x", { name: "not-found" }],
     ["#/secrets/x", { name: "not-found" }],
     ["#/projects/p1", { name: "project", id: "p1" }],

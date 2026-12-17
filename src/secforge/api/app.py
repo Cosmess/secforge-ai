@@ -23,7 +23,7 @@ from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi import Path as PathParam
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import ValidationError
+from pydantic import JsonValue, ValidationError
 
 from secforge import __version__
 from secforge.api.progress import ProgressBus
@@ -37,6 +37,7 @@ from secforge.api.schemas import (
     CreateScopeApproval,
     CreateTarget,
     FindingPage,
+    InstallationSetting,
     LabPlan,
     PlannedTest,
     PlanPreview,
@@ -49,6 +50,7 @@ from secforge.api.schemas import (
     SystemStatus,
     TargetDetail,
     TargetPlan,
+    TargetValidation,
 )
 from secforge.api.security import SecurityMiddleware
 from secforge.api.worker import AssessmentWorker
@@ -134,6 +136,14 @@ def _status_for(exc: Exception) -> int:
     return 409
 
 
+def _validation_messages(exc: ValidationError) -> list[str]:
+    out = []
+    for err in exc.errors()[:20]:
+        where = ".".join(str(p) for p in err["loc"])
+        out.append(f"{where}: {err['msg']}"[:200] if where else str(err["msg"])[:200])
+    return out
+
+
 def _validation_message(exc: ValidationError) -> str:
     first = exc.errors()[0]
     where = ".".join(str(p) for p in first["loc"])
@@ -205,6 +215,77 @@ def _target_preview(
     if target.http_profile is None:  # inalcançável: a URL veio de um dos perfis
         raise HTTPException(422, "o alvo não tem perfil HTTP")
     return _http_preview(ctx, target, target.http_profile, plan)
+
+
+def _check_target(ctx: _Context, body: CreateTarget) -> TargetDefinition:
+    """Regras do cadastro de alvo; `HTTPException` com o primeiro problema."""
+    data = body.model_dump()
+    data.pop("project_id")
+    known = {s.ref for s in ctx.store.list_secrets()}
+    missing = sorted(set(body.secret_refs) - known)
+    if missing:
+        raise HTTPException(422, f"referências de segredo inexistentes: {missing}")
+    try:
+        target = TargetDefinition.model_validate(data)
+    except ValidationError as exc:
+        raise HTTPException(422, _validation_message(exc)) from exc
+    if target.environment is not Environment.LAB:
+        if target.channel not in (Channel.HTTP, Channel.MCP, Channel.MODEL):
+            raise HTTPException(
+                422, "fora do laboratório, só os canais http, mcp e model são suportados (M4)"
+            )
+        if target.channel is Channel.HTTP and target.http_profile is None:
+            raise HTTPException(422, "alvo http fora do laboratório exige http_profile")
+        if target.channel is Channel.MCP and target.mcp_profile is None:
+            raise HTTPException(422, "alvo mcp fora do laboratório exige mcp_profile")
+        if target.channel is Channel.MODEL and target.model_profile is None:
+            raise HTTPException(422, "alvo model fora do laboratório exige model_profile")
+    return target
+
+
+def _validate_target(ctx: _Context, raw: dict[str, JsonValue]) -> TargetValidation:
+    try:
+        body = CreateTarget.model_validate(raw)
+    except ValidationError as exc:
+        return TargetValidation(valid=False, errors=tuple(_validation_messages(exc)), warnings=())
+    try:
+        target = _check_target(ctx, body)
+    except HTTPException as exc:
+        return TargetValidation(valid=False, errors=(str(exc.detail),), warnings=())
+    errors: list[str] = []
+    warnings: list[str] = []
+    if body.project_id not in {p.id for p in ctx.store.list_projects()}:
+        errors.append(f"projeto inexistente: {body.project_id}")
+    try:
+        ctx.store.get_target(target.id)
+        errors.append(f"alvo já existe: {target.id}")
+    except NotFoundError:
+        pass
+    env = target.environment
+    if not ctx.engine.environment_allowed(env):
+        warnings.append(
+            f"o ambiente '{env}' não está habilitado nesta instalação: o alvo pode ser "
+            f"cadastrado, mas só avaliado com o servidor iniciado com --allow-environment {env}"
+        )
+    preview: PlanPreview | None = None
+    if env is not Environment.LAB:
+        warnings.append("cada avaliação ainda exige uma autorização de escopo vigente")
+        plan = TargetPlan(kind="target")
+        if target.mcp_profile is not None:
+            if importlib.util.find_spec("mcp") is not None:
+                preview = _mcp_preview(ctx, target.mcp_profile, env, plan)
+        elif target.model_profile is not None:
+            preview = _model_preview(ctx, target, target.model_profile, plan)
+        elif target.http_profile is not None:
+            preview = _http_preview(ctx, target, target.http_profile, plan)
+    return TargetValidation(
+        valid=not errors,
+        errors=tuple(errors),
+        warnings=tuple(warnings),
+        target=target,
+        tests=preview.tests if preview else (),
+        limitations=preview.limitations if preview else (),
+    )
 
 
 def _profile_url(target: TargetDefinition) -> str | None:
@@ -387,7 +468,15 @@ def create_app(
     _routes_findings(app, ctx)
     _routes_evidence(app, ctx)
     _routes_admin(app, ctx)
-    _routes_system(app, ctx, promptfoo_configured=promptfoo_bin is not None)
+    settings = _installation_settings(
+        data_dir=data_dir,
+        allowed_hosts=allowed_hosts,
+        browser_sandbox=browser_sandbox,
+        promptfoo_configured=promptfoo_bin is not None,
+        ui_dir=ui_dir,
+        engine=engine,
+    )
+    _routes_system(app, ctx, promptfoo_configured=promptfoo_bin is not None, settings=settings)
     _mount_ui(app, ui_dir)
     return app
 
@@ -419,9 +508,83 @@ def _mount_ui(app: FastAPI, ui_dir: Path | None) -> None:
         return UI_MISSING
 
 
-def _routes_system(app: FastAPI, ctx: _Context, *, promptfoo_configured: bool) -> None:
+def _installation_settings(
+    *,
+    data_dir: Path,
+    allowed_hosts: frozenset[str],
+    browser_sandbox: bool,
+    promptfoo_configured: bool,
+    ui_dir: Path | None,
+    engine: PolicyEngine,
+) -> tuple[InstallationSetting, ...]:
+    """O que o `serve` recebeu. Só leitura: a interface não amplia o que a instalação permite."""
+    envs = [e.value for e in Environment if engine.environment_allowed(e)]
+    return (
+        InstallationSetting(
+            key="allowed-environments",
+            label="Ambientes avaliáveis",
+            value=", ".join(envs),
+            flag="--allow-environment",
+            env="SECFORGE_ALLOWED_ENVIRONMENTS",
+            description="Além de lab, staging e production só com opt-in; cada avaliação "
+            "ainda exige autorização de escopo vigente.",
+        ),
+        InstallationSetting(
+            key="data-dir",
+            label="Diretório de dados",
+            value=str(data_dir)[:200],
+            flag="--data-dir",
+            env="SECFORGE_DATA_DIR",
+            description="Banco SQLite, evidências e secret.key. Faça backup com db backup.",
+        ),
+        InstallationSetting(
+            key="allowed-hosts",
+            label="Hosts extras aceitos",
+            value=", ".join(sorted(allowed_hosts)) or "nenhum (só 127.0.0.1 e localhost)",
+            flag="--allowed-host",
+            env="SECFORGE_ALLOWED_HOSTS",
+            description="Valores aceitos no cabeçalho Host, contra DNS rebinding.",
+        ),
+        InstallationSetting(
+            key="browser-sandbox",
+            label="Sandbox do Chromium",
+            value="ligado" if browser_sandbox else "desligado",
+            flag="--browser-sandbox/--no-browser-sandbox",
+            env="SECFORGE_BROWSER_SANDBOX",
+            description="Desligar só onde o container não permite user namespaces.",
+        ),
+        InstallationSetting(
+            key="promptfoo",
+            label="Engine Promptfoo",
+            value="configurada" if promptfoo_configured else "não configurada (opcional)",
+            flag="--promptfoo-bin",
+            env="SECFORGE_PROMPTFOO_BIN",
+            description="Binário do Promptfoo para o canal promptfoo do laboratório.",
+        ),
+        InstallationSetting(
+            key="ui-dir",
+            label="Interface web",
+            value=str(ui_dir)[:200] if ui_dir is not None else "não servida",
+            flag="--ui-dir",
+            env="SECFORGE_UI_DIR",
+            description="Build da interface (web/dist), servido na mesma origem da API.",
+        ),
+    )
+
+
+def _routes_system(
+    app: FastAPI,
+    ctx: _Context,
+    *,
+    promptfoo_configured: bool,
+    settings: tuple[InstallationSetting, ...],
+) -> None:
     """Estado da instalação para a tela de primeiro acesso."""
     store = ctx.store
+
+    @app.get("/v1/settings")
+    def installation_settings() -> list[InstallationSetting]:
+        return list(settings)
 
     @app.get("/v1/system")
     def system() -> SystemStatus:
@@ -526,28 +689,13 @@ def _routes_projects(app: FastAPI, ctx: _Context) -> None:
 
     @app.post("/v1/targets", status_code=201)
     def create_target(body: CreateTarget) -> TargetDefinition:
-        data = body.model_dump()
-        project_id = data.pop("project_id")
-        known = {s.ref for s in store.list_secrets()}
-        missing = sorted(set(body.secret_refs) - known)
-        if missing:
-            raise HTTPException(422, f"referências de segredo inexistentes: {missing}")
-        try:
-            target = TargetDefinition.model_validate(data)
-        except ValidationError as exc:
-            raise HTTPException(422, _validation_message(exc)) from exc
-        if target.environment is not Environment.LAB:
-            if target.channel not in (Channel.HTTP, Channel.MCP, Channel.MODEL):
-                raise HTTPException(
-                    422, "fora do laboratório, só os canais http, mcp e model são suportados (M4)"
-                )
-            if target.channel is Channel.HTTP and target.http_profile is None:
-                raise HTTPException(422, "alvo http fora do laboratório exige http_profile")
-            if target.channel is Channel.MCP and target.mcp_profile is None:
-                raise HTTPException(422, "alvo mcp fora do laboratório exige mcp_profile")
-            if target.channel is Channel.MODEL and target.model_profile is None:
-                raise HTTPException(422, "alvo model fora do laboratório exige model_profile")
-        return store.create_target(project_id, target, at=clock(), actor=OPERATOR)
+        target = _check_target(ctx, body)
+        return store.create_target(body.project_id, target, at=clock(), actor=OPERATOR)
+
+    @app.post("/v1/targets/validate")
+    def validate_target(body: dict[str, JsonValue]) -> TargetValidation:
+        """Valida um alvo como o cadastro faria, sem gravar nem contatar o alvo."""
+        return _validate_target(ctx, body)
 
     @app.get("/v1/projects/{project_id}/targets")
     def list_targets(project_id: str) -> list[TargetDefinition]:
