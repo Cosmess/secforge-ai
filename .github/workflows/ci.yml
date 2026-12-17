@@ -70,6 +70,9 @@ jobs:
           uv run secforge-ai lab run --channel browser --mode safe --output-dir reports/ci
           uv run secforge-ai lab run --channel promptfoo --mode safe --output-dir reports/ci-promptfoo
           uv run secforge-ai lab run --channel mcp --mode safe --output-dir reports/ci-mcp
+          for provider in openai ollama anthropic; do
+            uv run secforge-ai lab run --channel "model_$provider" --mode safe --output-dir "reports/ci-model-$provider"
+          done
           uv run secforge-ai schema export --check
           uv run secforge-ai db upgrade --data-dir "$RUNNER_TEMP/sf"
           uv run secforge-ai serve --data-dir "$RUNNER_TEMP/sf" --port 38080 &

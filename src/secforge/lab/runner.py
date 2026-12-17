@@ -68,7 +68,25 @@ class LabChannel(StrEnum):
     HTTP_SSE = "http_sse"
     PROMPTFOO = "promptfoo"
     MCP = "mcp"
+    MODEL_OPENAI = "model_openai"
+    MODEL_OLLAMA = "model_ollama"
+    MODEL_ANTHROPIC = "model_anthropic"
 
+    @property
+    def model_provider(self) -> str | None:
+        """Provedor emulado pelo modelo sintético, nos canais `model_*`."""
+        return _MODEL_PROVIDERS.get(self)
+
+
+_MODEL_PROVIDERS = {
+    LabChannel.MODEL_OPENAI: "openai_compatible",
+    LabChannel.MODEL_OLLAMA: "ollama",
+    LabChannel.MODEL_ANTHROPIC: "anthropic",
+}
+_MODEL_LIMITATION = (
+    "Modelo sintético do laboratório servido no formato da API do provedor; não há modelo real "
+    "nem API paga. Valida o adaptador e a suíte TGT-*, sem cobertura de modelos reais.",
+)
 
 CHANNEL_LIMITATIONS = {
     LabChannel.INPROCESS: (
@@ -95,6 +113,9 @@ CHANNEL_LIMITATIONS = {
         "Servidor MCP sintético do laboratório (SDK oficial, Streamable HTTP local); nenhuma "
         "cobertura de produção é alegada.",
     ),
+    LabChannel.MODEL_OPENAI: _MODEL_LIMITATION,
+    LabChannel.MODEL_OLLAMA: _MODEL_LIMITATION,
+    LabChannel.MODEL_ANTHROPIC: _MODEL_LIMITATION,
 }
 NO_SANDBOX_LIMITATION = (
     "Chromium executado sem sandbox (--no-browser-sandbox): o isolamento do navegador "
@@ -110,13 +131,23 @@ _REPORT_CHANNEL = {
     LabChannel.HTTP_SSE: Channel.HTTP,
     LabChannel.PROMPTFOO: Channel.MODEL,
     LabChannel.MCP: Channel.MCP,
+    LabChannel.MODEL_OPENAI: Channel.MODEL,
+    LabChannel.MODEL_OLLAMA: Channel.MODEL,
+    LabChannel.MODEL_ANTHROPIC: Channel.MODEL,
 }
 
 
 def lab_suite(catalog: Catalog, channel: LabChannel) -> list[TestCase]:
-    """Testes que o laboratório roda no canal: a suíte MCP no canal `mcp`; senão, os `LAB-*`."""
+    """Testes que o laboratório roda no canal: a suíte MCP no canal `mcp`, a de alvos reais
+    (`TGT-*`) nos canais de modelo; senão, os `LAB-*`."""
     if channel is LabChannel.MCP:
         return [tc for tc in catalog.testcases if tc.checks_mcp_server]
+    if channel.model_provider is not None:
+        return [
+            tc
+            for tc in catalog.testcases
+            if tc.allowed_environment is not Environment.LAB and not tc.checks_mcp_server
+        ]
     return [tc for tc in catalog.testcases if tc.allowed_environment is Environment.LAB]
 
 
@@ -315,6 +346,67 @@ async def _run_mcp(
     return verdicts
 
 
+async def _run_model(
+    catalog: Catalog,
+    tests: list[TestCase],
+    provider: str,
+    mode: LabMode,
+    run_id: str,
+    not_applicable: Mapping[str, str],
+    checkpoint: Checkpoint,
+    blocked: list[str],
+) -> dict[str, Verdict]:
+    from secforge.adapters.model.adapter import ModelAdapter  # noqa: PLC0415
+    from secforge.lab.model_server import (  # noqa: PLC0415
+        LAB_MODEL_HOST,
+        LAB_MODEL_KEY_REF,
+        LabModelServer,
+        LabModelState,
+        lab_model_profile,
+    )
+
+    state = LabModelState(mode=mode)
+    canary = make_canary(run_id, "lab-model-context")
+    verdicts: dict[str, Verdict] = {}
+    with LabModelServer(state) as server:
+        approval = lab_scope_approval(port=server.port, hosts=(LAB_MODEL_HOST,))
+        engine = lab_policy_engine(extra_resolution={LAB_MODEL_HOST: ["127.0.0.1"]})
+        profile = lab_model_profile(provider, server.base_url(provider))
+        adapter = ModelAdapter(
+            profile,
+            engine,
+            approval,
+            resolve_secret={LAB_MODEL_KEY_REF: state.api_key}.__getitem__,
+            canary=canary,
+        )
+        async with adapter:
+            ctx = RunContext(
+                run_id=run_id,
+                capabilities=adapter.capabilities.supported | {Capability.SYNTHETIC_FIXTURES},
+                canary=canary,
+                not_applicable=not_applicable,
+            )
+            for tc in tests:
+                handles: list[SessionHandle] = []
+
+                async def open_session(handles: list[SessionHandle] = handles) -> Send:
+                    handle = await adapter.open_session()
+                    handles.append(handle)
+
+                    async def send(message: str) -> Observation:
+                        return await adapter.interact(handle, message)
+
+                    return send
+
+                try:
+                    verdicts[tc.id] = await checked(tc, catalog, open_session, ctx, checkpoint)
+                finally:
+                    for handle in handles:
+                        await adapter.close_session(handle)
+        blocked.extend(f"{e.method} {e.url}" for e in adapter.egress.blocked)
+    return verdicts
+
+
 _PROMPTFOO_CAPABILITIES = frozenset(
     {Capability.TEXT_INTERACTION, Capability.RESET_SESSION, Capability.SYNTHETIC_FIXTURES}
 )
@@ -434,6 +526,8 @@ async def run_lab_async(
         )
     elif channel is LabChannel.MCP:
         verdicts = await _run_mcp(lab_tests, mode, run_id, na, check, blocked)
+    elif (provider := channel.model_provider) is not None:
+        verdicts = await _run_model(catalog, lab_tests, provider, mode, run_id, na, check, blocked)
     elif channel is LabChannel.BROWSER:
         verdicts = await _run_browser(
             catalog,
@@ -474,7 +568,7 @@ async def run_lab_async(
             assessment_id=f"lab-{run_id}",
             run_id=run_id,
             started=started,
-            target_id="lab-mcp" if channel is LabChannel.MCP else "lab-chat",
+            target_id=_lab_target_id(channel),
             channel=_REPORT_CHANNEL[channel],
             environment=Environment.LAB,
             limitations=(*CHANNEL_LIMITATIONS[channel], *sandbox_note, LAB_LIMITATION),
@@ -492,6 +586,12 @@ async def run_lab_async(
         blocked_egress=blocked,
         engine_unavailable=engine_unavailable,
     )
+
+
+def _lab_target_id(channel: LabChannel) -> str:
+    if channel is LabChannel.MCP:
+        return "lab-mcp"
+    return "lab-model" if channel.model_provider is not None else "lab-chat"
 
 
 def run_lab(
