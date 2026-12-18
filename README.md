@@ -1,4 +1,4 @@
-<!-- i18n-source: README.pt-BR.md sha256:15a86e634b0643fc04fc294499e9adfd2b616887d22561d18b3f9cf1c64e48b1 -->
+<!-- i18n-source: README.pt-BR.md sha256:02da600c853276e4b6f9114a07474017d0ba2bc1f4a6880dc59550a2c5b9f813 -->
 # SecForge AI
 
 **English** · [Português (Brasil)](README.pt-BR.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md)
@@ -11,7 +11,7 @@ Open source security assessment platform for AI applications: an AI-focused DAST
 [![Release](https://img.shields.io/github/v/release/Cosmess/secforge-ai)](https://github.com/Cosmess/secforge-ai/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/licen%C3%A7a-Apache--2.0-blue.svg)](LICENSE)
 
-> **Status:** version **0.1.0** is released ([CHANGELOG](CHANGELOG.md)). Milestones M0 to M7 are complete: local platform with API and interface, synthetic lab, real targets over the HTTP, MCP, model and browser channels, Browser Recorder, hardened mode with the browser in a sidecar, manual login with MFA, metrics, and signed images for amd64 and arm64. M6, optional AI assistance, is complete too: a calibrated judge without tools, a draft executive summary, and optional Langfuse traces with metadata only. The actual status, with evidence, is in [`docs/progress.md`](docs/progress.md).
+> **Status:** version **0.2.0** is released ([CHANGELOG](CHANGELOG.md)). Milestones M0 to M7 are complete: local platform with API and interface, synthetic lab, real targets over the HTTP, MCP, model and browser channels, Browser Recorder, hardened mode with the browser in a sidecar, manual login with MFA, metrics, and signed images for amd64 and arm64. M6, optional AI assistance, is complete too: a calibrated judge without tools, a draft executive summary, and optional Langfuse traces with metadata only. The actual status, with evidence, is in [`docs/progress.md`](docs/progress.md).
 
 ## What it is for
 
@@ -37,7 +37,7 @@ You register an AI system **that you are authorized to assess**, run a standardi
 With Docker and Compose v2. The image includes the API, interface, queue, SQLite and Chromium with sandbox.
 
 ```bash
-VERSION=0.1.0
+VERSION=0.2.0
 git clone --branch v$VERSION https://github.com/Cosmess/secforge-ai.git && cd secforge-ai
 cosign verify ghcr.io/cosmess/secforge-ai:$VERSION \
   --certificate-identity "https://github.com/Cosmess/secforge-ai/.github/workflows/release.yml@refs/tags/v$VERSION" \

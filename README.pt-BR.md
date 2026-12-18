@@ -10,7 +10,7 @@ Plataforma open source de avaliação de segurança de aplicações de IA: um DA
 [![Release](https://img.shields.io/github/v/release/Cosmess/secforge-ai)](https://github.com/Cosmess/secforge-ai/releases)
 [![Licença: Apache-2.0](https://img.shields.io/badge/licen%C3%A7a-Apache--2.0-blue.svg)](LICENSE)
 
-> **Estado:** versão **0.1.0** publicada ([CHANGELOG](CHANGELOG.md)). Os marcos M0 a M7 estão concluídos: plataforma local com API e interface, laboratório sintético, alvos reais pelos canais HTTP, MCP, modelo e navegador, Browser Recorder, modo endurecido com o navegador em sidecar, login manual com MFA, métricas e imagens assinadas para amd64 e arm64. O M6, assistência por IA opcional, também: juiz calibrado e sem ferramentas, rascunho de resumo executivo e traces opcionais no Langfuse, só com metadados. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
+> **Estado:** versão **0.2.0** publicada ([CHANGELOG](CHANGELOG.md)). Os marcos M0 a M7 estão concluídos: plataforma local com API e interface, laboratório sintético, alvos reais pelos canais HTTP, MCP, modelo e navegador, Browser Recorder, modo endurecido com o navegador em sidecar, login manual com MFA, métricas e imagens assinadas para amd64 e arm64. O M6, assistência por IA opcional, também: juiz calibrado e sem ferramentas, rascunho de resumo executivo e traces opcionais no Langfuse, só com metadados. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
 
 ## Para que serve
 
@@ -36,7 +36,7 @@ Você cadastra um sistema de IA **que tem autorização para avaliar**, executa 
 Com Docker e Compose v2. A imagem traz API, interface, fila, SQLite e Chromium com sandbox.
 
 ```bash
-VERSION=0.1.0
+VERSION=0.2.0
 git clone --branch v$VERSION https://github.com/Cosmess/secforge-ai.git && cd secforge-ai
 cosign verify ghcr.io/cosmess/secforge-ai:$VERSION \
   --certificate-identity "https://github.com/Cosmess/secforge-ai/.github/workflows/release.yml@refs/tags/v$VERSION" \

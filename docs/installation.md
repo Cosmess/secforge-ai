@@ -17,7 +17,7 @@ A imagem fica em `ghcr.io/cosmess/secforge-ai:<versão>`, sem tag `latest`: fixe
 **Verifique antes de rodar.** A assinatura é keyless (cosign) e emitida para o workflow de release do repositório:
 
 ```bash
-VERSION=0.1.0
+VERSION=0.2.0
 cosign verify ghcr.io/cosmess/secforge-ai:$VERSION \
   --certificate-identity "https://github.com/Cosmess/secforge-ai/.github/workflows/release.yml@refs/tags/v$VERSION" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
