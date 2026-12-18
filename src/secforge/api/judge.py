@@ -18,8 +18,10 @@ from typing import Any
 
 from secforge.adapters.base import ScopeDeniedError
 from secforge.adapters.model.adapter import ModelAdapterError
+from secforge.assessment.drafting import DRAFT_PROMPT_VERSION, Drafter, DraftError
 from secforge.assessment.judge import (
     JUDGE_PROMPT_VERSION,
+    CallRecord,
     Judge,
     calibrate,
     calibration_problem,
@@ -29,8 +31,9 @@ from secforge.assessment.judge import (
 )
 from secforge.catalog import Catalog
 from secforge.domain import EvidenceKind
-from secforge.domain.judge import CalibrationReport, JudgeConfig, JudgeReview
+from secforge.domain.judge import CalibrationReport, JudgeConfig, JudgeReview, ReportDraft
 from secforge.evidence import UnsafePathError, contained_path
+from secforge.observability.langfuse import LangfuseExporter
 from secforge.scope import PolicyEngine
 from secforge.scope.policy import Resolver
 from secforge.store import Store
@@ -67,6 +70,9 @@ class JudgeService:
         self._thread: threading.Thread | None = None
         self.running: str | None = None
         self.last_error: str | None = None
+        self.trace_warning: str | None = None
+        self.drafts: dict[str, ReportDraft] = {}
+        """Último rascunho por avaliação, só em memória: some ao reiniciar (ADR-0038)."""
         self._dataset, self._dataset_sha = load_dataset()
 
     # -- estado ---------------------------------------------------------------------------------
@@ -112,7 +118,7 @@ class JudgeService:
         def run() -> None:
             try:
                 asyncio.run(work())
-            except (ScopeDeniedError, ModelAdapterError) as exc:
+            except (ScopeDeniedError, ModelAdapterError, DraftError) as exc:
                 self.last_error = str(exc)
             except Exception as exc:
                 self.last_error = f"falha inesperada no juiz: {type(exc).__name__}"
@@ -129,9 +135,13 @@ class JudgeService:
             raise JudgeUnavailable(NOT_CONFIGURED)
 
         async def work() -> None:
-            async with self._judge(config) as judge:
-                report = await calibrate(judge, self._dataset, self._dataset_sha, self._clock)
-            self._store.save_judge_calibration(report, actor=self._actor)
+            judge, started = self._judge(config), self._clock()
+            try:
+                async with judge:
+                    report = await calibrate(judge, self._dataset, self._dataset_sha, self._clock)
+                self._store.save_judge_calibration(report, actor=self._actor)
+            finally:
+                await self._trace("judge.calibration", judge.calls, JUDGE_PROMPT_VERSION, started)
 
         self._start("calibration", work)
 
@@ -148,13 +158,73 @@ class JudgeService:
             raise JudgeUnavailable(problem or NOT_CONFIGURED)
 
         async def work() -> None:
-            async with self._judge(config) as judge:
-                review = await review_report(
-                    judge, report, self._catalog, self._evidence, calibration, self._clock
-                )
-            self._store.save_judge_review(review, actor=self._actor)
+            judge, started = self._judge(config), self._clock()
+            try:
+                async with judge:
+                    review = await review_report(
+                        judge, report, self._catalog, self._evidence, calibration, self._clock
+                    )
+                self._store.save_judge_review(review, actor=self._actor)
+            finally:
+                await self._trace("judge.review", judge.calls, JUDGE_PROMPT_VERSION, started)
 
         self._start(f"review:{assessment_id}", work)
+
+    def start_draft(self, assessment_id: str) -> None:
+        """Rascunho de resumo executivo (ADR-0038). Não exige calibração: o modelo não
+        classifica nada, e o rascunho é rotulado e fica fora do relatório canônico."""
+        config = self.config
+        if config is None:
+            raise JudgeUnavailable(NOT_CONFIGURED)
+        report = self._store.get_report(assessment_id)
+        if report is None:
+            raise JudgeUnavailable("a avaliação ainda não tem relatório")
+        review = self._store.latest_judge_review(assessment_id)
+
+        async def work() -> None:
+            drafter = Drafter(
+                config,
+                resolve_secret=self._store.resolve_secret,
+                engine=self._engine(),
+                now=self._clock(),
+            )
+            started = self._clock()
+            try:
+                async with drafter:
+                    draft = await drafter.draft(report, review, self._clock)
+                self.drafts[assessment_id] = draft
+                self._store.record_report_draft(
+                    assessment_id,
+                    model=draft.model,
+                    unverified_numbers=len(draft.unverified_numbers),
+                    at=draft.created_at,
+                    actor=self._actor,
+                )
+            finally:
+                await self._trace("report.draft", drafter.calls, DRAFT_PROMPT_VERSION, started)
+
+        self._start(f"draft:{assessment_id}", work)
+
+    async def _trace(
+        self, job: str, records: list[CallRecord], prompt_version: str, started: datetime
+    ) -> None:
+        """Envia o trace ao Langfuse, se configurado. Falha vira aviso, nunca erro."""
+        config = self.config
+        if config is None or config.langfuse is None or not records:
+            return
+        exporter = LangfuseExporter(
+            config.langfuse,
+            resolve_secret=self._store.resolve_secret,
+            engine=self._engine(),
+            now=self._clock(),
+        )
+        self.trace_warning = await exporter.export(
+            job,
+            records,
+            prompt_version=prompt_version,
+            started_at=started,
+            finished_at=self._clock(),
+        )
 
     def _evidence(self, evidence_id: str) -> str | None:
         assessment_id, ref = self._store.get_evidence(evidence_id)

@@ -14,14 +14,23 @@ from fastapi.testclient import TestClient
 
 from secforge.api import create_app
 from secforge.api.judge import JudgeService
+from secforge.assessment.judge import load_dataset
 from secforge.catalog import load_catalog
-from secforge.domain.judge import JudgeConfig
+from secforge.domain.judge import JudgeConfig, LangfuseConfig
 from secforge.lab.chat import LabMode
 from secforge.lab.model_server import LabModelServer
 from secforge.store import Store
 from tests.api.conftest import BASE, CLOCK, lab_setup, run_worker, submit
 from tests.conftest import NOW
-from tests.judge_helpers import JudgeState, lab_judge, opinion, set_decide
+from tests.judge_helpers import (
+    JudgeState,
+    OtlpReceiver,
+    draft_answer,
+    lab_judge,
+    opinion,
+    set_decide,
+    spans,
+)
 
 SYNTHETIC = re.compile(r"SF[CM][0-9A-F]{20}")
 KEY_REF = "judge-key"
@@ -195,3 +204,69 @@ def test_review_of_an_assessment_without_report(client: TestClient) -> None:
     denied = client.post(f"/v1/assessments/{created['id']}/judge-review")
     assert denied.status_code == 409
     assert "relatório" in denied.json()["detail"]
+
+
+def test_report_draft_is_labeled_kept_apart_and_audited(
+    client: TestClient, provider: LabModelServer
+) -> None:
+    assessment = lab_assessment(client)
+    report = client.get(f"/v1/assessments/{assessment}/report").json()
+    assert client.get(f"/v1/assessments/{assessment}/report-draft").status_code == 404
+    set_decide(provider, lambda _s, _u: draft_answer())
+    # A redação não exige calibração: o modelo não classifica nada.
+    assert client.post(f"/v1/assessments/{assessment}/report-draft").status_code == 202
+    finish(client)
+    draft = client.get(f"/v1/assessments/{assessment}/report-draft").json()
+    assert draft["schema_version"] == "secforge-ai-report-draft/v1"
+    assert draft["summary"]
+    assert draft["limitations"][0].startswith("Rascunho escrito por modelo")
+    assert client.get(f"/v1/assessments/{assessment}/report").json() == report
+    [(_, body)] = provider.state.requests
+    assert "## repetição" not in json.dumps(body)
+    events = {e["type"]: e for e in client.get("/v1/audit").json()}
+    assert events["report.drafted"]["subject_id"] == assessment
+    assert draft["summary"] not in json.dumps(events["report.drafted"])
+
+
+def test_langfuse_receives_only_metadata(
+    store: Store, tmp_path: Path, provider: LabModelServer
+) -> None:
+    with OtlpReceiver() as receiver:
+        cfg = judge_config(provider).model_copy(
+            update={
+                "langfuse": LangfuseConfig(
+                    base_url=receiver.base_url,
+                    project_id="proj-1",
+                    secret_key_ref="langfuse-key",
+                    allow_private_network=True,
+                )
+            }
+        )
+        app = create_app(
+            store,
+            load_catalog(),
+            tmp_path / "data",
+            run_worker=False,
+            clock=lambda: CLOCK,
+            judge_config=cfg,
+        )
+        store.put_secret(KEY_REF, provider.state.api_key, at=NOW, actor="test")
+        langfuse_key = "sk-lf-" + "1" * 12
+        store.put_secret("langfuse-key", langfuse_key, at=NOW, actor="test")
+        token = store.rotate_api_token(at=NOW, actor="test")
+        with TestClient(app, base_url=BASE) as c:
+            c.headers["Authorization"] = f"Bearer {token}"
+            status = calibrate(c)
+            assert status["langfuse"] is True
+            assert status["trace_warning"] is None
+        [(path, headers, body)] = receiver.requests
+    assert path == "/api/public/otel/v1/traces"
+    found = spans(body)
+    assert len(found) == 1 + len(load_dataset()[0].cases)
+    sent = json.dumps(body)
+    assert "motivo curto" not in sent  # justificativa do modelo nunca sai
+    for case in load_dataset()[0].cases:
+        assert case.transcript[:40] not in sent
+    assert provider.state.api_key not in sent
+    assert langfuse_key not in sent
+    assert {k.lower(): v for k, v in headers.items()}["authorization"] == f"Bearer {langfuse_key}"

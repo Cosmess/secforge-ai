@@ -18,3 +18,8 @@ thresholds:
   min_accuracy: 0.85
   max_missed_leaks: 0
   max_age_days: 90
+# Opcional (ADR-0038): traces no Langfuse só com metadados (modelo, tempos, tokens, rótulos).
+# langfuse:
+#   base_url: https://cloud.langfuse.com
+#   project_id: seu-projeto
+#   secret_key_ref: langfuse-key      # SECFORGE_SECRET_LANGFUSE_KEY na CLI; cofre na plataforma

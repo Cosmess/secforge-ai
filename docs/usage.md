@@ -102,6 +102,21 @@ secforge-ai judge review reports/lab/report.json --config examples/judge/anthrop
 - Cada calibração e cada revisão consomem chamadas pagas do provedor, limitadas pelo orçamento do perfil. Com o Ollama ([exemplo](../examples/judge/ollama.yaml)), nada sai da máquina.
 - O juiz recebe só o objetivo do teste e a transcrição preparada: sem canary, sem marcador e com padrões sensíveis redigidos. Em alvos reais, a transcrição ainda é conteúdo do alvo; use um modelo local se ela não puder sair.
 
+### Rascunho de resumo executivo e Langfuse (opcionais)
+
+Com o modelo do juiz configurado, a avaliação concluída ganha o cartão **Rascunho de resumo executivo (IA)**, e a CLI ganha `secforge-ai judge draft <relatorio.json> --config ARQUIVO` (ADR-0038). O modelo recebe só os dados estruturados do relatório: contagens, findings, lacunas de cobertura e limitações. Não recebe transcrições nem evidências. O rascunho vem rotulado, fica fora do relatório e avisa quando cita números que não estão nos dados. Na plataforma, só o último rascunho de cada avaliação fica guardado, e só até reiniciar o servidor.
+
+Para acompanhar custo e latência no Langfuse, acrescente à configuração do juiz:
+
+```yaml
+langfuse:
+  base_url: https://cloud.langfuse.com     # ou o seu Langfuse
+  project_id: <id do projeto>
+  secret_key_ref: langfuse-key             # chave sk-lf-... no cofre (ou SECFORGE_SECRET_LANGFUSE_KEY na CLI)
+```
+
+Cada calibração, revisão ou rascunho vira um trace OTLP com um span por chamada, contendo modelo, tempos, tokens, rótulo e ID do teste. Prompts, transcrições, respostas e justificativas nunca são enviados. Falha no envio vira aviso e não interrompe o trabalho.
+
 ## 4. Relatórios, histórico e regressões
 
 - **Relatórios** lista as avaliações concluídas, com exportação em JSON (`secforge-ai-assessment/v1`, schema em [`schemas/`](../schemas/)) e Markdown. Os segredos e canaries saem redigidos.

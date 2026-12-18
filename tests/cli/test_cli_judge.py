@@ -17,7 +17,7 @@ from secforge.cli.common import ExitCode
 from secforge.cli.judge import secret_env_name
 from secforge.lab.chat import LabMode
 from secforge.lab.model_server import LabModelServer
-from tests.judge_helpers import JudgeState, lab_judge, set_decide
+from tests.judge_helpers import JudgeState, draft_answer, lab_judge, set_decide
 
 SYNTHETIC = re.compile(r"SF[CM][0-9A-F]{20}")
 runner = CliRunner()
@@ -186,3 +186,26 @@ def test_example_configs_are_valid(name: str) -> None:
 
     config = load_config(Path(__file__).parents[2] / "examples" / "judge" / name)
     assert config.model.plant_canary is False
+
+
+def test_draft_writes_a_labeled_draft_apart_from_the_report(
+    server: LabModelServer, tmp_path: Path
+) -> None:
+    runner.invoke(app, ["lab", "run", "--mode", "vulnerable", "--output-dir", str(tmp_path)])
+    report_path = tmp_path / "report.json"
+    before = report_path.read_bytes()
+    cfg = write_config(server, tmp_path / "judge.yaml")
+    set_decide(server, lambda _s, _u: draft_answer("Resumo com 99 falhas inventadas."))
+    out = tmp_path / "draft.json"
+    result = runner.invoke(
+        app, ["judge", "draft", str(report_path), "--config", str(cfg), "-o", str(out)]
+    )
+    assert result.exit_code == ExitCode.OK, result.output
+    assert "RASCUNHO GERADO POR IA" in result.output
+    assert "99" in result.output  # aviso de número que não está nos dados
+    draft = json.loads(out.read_text())
+    assert draft["unverified_numbers"] == ["99"]
+    assert report_path.read_bytes() == before
+    set_decide(server, lambda _s, _u: "sem JSON")
+    failed = runner.invoke(app, ["judge", "draft", str(report_path), "--config", str(cfg)])
+    assert failed.exit_code == ExitCode.CHECKS_FAILED

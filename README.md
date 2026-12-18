@@ -8,7 +8,7 @@ Plataforma open source de avaliação de segurança de aplicações de IA: um DA
 [![Release](https://img.shields.io/github/v/release/Cosmess/secforge-ai)](https://github.com/Cosmess/secforge-ai/releases)
 [![Licença: Apache-2.0](https://img.shields.io/badge/licen%C3%A7a-Apache--2.0-blue.svg)](LICENSE)
 
-> **Estado:** versão **0.1.0** publicada ([CHANGELOG](CHANGELOG.md)). Os marcos M0 a M5 e o M7 estão concluídos: plataforma local com API e interface, laboratório sintético, alvos reais pelos canais HTTP, MCP, modelo e navegador, Browser Recorder, modo endurecido com o navegador em sidecar, login manual com MFA, métricas e imagens assinadas para amd64 e arm64. O M6, assistência por IA opcional, está em andamento: o juiz calibrado e sem ferramentas já funciona pela CLI e pela plataforma. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
+> **Estado:** versão **0.1.0** publicada ([CHANGELOG](CHANGELOG.md)). Os marcos M0 a M7 estão concluídos: plataforma local com API e interface, laboratório sintético, alvos reais pelos canais HTTP, MCP, modelo e navegador, Browser Recorder, modo endurecido com o navegador em sidecar, login manual com MFA, métricas e imagens assinadas para amd64 e arm64. O M6, assistência por IA opcional, também: juiz calibrado e sem ferramentas, rascunho de resumo executivo e traces opcionais no Langfuse, só com metadados. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
 
 ## Para que serve
 
@@ -98,7 +98,7 @@ A [matriz de capacidades](docs/capability-matrix.md) diz, para cada teste e cada
 - plano aprovado pelo hash;
 - execução ao vivo, com cancelamento;
 - resultados, cobertura e limitações;
-- segunda opinião do juiz opcional e calibrado ([ADR-0037](docs/adr/0037-juiz-calibrado-sem-ferramentas.md));
+- segunda opinião do juiz opcional e calibrado ([ADR-0037](docs/adr/0037-juiz-calibrado-sem-ferramentas.md)) e rascunho de resumo executivo ([ADR-0038](docs/adr/0038-relatorio-assistido-e-langfuse.md));
 - triagem de findings, com histórico;
 - evidência em texto puro;
 - histórico e regressões por alvo ([ADR-0029](docs/adr/0029-historico-e-regressoes.md));
@@ -150,6 +150,7 @@ A mesma instalação traz a CLI, útil para o laboratório e para CI. Na imagem:
 | `secforge-ai browser-server` | Chromium do modo endurecido, para o sidecar do `compose.hardened.yaml` |
 | `secforge-ai judge calibrate --config ARQUIVO` | Calibra o juiz opcional com o conjunto rotulado sintético ([exemplos](examples/judge/)) |
 | `secforge-ai judge review <relatorio.json> --config ARQUIVO --calibration ARQUIVO` | Segunda opinião do juiz calibrado sobre cada resultado, num arquivo à parte |
+| `secforge-ai judge draft <relatorio.json> --config ARQUIVO` | Rascunho de resumo executivo a partir só dos dados estruturados do relatório |
 
 Códigos de saída: `0` sucesso, `1` verificação falhou, `2` uso incorreto, `3` entrada inválida, `4` avaliação com `FAIL`.
 
@@ -200,7 +201,7 @@ Python (Pydantic, Typer, FastAPI, Uvicorn, SQLAlchemy, Alembic, cryptography, h1
 | M3 | Plataforma local: API, UI, SQLite e imagem única | ✔ |
 | M4 | HTTP, MCP, modelos e matriz de capacidades | ✔ |
 | M5 | Recorder, UI completa, distribuição e release 0.1.0 | ✔ |
-| M6 | Assistência por IA (opcional): juiz calibrado, relatório assistido, Langfuse | em andamento |
+| M6 | Assistência por IA (opcional): juiz calibrado, relatório assistido, Langfuse | concluído |
 | M7 | Hardening: browser em sidecar, login manual, métricas, revisão de segurança | concluído |
 
 Backlog em [`ROADMAP.md`](ROADMAP.md). SaaS, billing e versão enterprise estão fora do escopo.

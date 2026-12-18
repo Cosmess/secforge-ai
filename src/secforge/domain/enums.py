@@ -123,6 +123,7 @@ class AuditEventType(StrEnum):
     EGRESS_BLOCKED = "egress.blocked"
     JUDGE_CALIBRATED = "judge.calibrated"
     JUDGE_REVIEWED = "judge.reviewed"
+    REPORT_DRAFTED = "report.drafted"
 
 
 class VerificationType(StrEnum):

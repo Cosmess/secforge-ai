@@ -4,6 +4,12 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado (M6c: relatório assistido e Langfuse)
+
+- Rascunho de resumo executivo (ADR-0038): o modelo recebe só dados estruturados do relatório, a saída é JSON validado, rotulado como IA e fora do relatório canônico, e números que não estão nos dados são sinalizados. `secforge-ai judge draft`, `GET|POST /v1/assessments/{id}/report-draft` e o cartão na avaliação; auditoria `report.drafted` sem o texto.
+- Traces opcionais no Langfuse por OTLP/HTTP (`/api/public/otel/v1/traces`), só com metadados: modelo, tempos, tokens, rótulo e ID do teste. Nunca prompts, transcrições, respostas nem justificativas. Falha de envio vira aviso.
+- Schema `report-draft.v1`; `judge-config.v1` ganha o bloco `langfuse`.
+
 ### Adicionado (M6b: juiz na plataforma)
 
 - `serve --judge-config` (ou `SECFORGE_JUDGE_CONFIG`) liga o juiz na plataforma; a chave vem do cofre de segredos.

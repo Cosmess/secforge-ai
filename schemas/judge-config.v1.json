@@ -29,6 +29,51 @@
       "title": "JudgeThresholds",
       "type": "object"
     },
+    "LangfuseConfig": {
+      "additionalProperties": false,
+      "description": "Exportação opcional de traces para o Langfuse por OTLP/HTTP (ADR-0038).\n\nSó metadados saem: tipo de chamada, modelo, tempos, tokens, rótulo e validade da saída.\nNunca prompts, transcrições, respostas, justificativas nem identificadores do alvo.",
+      "properties": {
+        "allow_private_network": {
+          "default": false,
+          "title": "Allow Private Network",
+          "type": "boolean"
+        },
+        "base_url": {
+          "maxLength": 2048,
+          "minLength": 1,
+          "title": "Base Url",
+          "type": "string"
+        },
+        "project_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "secret_key_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Secret Key Ref",
+          "type": "string"
+        },
+        "timeout_seconds": {
+          "default": 10,
+          "maximum": 60,
+          "minimum": 1,
+          "title": "Timeout Seconds",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "base_url",
+        "project_id",
+        "secret_key_ref"
+      ],
+      "title": "LangfuseConfig",
+      "type": "object"
+    },
     "ModelBudget": {
       "additionalProperties": false,
       "description": "Teto de consumo de uma avaliação (OWASP LLM10/LLM06 do lado de quem testa).\n\nQuando o provedor não informa o uso de tokens, o adaptador desconta de forma conservadora o\nmáximo de saída mais uma estimativa da entrada; o valor estimado nunca vai para a evidência.",
@@ -253,6 +298,17 @@
       "default": false,
       "title": "Allow Private Network",
       "type": "boolean"
+    },
+    "langfuse": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LangfuseConfig"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "model": {
       "$ref": "#/$defs/ModelProfile"

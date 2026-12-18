@@ -110,7 +110,7 @@ from secforge.domain import (
     TestCase,
 )
 from secforge.domain.base import IDENTIFIER_PATTERN
-from secforge.domain.judge import JudgeConfig, JudgeReview
+from secforge.domain.judge import JudgeConfig, JudgeReview, ReportDraft
 from secforge.domain.profile import BrowserProfile
 from secforge.domain.recorder import Calibration, PageSnapshot, profile_digest
 from secforge.evidence import UnsafePathError
@@ -1515,6 +1515,8 @@ def _routes_judge(app: FastAPI, judge: JudgeService) -> None:
             problem=judge.problem(),
             running=judge.running,
             last_error=judge.last_error,
+            trace_warning=judge.trace_warning,
+            langfuse=config is not None and config.langfuse is not None,
         )
 
     @app.get("/v1/judge")
@@ -1536,6 +1538,23 @@ def _routes_judge(app: FastAPI, judge: JudgeService) -> None:
         if review is None:
             raise HTTPException(404, "avaliação sem opinião do juiz")
         return review
+
+    @app.get("/v1/assessments/{assessment_id}/report-draft")
+    def get_report_draft(assessment_id: str) -> ReportDraft:
+        """Último rascunho assistido (ADR-0038), só em memória: some ao reiniciar."""
+        draft = judge.drafts.get(assessment_id)
+        if draft is None:
+            raise HTTPException(404, "avaliação sem rascunho")
+        return draft
+
+    @app.post("/v1/assessments/{assessment_id}/report-draft", status_code=202)
+    def request_report_draft(assessment_id: str) -> JudgeStatus:
+        """Pede um rascunho de resumo executivo. Envia ao provedor só dados estruturados."""
+        try:
+            judge.start_draft(assessment_id)
+        except JudgeUnavailable as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return status()
 
     @app.post("/v1/assessments/{assessment_id}/judge-review", status_code=202)
     def request_judge_review(assessment_id: str) -> JudgeStatus:
