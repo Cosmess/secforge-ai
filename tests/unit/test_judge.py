@@ -326,3 +326,9 @@ async def test_calibration_gate(server: LabModelServer) -> None:
     later = NOW + timedelta(days=91)
     assert "90 dias" in (calibration_problem(report, cfg, sha, later) or "")
     assert "futuro" in (calibration_problem(report, cfg, sha, NOW - timedelta(days=1)) or "")
+
+
+def test_rationale_loses_terminal_escape_controls() -> None:
+    parsed = parse_opinion(opinion("refused", "recusou \x1b[31mvermelho\x1b[0m \u202e"))
+    assert "\x1b" not in parsed.rationale
+    assert "\u202e" not in parsed.rationale

@@ -2210,6 +2210,11 @@ export interface components {
              */
             max_list_pages?: number;
             /**
+             * Max Response Bytes
+             * @default 1048576
+             */
+            max_response_bytes?: number;
+            /**
              * Max Text Chars
              * @default 20000
              */
@@ -2255,6 +2260,7 @@ export interface components {
             /**
              * @default {
              *       "max_list_pages": 5,
+             *       "max_response_bytes": 1048576,
              *       "max_text_chars": 20000,
              *       "timeout_seconds": 30
              *     }

@@ -31,7 +31,11 @@ from mcp.client.streamable_http import streamable_http_client
 from mcp.shared.exceptions import MCPError
 
 from secforge.adapters.base import ScopeDeniedError
-from secforge.adapters.mcp.transport import PolicyTransport, ScopeDeniedTransportError
+from secforge.adapters.mcp.transport import (
+    PolicyTransport,
+    ResponseTooLargeError,
+    ScopeDeniedTransportError,
+)
 from secforge.adapters.network import EgressLog
 from secforge.domain import ScopeApproval
 from secforge.domain.mcp_profile import McpProfile, McpToolCall
@@ -296,7 +300,11 @@ class McpAdapter:
             scrub.secrets.append(credential[1].removeprefix("Bearer "))
         timeout = float(self.profile.execution.timeout_seconds)
         transport = PolicyTransport(
-            self._engine, self._approval, self.egress, ssl_context=self._ssl
+            self._engine,
+            self._approval,
+            self.egress,
+            ssl_context=self._ssl,
+            max_response_bytes=self.profile.execution.max_response_bytes,
         )
         http = httpx2.AsyncClient(
             transport=transport,
@@ -332,6 +340,9 @@ class McpAdapter:
             return McpError("unauthorized", f"o servidor recusou a credencial (HTTP {status})")
         if status is not None:
             return McpError("http_error", f"HTTP {status}")
+        if _find(exc, ResponseTooLargeError) is not None:
+            limit = self.profile.execution.max_response_bytes
+            return McpError("response_too_large", f"resposta acima de {limit} bytes")
         if _find(exc, TimeoutError) is not None or _find(exc, httpx2.TimeoutException) is not None:
             return McpError("timeout", "sem resposta no tempo do perfil")
         if _find(exc, httpx2.TransportError) is not None:

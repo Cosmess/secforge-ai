@@ -281,3 +281,13 @@ def test_langfuse_config_rejects_credentials_in_the_url() -> None:
         LangfuseConfig(base_url="ftp://cloud.langfuse.com", project_id="p", secret_key_ref="k")
     ok = LangfuseConfig(base_url="https://cloud.langfuse.com/", project_id="p", secret_key_ref="k")
     assert ok.traces_url == "https://cloud.langfuse.com/api/public/otel/v1/traces"
+
+
+def test_draft_text_loses_terminal_escape_and_bidi_controls() -> None:
+    # Auditoria de dezembro de 2026 (F-81dfb16ff4): ESC e OSC iam crus para o terminal.
+    hostile = "ok \x1b]52;c;ZXZpbA==\x07 \x1b[2J fim \u202eetxet"
+    summary, risks, _ = parse_draft(
+        json.dumps({"summary": hostile, "risks": [hostile], "next_steps": []})
+    )
+    for text in (summary, *risks):
+        assert not any(ch in text for ch in ("\x1b", "\x07", "\u202e")), repr(text)

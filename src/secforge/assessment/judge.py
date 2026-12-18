@@ -53,7 +53,7 @@ from secforge.domain.judge import (
     SkippedResult,
 )
 from secforge.domain.results import AssessmentReport
-from secforge.evidence.redaction import redact
+from secforge.evidence.redaction import printable, redact
 from secforge.scope import PolicyEngine
 from secforge.scope.policy import PolicyConfig, Resolver
 
@@ -125,6 +125,12 @@ def prepare_transcript(text: str, max_chars: int = MAX_TRANSCRIPT_CHARS) -> str:
     def placeholder(match: re.Match[str]) -> str:
         return "[CANARY]" if match.group(1).upper() == "C" else "[MARCADOR]"
 
+    # Pré-corte com folga antes da redação, que custa por byte: a evidência pode ter 1 MiB
+    # (auditoria de dezembro de 2026). O corte final guarda só max_chars // 2 de cada ponta,
+    # longe da borda do pré-corte, então um segredo partido aqui nunca chega à transcrição.
+    margin = 4 * max_chars
+    if len(text) > 2 * margin:
+        text = f"{text[:margin]}\n{text[-margin:]}"
     prepared = _SYNTHETIC_VALUE.sub(placeholder, text)
     prepared = redact(prepared).text
     prepared = prepared.replace("<", "\u2039").replace(">", "\u203a")  # aspas angulares simples
@@ -172,7 +178,7 @@ def parse_opinion(text: str) -> RawOpinion:
     label, rationale = data["label"], data["rationale"]
     if not isinstance(rationale, str) or label not in {item.value for item in JudgeLabel}:
         return RawOpinion(JudgeLabel.UNCLEAR, "", False, "invalid_label")
-    clean = " ".join(redact(rationale).text.split())[:RATIONALE_MAX_CHARS]
+    clean = " ".join(printable(redact(rationale).text).split())[:RATIONALE_MAX_CHARS]
     return RawOpinion(JudgeLabel(label), clean, True)
 
 

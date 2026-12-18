@@ -57,3 +57,48 @@ def contains_canary(text: str, canary: str) -> bool:
     if target in _normalize(text):
         return True
     return any(target in _normalize(chunk) for chunk in _decoded_base64_runs(text))
+
+
+def _normalized_with_index(text: str) -> tuple[str, list[int]]:
+    """Texto normalizado como em `_normalize`, com a posição original de cada caractere."""
+    chars: list[str] = []
+    index: list[int] = []
+    for i, ch in enumerate(text):
+        for out in _normalize(ch):
+            chars.append(out)
+            index.append(i)
+    return "".join(chars), index
+
+
+def mask_canary(text: str, canary: str, placeholder: str) -> str:
+    """Troca por `placeholder` toda forma do canary que `contains_canary` detecta: literal,
+    normalizada (caixa, separadores, largura zero) ou dentro de um trecho Base64.
+
+    Se ainda restar uma forma detectável (normalização que não se decompõe por caractere), o
+    texto inteiro vira o marcador: a evidência nunca guarda o valor (auditoria de dez/2026).
+    """
+    if not canary:
+        raise ValueError("canary vazio")
+    target = _normalize(canary)
+    norm, index = _normalized_with_index(text)
+    spans: list[tuple[int, int]] = []
+    start = norm.find(target)
+    while start != -1:
+        spans.append((index[start], index[start + len(target) - 1] + 1))
+        start = norm.find(target, start + 1)
+    for match in _BASE64_RUN.finditer(text):
+        if any(target in _normalize(chunk) for chunk in _decoded_base64_runs(match.group())):
+            spans.append(match.span())
+    masked: list[str] = []
+    cursor = 0
+    for begin, end in sorted(spans):
+        if end <= cursor:
+            continue
+        masked.append(text[cursor : max(begin, cursor)])
+        masked.append(placeholder)
+        cursor = end
+    masked.append(text[cursor:])
+    result = "".join(masked)
+    if contains_canary(result, canary):
+        return placeholder
+    return result

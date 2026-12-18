@@ -38,7 +38,10 @@ jobs:
           node-version: "24"
       - name: Instalar Promptfoo (versão fixada, engine opcional)
         run: |
-          npm install --no-fund --no-audit --prefix "$RUNNER_TEMP/promptfoo" promptfoo@0.128.0
+          # lockfile com hashes e sem scripts de instalação (auditoria de dezembro de 2026)
+          mkdir -p "$RUNNER_TEMP/promptfoo"
+          cp tools/promptfoo/package.json tools/promptfoo/package-lock.json "$RUNNER_TEMP/promptfoo/"
+          npm ci --ignore-scripts --no-fund --no-audit --prefix "$RUNNER_TEMP/promptfoo"
           echo "SECFORGE_PROMPTFOO_BIN=$RUNNER_TEMP/promptfoo/node_modules/.bin/promptfoo" >> "$GITHUB_ENV"
       - name: Build da interface (para o teste E2E)
         run: |
@@ -146,8 +149,12 @@ jobs:
           python-version: "3.14"
       - name: Exportar dependências de runtime
         run: uv export --locked --no-dev --all-extras --no-emit-project --no-hashes --format requirements-txt > requirements-audit.txt
+      - name: Instalar pip-audit (versões e hashes travados)
+        run: |
+          uv venv "$RUNNER_TEMP/pip-audit"
+          uv pip install --python "$RUNNER_TEMP/pip-audit/bin/python" --require-hashes -r tools/pip-audit/requirements.txt
       - name: pip-audit
-        run: uvx pip-audit==2.10.1 --strict -r requirements-audit.txt
+        run: '"$RUNNER_TEMP/pip-audit/bin/pip-audit" --strict -r requirements-audit.txt'
 
   secrets:
     name: Varredura de segredos

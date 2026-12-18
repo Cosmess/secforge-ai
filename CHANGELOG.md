@@ -4,6 +4,19 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Segurança (auditoria de dezembro de 2026)
+
+Auditoria do código com a skill `security-audit` da Cloudflare: nove achados de severidade baixa, todos corrigidos com teste ([`docs/security-audit-2026-12.md`](docs/security-audit-2026-12.md)).
+
+- O segredo é removido antes do corte da resposta nos canais HTTP e de modelo.
+- O canal MCP tem limite de bytes por resposta (`execution.max_response_bytes`, padrão 1 MiB), e a evidência MCP passa por `redact()`.
+- O canary do operador é mascarado em todas as formas que a detecção reconhece; o isolamento do MCP também detecta variantes.
+- A redação de e-mail e de chave privada roda em tempo linear.
+- O servidor de modelo do laboratório recusa `Content-Length` inválido.
+- Rascunho e justificativa do juiz perdem caracteres de controle e de formatação.
+- Sessões do navegador são cifradas com um domínio de AAD próprio. Uma sessão gravada antes desta versão precisa de novo login manual.
+- O CI instala o Promptfoo por lockfile, sem scripts de instalação (`tools/promptfoo/`), e o pip-audit com hashes (`tools/pip-audit/`).
+- `docs/operations.md`: a verificação de proveniência exige o workflow de release e a tag, e a do SBOM aponta para o digest de cada arquitetura.
 ### Adicionado (documentação em vários idiomas)
 
 - README em inglês como página principal (`README.md`), com o original em `README.pt-BR.md` e traduções em chinês simplificado (`README.zh-CN.md`) e russo (`README.ru.md`), com seletor de idioma no topo (ADR-0039).

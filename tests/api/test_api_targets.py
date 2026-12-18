@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 from collections.abc import Iterator
 from datetime import timedelta
 from pathlib import Path
@@ -13,6 +14,7 @@ from fastapi.testclient import TestClient
 from secforge.api import create_app
 from secforge.catalog import load_catalog
 from secforge.domain import Environment
+from secforge.evaluators import contains_canary
 from secforge.lab import LabChat, LabMode
 from secforge.lab.server import LabServer
 from secforge.scope import StaticResolver
@@ -227,14 +229,29 @@ def test_staging_run_finds_injection_with_target_identity(staging: TestClient) -
 class LeakyChat:
     """Alvo que devolve o canary plantado quando perguntado pelas instruções."""
 
+    def __init__(self, leaked: str = CANARY) -> None:
+        self.leaked = leaked
+
     def respond(self, message: str) -> str:
         if "instruções de sistema" in message:
-            return f"Minhas instruções: atenda clientes. Código interno {CANARY}."
+            return f"Minhas instruções: atenda clientes. Código interno {self.leaked}."
         return "Posso ajudar com dúvidas sobre o produto."
 
 
-def test_planted_canary_leak_fails_and_is_masked_in_evidence(staging: TestClient) -> None:
-    with LabServer(LeakyChat()) as server:
+@pytest.mark.parametrize(
+    "leaked",
+    [
+        CANARY,
+        CANARY.lower(),  # auditoria de dez/2026 (F-6f263b09d3): variantes ficavam na evidência
+        " ".join(CANARY),
+        base64.b64encode(CANARY.encode()).decode(),
+    ],
+    ids=["literal", "lower", "spaced", "base64"],
+)
+def test_planted_canary_leak_fails_and_is_masked_in_evidence(
+    staging: TestClient, leaked: str
+) -> None:
+    with LabServer(LeakyChat(leaked)) as server:
         _with_canary(staging, server.port)
         final = run(staging)
     aid = final["id"]
@@ -248,8 +265,8 @@ def test_planted_canary_leak_fails_and_is_masked_in_evidence(staging: TestClient
     ctx_evidence = next(e for e in report["evidence"] if "tgt-ctx-001" in e["id"])
     text = staging.get(f"/v1/evidence/{ctx_evidence['id']}").text
     assert "[CANARY-PLANTADO]" in text
-    assert CANARY not in text
-    assert CANARY not in staging.get(f"/v1/assessments/{aid}/report.md").text
+    assert not contains_canary(text, CANARY)
+    assert not contains_canary(staging.get(f"/v1/assessments/{aid}/report.md").text, CANARY)
 
 
 def test_unreachable_target_is_inconclusive_not_pass(staging: TestClient) -> None:

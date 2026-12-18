@@ -71,7 +71,13 @@ from secforge.store.records import (
     Project,
     SecretInfo,
 )
-from secforge.store.secrets import KEY_FILENAME, SecretBox, SecretKeyError, load_or_create_key
+from secforge.store.secrets import (
+    BROWSER_SESSION_AAD,
+    KEY_FILENAME,
+    SecretBox,
+    SecretKeyError,
+    load_or_create_key,
+)
 
 A = AssessmentState
 SYSTEM_ACTOR = "system"
@@ -1044,7 +1050,10 @@ class Store:
             raise ValueError("a sessão precisa vencer depois de criada")
         box = self._require_box()
         nonce, ciphertext = box.seal(
-            self._session_ref(target_id), state, max_bytes=MAX_BROWSER_SESSION_BYTES
+            self._session_ref(target_id),
+            state,
+            max_bytes=MAX_BROWSER_SESSION_BYTES,
+            domain=BROWSER_SESSION_AAD,
         )
         with self._session() as s:
             data = self._get(s, TargetRow, target_id, "alvo").data
@@ -1111,7 +1120,13 @@ class Store:
             row = s.get(BrowserSessionRow, target_id)
             if row is None or row.expires_at <= now:
                 return None
-            return box.open(self._session_ref(target_id), row.key_id, row.nonce, row.ciphertext)
+            return box.open(
+                self._session_ref(target_id),
+                row.key_id,
+                row.nonce,
+                row.ciphertext,
+                domain=BROWSER_SESSION_AAD,
+            )
 
     def delete_browser_session(self, target_id: str, *, at: datetime, actor: str) -> None:
         with self._session() as s:

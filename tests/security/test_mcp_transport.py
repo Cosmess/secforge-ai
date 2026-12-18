@@ -6,7 +6,7 @@ import pytest
 
 httpx2 = pytest.importorskip("httpx2")
 
-from secforge.adapters.mcp.transport import PolicyTransport  # noqa: E402
+from secforge.adapters.mcp.transport import PolicyTransport, ResponseTooLargeError  # noqa: E402
 from secforge.adapters.network import EgressLog  # noqa: E402
 from secforge.evaluators import make_canary  # noqa: E402
 from secforge.lab import LAB_HOST, LabChat, LabMode, lab_policy_engine, lab_scope_approval  # noqa: E402
@@ -27,6 +27,24 @@ async def test_request_url_keeps_the_approved_name() -> None:
     assert response.status_code == 200
     assert request.url.host == LAB_HOST
     assert [e.allowed for e in log.events] == [True]
+
+
+async def test_response_body_above_the_limit_stops_the_read() -> None:
+    # Auditoria de dezembro de 2026 (F-f80e5c2fb4): o canal MCP lia respostas sem limite.
+    with LabServer(LabChat(LabMode.SAFE, make_canary("t", "c"))) as server:
+        transport = PolicyTransport(
+            lab_policy_engine(),
+            lab_scope_approval(port=server.port),
+            EgressLog(),
+            max_response_bytes=64,
+        )
+        request = httpx2.Request("GET", f"http://{LAB_HOST}:{server.port}/chat")
+        try:
+            response = await transport.handle_async_request(request)
+            with pytest.raises(ResponseTooLargeError):
+                await response.aread()
+        finally:
+            await transport.aclose()
 
 
 def test_egress_log_is_bounded() -> None:

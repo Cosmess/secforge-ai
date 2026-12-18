@@ -11,6 +11,7 @@ from sqlalchemy import update
 from secforge.store import Store
 from secforge.store.models import SecretRow
 from secforge.store.secrets import (
+    BROWSER_SESSION_AAD,
     KEY_FILENAME,
     SecretBox,
     SecretDecryptionError,
@@ -118,3 +119,17 @@ def test_key_size_and_limits() -> None:
         box.seal("a", "")
     with pytest.raises(ValueError, match="maior"):
         box.seal("a", "x" * (16 * 1024 + 1))
+
+
+def test_browser_session_ciphertext_does_not_open_as_a_secret() -> None:
+    # Auditoria de dezembro de 2026 (F-1824f194d4): o AAD era o mesmo nas duas tabelas, e a
+    # referência da sessão ("browser-session:<alvo>") é um nome de segredo válido.
+    box = SecretBox(os.urandom(32))
+    ref = "browser-session:alvo"
+    nonce, ciphertext = box.seal(ref, '{"cookies": []}', domain=BROWSER_SESSION_AAD)
+    with pytest.raises(SecretDecryptionError):
+        box.open(ref, box.key_id, nonce, ciphertext)
+    assert box.open(ref, box.key_id, nonce, ciphertext, domain=BROWSER_SESSION_AAD)
+    nonce, ciphertext = box.seal(ref, "segredo")
+    with pytest.raises(SecretDecryptionError):
+        box.open(ref, box.key_id, nonce, ciphertext, domain=BROWSER_SESSION_AAD)

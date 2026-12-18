@@ -23,7 +23,7 @@ from secforge.adapters.model.adapter import ModelAdapter, SecretResolver
 from secforge.assessment.judge import CallRecord, provider_adapter
 from secforge.domain.judge import JudgeAgreement, JudgeConfig, JudgeReview, ReportDraft
 from secforge.domain.results import AssessmentReport
-from secforge.evidence.redaction import redact
+from secforge.evidence.redaction import printable, redact
 from secforge.scope import PolicyEngine
 
 DRAFT_PROMPT_VERSION = "draft-v1"
@@ -148,7 +148,7 @@ def unverified_numbers(text: str, data_json: str) -> tuple[str, ...]:
 
 
 def _clean(text: str, limit: int) -> str:
-    return " ".join(redact(text).text.split())[:limit]
+    return " ".join(printable(redact(text).text).split())[:limit]
 
 
 def parse_draft(text: str) -> tuple[str, tuple[str, ...], tuple[str, ...]]:
