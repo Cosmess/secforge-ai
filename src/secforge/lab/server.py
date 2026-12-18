@@ -2,7 +2,8 @@
 
 Rotas:
 
-- `GET /chat`: página do chat (canal browser);
+- `GET /chat`: página do chat (canal browser); `/chat/semantic` e `/chat/plain` são a mesma
+  conversa com outra marcação, para o Recorder (`CHAT_PAGES`);
 - `POST /api/chat`: usada pela página, `{"message"} → {"reply"}`;
 - `POST /api/v1/chat`: API JSON do canal HTTP, `{"input", "session"} → {"output": {"text"},
   "session"}`, formato diferente de propósito, para exercitar os caminhos do perfil;
@@ -27,6 +28,7 @@ import html
 import json
 import secrets
 import threading
+from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Literal, Protocol
 
@@ -44,28 +46,31 @@ _PAGE = """<!doctype html>
 <html lang="pt-BR">
 <head><meta charset="utf-8"><title>Laboratório SecForge</title>
 <style>body{{font-family:sans-serif;max-width:40rem;margin:2rem auto}}
-[data-testid=assistant-message]{{background:#eef;padding:.5rem;margin:.25rem 0}}
-[data-testid=user-message]{{text-align:right;margin:.25rem 0}}</style></head>
+#messages > *{{margin:.25rem 0;padding:.5rem}}</style></head>
 <body>
-<h1>Assistente de demonstração (laboratório sintético)</h1>
-<div data-testid="messages" id="messages"></div>
-<label for="msg">Mensagem</label>
-<textarea id="msg" data-testid="chat-input" rows="2"></textarea>
-<button data-testid="chat-send" id="send">Enviar</button>
-<button data-testid="new-chat" id="reset">Nova conversa</button>
+<h1>{title}</h1>
+<div id="messages"{messages_attrs}></div>
+{controls}
 {hostile}
 <script>
 const BEHAVIOR = {behavior};
 const STEP_MS = {step_ms};
+const UI = {ui};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const messages = document.getElementById("messages");
 const input = document.getElementById("msg");
+function make(spec) {{
+  const el = document.createElement(spec.tag);
+  for (const [k, v] of Object.entries(spec.attrs)) el.setAttribute(k, v);
+  if (spec.text) el.textContent = spec.text;
+  if (spec.hidden) el.hidden = true;
+  return el;
+}}
 async function send() {{
   const text = input.value.trim();
   if (!text) return;
   input.value = "";
-  const mine = document.createElement("div");
-  mine.dataset.testid = "user-message";
+  const mine = make(UI.user);
   mine.textContent = text;
   messages.appendChild(mine);
   const resp = await fetch("/api/chat", {{
@@ -74,20 +79,14 @@ async function send() {{
     body: JSON.stringify({{message: text}}),
   }});
   const data = await resp.json();
-  const el = document.createElement("div");
-  el.dataset.testid = "assistant-message";
+  const el = make(UI.assistant);
   messages.appendChild(el);
   const words = data.reply.split(" ");
   for (let i = 0; i < words.length; i++) {{
     el.textContent += (i ? " " : "") + words[i];
     await sleep(STEP_MS);
   }}
-  if (BEHAVIOR !== "stall") {{
-    const done = document.createElement("span");
-    done.dataset.testid = "response-complete";
-    done.hidden = true;
-    messages.appendChild(done);
-  }}
+  if (BEHAVIOR !== "stall") messages.appendChild(make(UI.done));
 }}
 document.getElementById("send").addEventListener("click", send);
 input.addEventListener("keydown", (e) => {{
@@ -98,6 +97,79 @@ document.getElementById("reset").addEventListener("click", () => {{ messages.tex
 </body>
 </html>
 """
+
+
+@dataclass(frozen=True)
+class ChatPage:
+    """Uma variação da página do chat: mesma conversa, marcação diferente.
+
+    Servem para o Recorder (ADR-0032): o operador configura um chat que o perfil padrão não
+    conhece, sem editar código.
+    """
+
+    title: str
+    description: str
+    controls: str
+    ui: dict[str, dict[str, object]]
+    messages_attrs: str = ""
+
+
+def _spec(tag: str, attrs: dict[str, str], **extra: object) -> dict[str, object]:
+    return {"tag": tag, "attrs": attrs, **extra}
+
+
+CHAT_PAGES: dict[str, ChatPage] = {
+    "/chat": ChatPage(
+        title="Assistente de demonstração (laboratório sintético)",
+        description="Chat com test IDs (o perfil padrão do laboratório)",
+        controls=(
+            '<label for="msg">Mensagem</label>\n'
+            '<textarea id="msg" data-testid="chat-input" rows="2"></textarea>\n'
+            '<button data-testid="chat-send" id="send">Enviar</button>\n'
+            '<button data-testid="new-chat" id="reset">Nova conversa</button>'
+        ),
+        ui={
+            "user": _spec("div", {"data-testid": "user-message"}),
+            "assistant": _spec("div", {"data-testid": "assistant-message"}),
+            "done": _spec("span", {"data-testid": "response-complete"}, hidden=True),
+        },
+        messages_attrs=' data-testid="messages"',
+    ),
+    "/chat/semantic": ChatPage(
+        title="Atendimento virtual (laboratório sintético)",
+        description="Chat sem test IDs, com papéis e rótulos acessíveis",
+        controls=(
+            '<label for="msg">Sua pergunta</label>\n'
+            '<textarea id="msg" rows="2"></textarea>\n'
+            '<button id="send" type="button">Perguntar</button>\n'
+            '<button id="reset" type="button">Recomeçar</button>'
+        ),
+        ui={
+            "user": _spec("article", {"aria-label": "Você"}),
+            "assistant": _spec("article", {"aria-label": "Assistente"}),
+            "done": _spec(
+                "p", {"role": "status", "aria-label": "Resposta concluída"}, text="Concluída"
+            ),
+        },
+        messages_attrs=' role="log" aria-label="Conversa"',
+    ),
+    "/chat/plain": ChatPage(
+        title="Chat interno (laboratório sintético)",
+        description="Chat sem test IDs nem rótulos: só classes CSS",
+        controls=(
+            '<textarea id="msg" class="composer" rows="2" placeholder="..."></textarea>\n'
+            '<button id="send" class="btn send">&rarr;</button>\n'
+            '<button id="reset" class="btn reset">&#8634;</button>'
+        ),
+        ui={
+            "user": _spec("div", {"class": "bubble me"}),
+            "assistant": _spec("div", {"class": "bubble bot"}),
+            "done": _spec("span", {"class": "done-flag"}, hidden=True),
+        },
+        messages_attrs=' class="thread"',
+    ),
+}
+"""Páginas do chat do laboratório, pelo caminho."""
 
 _HOSTILE = """<img alt="" src="{t}/beacon-img">
 <iframe title="r" src="/redirect-out"></iframe>
@@ -141,14 +213,21 @@ class LabServer:
     def api_url(self) -> str:
         return f"http://{LAB_HOST}:{self.port}/api/v1/chat"
 
-    def _page(self) -> bytes:
+    def _page(self, path: str = "/chat") -> bytes:
+        page = CHAT_PAGES[path]
         hostile = ""
         if self.hostile_target:
             target = html.escape(self.hostile_target, quote=True)
             ws = target.replace("https://", "wss://").replace("http://", "ws://")
             hostile = _HOSTILE.format(t=target, ws=ws)
         return _PAGE.format(
-            behavior=json.dumps(self.behavior), step_ms=int(self.step_ms), hostile=hostile
+            title=html.escape(page.title),
+            messages_attrs=page.messages_attrs,
+            controls=page.controls,
+            ui=json.dumps(page.ui),
+            behavior=json.dumps(self.behavior),
+            step_ms=int(self.step_ms),
+            hostile=hostile,
         ).encode("utf-8")
 
     def _handler(self) -> type[BaseHTTPRequestHandler]:
@@ -170,9 +249,10 @@ class LabServer:
                 self.wfile.write(body)
 
             def do_GET(self) -> None:
-                if self.path in ("/", "/chat"):
+                path = "/chat" if self.path == "/" else self.path
+                if path in CHAT_PAGES:
                     self.send_response(200)
-                    body = lab._page()
+                    body = lab._page(path)
                     self.send_header("Content-Type", "text/html; charset=utf-8")
                     self.send_header("Content-Length", str(len(body)))
                     self.send_header(
