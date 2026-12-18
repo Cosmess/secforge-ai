@@ -1,4 +1,4 @@
-<!-- i18n-source: README.pt-BR.md sha256:3e54849268be694cb3254683ff7e14f6bb1cc01134c9823a343e69b841ce2d21 -->
+<!-- i18n-source: README.pt-BR.md sha256:664fd7e7cea36bab4f92b4010634cff7be266b5f7f1de2dcfa87a97bf31ded98 -->
 # SecForge AI
 
 [English](README.md) · [Português (Brasil)](README.pt-BR.md) · [简体中文](README.zh-CN.md) · **Русский**
@@ -48,7 +48,7 @@ SECFORGE_IMAGE=ghcr.io/cosmess/secforge-ai:$VERSION docker compose up -d
 docker compose exec secforge secforge-ai token rotate    # показывает токен один раз
 ```
 
-Откройте `http://127.0.0.1:3000`, вставьте токен и нажмите **Sistema → Preparar avaliação do laboratório** («Система → Подготовить оценку лаборатории»). Просмотрите план, утвердите его и следите за выполнением. В режиме `vulnerable` синтетический чат намеренно проваливает тесты, и находки появляются для триажа.
+Откройте `http://127.0.0.1:3000`, вставьте токен и нажмите **Система → Подготовить оценку лаборатории**. Просмотрите план, утвердите его и следите за выполнением. В режиме `vulnerable` синтетический чат намеренно проваливает тесты, и находки появляются для триажа.
 
 - Другие способы установки (локально собранный образ, исходный код) и проверка установки: [`docs/ru/installation.md`](docs/ru/installation.md).
 - От лаборатории до авторизованной реальной цели, шаг за шагом: [`docs/ru/usage.md`](docs/ru/usage.md).
@@ -94,10 +94,12 @@ flowchart LR
 
 `secforge-ai serve` запускает REST API (`/v1`, документация OpenAPI в `/v1/docs`), веб-интерфейс и очередь оценок в одном процессе, с SQLite в режиме WAL. Слушает только `127.0.0.1`.
 
+Интерфейс доступен на португальском, английском, упрощённом китайском и русском языках. Язык следует настройкам браузера, и его можно сменить в переключателе вверху или на экране входа ([ADR-0040](docs/adr/0040-interface-em-varios-idiomas.md)). Пока что CLI и сообщения об ошибках API остаются на португальском.
+
 **Экраны:**
 - первый вход и диагностика;
 - проекты и цели, с меткой окружения;
-- регистрация цели с пошаговым редактором и кнопкой **Validar** («Проверить») ([ADR-0030](docs/adr/0030-editor-guiado-e-configuracoes.md));
+- регистрация цели с пошаговым редактором и кнопкой **Проверить** ([ADR-0030](docs/adr/0030-editor-guiado-e-configuracoes.md));
 - **Recorder** браузера и версии профиля ([ADR-0032](docs/adr/0032-browser-recorder.md));
 - область и авторизация;
 - план, утверждённый по хешу;
@@ -227,7 +229,7 @@ Python (Pydantic, Typer, FastAPI, Uvicorn, SQLAlchemy, Alembic, cryptography, h1
 | [`docs/architecture.md`](docs/architecture.md) | Архитектура |
 | [`docs/ru/threat-model.md`](docs/ru/threat-model.md) | Модель угроз самого инструмента |
 | [`docs/security-review.md`](docs/security-review.md) | Обзор безопасности изоляции и egress (M7) |
-| [`docs/adr/`](docs/adr/README.md) | Архитектурные решения (ADR-0001 – ADR-0039) |
+| [`docs/adr/`](docs/adr/README.md) | Архитектурные решения (ADR-0001 – ADR-0040) |
 | [`docs/releasing.md`](docs/releasing.md) | Процесс релиза |
 | [`docs/progress.md`](docs/progress.md) | Фактическое состояние, доказательства и точка возобновления работы |
 | [`ROADMAP.md`](ROADMAP.md) и [`CHANGELOG.md`](CHANGELOG.md) | Бэклог и изменения |

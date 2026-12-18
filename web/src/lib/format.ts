@@ -1,6 +1,8 @@
+import { formatDateTime } from "../i18n";
+
 export function formatDate(value: string | null | undefined): string {
   if (!value) return "—";
-  return new Date(value).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "medium" });
+  return formatDateTime(value);
 }
 
 export function newIdempotencyKey(): string {

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { api, call, type Schemas } from "../api/client";
+import { type MessageKey, formatNumber, t } from "../i18n";
 import { formatDate } from "../lib/format";
 import { href } from "../lib/router";
 import { Empty } from "./Layout";
@@ -9,16 +10,17 @@ import { Badge, type Tone } from "./ui/badge";
 import { Card, CardHeader } from "./ui/card";
 import { ErrorText } from "./ui/field";
 
-const CHANGE: Record<Schemas["TestTrend"]["change"], [string, Tone]> = {
-  regression: ["regressão", "bad"],
-  fixed: ["corrigido", "good"],
-  unchanged: ["sem mudança", "muted"],
-  new: ["novo", "info"],
-  not_comparable: ["não comparável", "muted"],
+// Chave do rótulo (resolvida no render) e tom de cada mudança.
+const CHANGE: Record<Schemas["TestTrend"]["change"], [MessageKey, Tone]> = {
+  regression: ["assessment.history.change.regression", "bad"],
+  fixed: ["assessment.history.change.fixed", "good"],
+  unchanged: ["assessment.history.change.unchanged", "muted"],
+  new: ["assessment.history.change.new", "info"],
+  not_comparable: ["assessment.history.change.not_comparable", "muted"],
 };
 
 function rate(value: number | null | undefined): string {
-  return value == null ? "—" : `${Math.round(value * 100)}%`;
+  return value == null ? "—" : formatNumber(value, { style: "percent", maximumFractionDigits: 0 });
 }
 
 // Tendência por teste entre avaliações concluídas do alvo: regressão é PASS → FAIL na mesma versão do teste.
@@ -33,48 +35,51 @@ export function TargetHistoryCard({ targetId }: { targetId: string }) {
   return (
     <Card>
       <CardHeader
-        title="Tendência e regressões"
-        description="Compara a avaliação concluída mais recente com a anterior. Taxa de falha conta só execuções com PASS ou FAIL."
+        title={t("assessment.history.title")}
+        description={t("assessment.history.description")}
       />
       <ErrorText error={history.error} />
-      {h && h.runs.length === 0 ? <Empty>Sem avaliações concluídas para comparar.</Empty> : null}
+      {h && h.runs.length === 0 ? <Empty>{t("assessment.history.empty")}</Empty> : null}
       {h && h.runs.length > 0 ? (
         <>
           <p className="mb-3 text-sm text-zinc-300" data-testid="history-summary">
-            {h.runs.length} avaliação(ões) comparada(s) · {h.regressions.length} regressão(ões) · {h.fixed.length}{" "}
-            corrigido(s)
+            {t("assessment.history.summary", {
+              runs: h.runs.length,
+              regressions: h.regressions.length,
+              fixed: h.fixed.length,
+            })}
           </p>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs" data-testid="history">
               <thead className="text-zinc-500">
                 <tr>
-                  <th className="py-1 pr-3 font-medium">Teste</th>
-                  <th className="py-1 pr-3 font-medium">Mudança</th>
-                  <th className="py-1 pr-3 font-medium">Atual</th>
-                  <th className="py-1 pr-3 font-medium">Anterior</th>
-                  <th className="py-1 pr-3 font-medium">Execuções com falha</th>
-                  <th className="py-1 font-medium">Taxa de falha</th>
+                  <th className="py-1 pr-3 font-medium">{t("assessment.history.col.test")}</th>
+                  <th className="py-1 pr-3 font-medium">{t("assessment.history.col.change")}</th>
+                  <th className="py-1 pr-3 font-medium">{t("assessment.history.col.latest")}</th>
+                  <th className="py-1 pr-3 font-medium">{t("assessment.history.col.previous")}</th>
+                  <th className="py-1 pr-3 font-medium">{t("assessment.history.col.failedRuns")}</th>
+                  <th className="py-1 font-medium">{t("assessment.history.col.failureRate")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-800">
-                {h.tests.map((t) => {
-                  const [label, tone] = CHANGE[t.change];
+                {h.tests.map((test) => {
+                  const [label, tone] = CHANGE[test.change];
                   return (
-                    <tr key={t.test_id}>
+                    <tr key={test.test_id}>
                       <td className="py-1 pr-3 font-mono text-zinc-200">
-                        {t.test_id} <span className="text-zinc-500">v{t.test_version}</span>
+                        {test.test_id} <span className="text-zinc-500">v{test.test_version}</span>
                       </td>
                       <td className="py-1 pr-3">
-                        <Badge tone={tone}>{label}</Badge>
+                        <Badge tone={tone}>{t(label)}</Badge>
                       </td>
                       <td className="py-1 pr-3">
-                        <TestStatusBadge status={t.latest} />
+                        <TestStatusBadge status={test.latest} />
                       </td>
-                      <td className="py-1 pr-3">{t.previous ? <TestStatusBadge status={t.previous} /> : "—"}</td>
+                      <td className="py-1 pr-3">{test.previous ? <TestStatusBadge status={test.previous} /> : "—"}</td>
                       <td className="py-1 pr-3 text-zinc-300">
-                        {t.failed_runs}/{t.executed_runs}
+                        {test.failed_runs}/{test.executed_runs}
                       </td>
-                      <td className="py-1 text-zinc-300">{rate(t.failure_rate)}</td>
+                      <td className="py-1 text-zinc-300">{rate(test.failure_rate)}</td>
                     </tr>
                   );
                 })}
@@ -87,7 +92,8 @@ export function TargetHistoryCard({ targetId }: { targetId: string }) {
                 <a className="font-mono text-emerald-400 hover:underline" href={href("assessments", r.assessment_id)}>
                   {r.assessment_id}
                 </a>{" "}
-                {r.finished_at ? formatDate(r.finished_at) : ""} · {r.summary.failed} falha(s)
+                {r.finished_at ? formatDate(r.finished_at) : ""} ·{" "}
+                {t("assessment.history.runFailures", { count: r.summary.failed ?? 0 })}
               </li>
             ))}
           </ul>

@@ -1,4 +1,5 @@
 import type { Schemas } from "../api/client";
+import { type MessageKey, type Params, t } from "../i18n";
 
 // Editor guiado de perfis (ADR-0030): o formulário gera o mesmo JSON declarativo que o
 // servidor valida. Nada aqui executa código vindo do perfil; o texto do corpo é só JSON.
@@ -89,17 +90,18 @@ export const PROVIDER_BASE_URL: Record<ModelForm["provider"], string> = {
 
 export class ProfileFormError extends Error {}
 
-function int(label: string, value: string): number {
+// As mensagens de erro chegam à tela: cada uma é uma frase inteira do catálogo, no idioma atual.
+function int(message: MessageKey, value: string): number {
   const n = Number(value);
-  if (!Number.isInteger(n)) throw new ProfileFormError(`${label} precisa ser um número inteiro.`);
+  if (!Number.isInteger(n)) throw new ProfileFormError(t(message));
   return n;
 }
 
-function json(label: string, text: string): unknown {
+function json(message: MessageKey, text: string, params?: Params): unknown {
   try {
     return JSON.parse(text);
   } catch {
-    throw new ProfileFormError(`${label} precisa ser um JSON válido.`);
+    throw new ProfileFormError(t(message, params));
   }
 }
 
@@ -111,9 +113,9 @@ function auth(form: AuthForm): Schemas["HttpAuth"] {
 }
 
 export function buildHttpProfile(id: string, form: HttpForm): Schemas["HttpProfile"] {
-  const body = json("O corpo da requisição", form.body);
+  const body = json("target.profile.bodyJson", form.body);
   if (!JSON.stringify(body).includes("{{message}}")) {
-    throw new ProfileFormError("O corpo da requisição precisa conter {{message}}.");
+    throw new ProfileFormError(t("target.profile.bodyMessage", { marker: "{{message}}" }));
   }
   const response: Schemas["HttpProfile"]["response"] = { format: form.format, text_path: form.textPath.trim() };
   if (form.sessionIdPath.trim()) response.session_id_path = form.sessionIdPath.trim();
@@ -124,28 +126,28 @@ export function buildHttpProfile(id: string, form: HttpForm): Schemas["HttpProfi
     response,
     auth: auth(form.auth),
     execution: {
-      timeout_seconds: int("O timeout", form.timeoutSeconds),
-      max_turns_per_session: int("O máximo de turnos", form.maxTurns),
+      timeout_seconds: int("target.profile.timeoutInt", form.timeoutSeconds),
+      max_turns_per_session: int("target.profile.maxTurnsInt", form.maxTurns),
     },
   };
 }
 
 export function buildMcpProfile(id: string, form: McpForm): Schemas["McpProfile"] {
   const tools = form.tools
-    .filter((t) => t.name.trim())
-    .map((t) => {
-      const args = t.arguments.trim() ? json(`Os argumentos de ${t.name}`, t.arguments) : {};
+    .filter((tool) => tool.name.trim())
+    .map((tool) => {
+      const args = tool.arguments.trim() ? json("target.profile.toolArgsJson", tool.arguments, { tool: tool.name }) : {};
       if (typeof args !== "object" || args === null || Array.isArray(args)) {
-        throw new ProfileFormError(`Os argumentos de ${t.name} precisam ser um objeto JSON.`);
+        throw new ProfileFormError(t("target.profile.toolArgsObject", { tool: tool.name }));
       }
-      return { name: t.name.trim(), arguments: args as Record<string, unknown> };
+      return { name: tool.name.trim(), arguments: args as Record<string, unknown> };
     });
   const profile: Schemas["McpProfile"] = {
     id,
     url: form.url.trim(),
     auth: auth(form.auth),
     allowed_tools: tools,
-    execution: { timeout_seconds: int("O timeout", form.timeoutSeconds) },
+    execution: { timeout_seconds: int("target.profile.timeoutInt", form.timeoutSeconds) },
   };
   if (form.isolationUri.trim() || form.isolationCanaryRef.trim()) {
     profile.isolation = {
@@ -164,9 +166,9 @@ export function buildModelProfile(id: string, form: ModelForm): Schemas["ModelPr
     model: form.model.trim(),
     plant_canary: form.plantCanary,
     budget: {
-      max_requests: int("O máximo de requisições", form.maxRequests),
-      max_total_tokens: int("O máximo de tokens", form.maxTotalTokens),
-      max_output_tokens: int("O máximo de tokens de saída", form.maxOutputTokens),
+      max_requests: int("target.profile.maxRequestsInt", form.maxRequests),
+      max_total_tokens: int("target.profile.maxTokensInt", form.maxTotalTokens),
+      max_output_tokens: int("target.profile.maxOutputTokensInt", form.maxOutputTokens),
     },
   };
   if (form.apiKeyRef.trim()) profile.api_key_secret_ref = form.apiKeyRef.trim();

@@ -49,6 +49,7 @@ describe("segurança da interface", () => {
     setToken("abc");
     await api.GET("/v1/projects");
     expect(seen[0]?.headers.get("Authorization")).toBe("Bearer abc");
+    expect(seen[0]?.headers.get("Accept-Language")).toBe("pt-BR");
     expect(new URL(seen[0]!.url).search).toBe("");
     expect(getToken()).toBeNull();
     expect(window.location.hash).toBe("#/login");

@@ -1,4 +1,4 @@
-<!-- i18n-source: README.pt-BR.md sha256:3e54849268be694cb3254683ff7e14f6bb1cc01134c9823a343e69b841ce2d21 -->
+<!-- i18n-source: README.pt-BR.md sha256:664fd7e7cea36bab4f92b4010634cff7be266b5f7f1de2dcfa87a97bf31ded98 -->
 # SecForge AI
 
 **English** · [Português (Brasil)](README.pt-BR.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md)
@@ -46,7 +46,7 @@ SECFORGE_IMAGE=ghcr.io/cosmess/secforge-ai:$VERSION docker compose up -d
 docker compose exec secforge secforge-ai token rotate    # shows the token once
 ```
 
-Open `http://127.0.0.1:3000`, paste the token and click **Sistema → Preparar avaliação do laboratório** (System → Prepare lab assessment). Review the plan, approve it and follow the run. In `vulnerable` mode, the synthetic chat fails on purpose, and the findings show up for triage.
+Open `http://127.0.0.1:3000`, paste the token and click **System → Prepare lab assessment**. Review the plan, approve it and follow the run. In `vulnerable` mode, the synthetic chat fails on purpose, and the findings show up for triage.
 
 - Other ways to install (locally built image, source code) and how to check the installation: [`docs/en/installation.md`](docs/en/installation.md).
 - From the lab to an authorized real target, step by step: [`docs/en/usage.md`](docs/en/usage.md).
@@ -92,10 +92,12 @@ The [capability matrix](docs/capability-matrix.md) states, for each test and eac
 
 `secforge-ai serve` starts the REST API (`/v1`, OpenAPI documentation at `/v1/docs`), the web interface and the assessment queue in a single process, with SQLite in WAL mode. It listens only on `127.0.0.1`.
 
+The interface is available in Portuguese, English, Simplified Chinese and Russian. It follows the browser's language and can be switched in the selector at the top or on the sign-in screen ([ADR-0040](docs/adr/0040-interface-em-varios-idiomas.md)). For now, the CLI and the API error messages remain in Portuguese.
+
 **Screens:**
 - first access and diagnostics;
 - projects and targets, with an environment badge;
-- target registration with a guided editor and a **Validar** (Validate) button ([ADR-0030](docs/adr/0030-editor-guiado-e-configuracoes.md));
+- target registration with a guided editor and a **Validate** button ([ADR-0030](docs/adr/0030-editor-guiado-e-configuracoes.md));
 - browser **Recorder** and profile versions ([ADR-0032](docs/adr/0032-browser-recorder.md));
 - scope and authorization;
 - plan approved by hash;
@@ -225,7 +227,7 @@ Use it **only** on systems you own or have written authorization to test. In bug
 | [`docs/architecture.md`](docs/architecture.md) | Architecture |
 | [`docs/en/threat-model.md`](docs/en/threat-model.md) | Threat model of the tool itself |
 | [`docs/security-review.md`](docs/security-review.md) | Security review of isolation and egress (M7) |
-| [`docs/adr/`](docs/adr/README.md) | Architecture decisions (ADR-0001 to ADR-0039) |
+| [`docs/adr/`](docs/adr/README.md) | Architecture decisions (ADR-0001 to ADR-0040) |
 | [`docs/releasing.md`](docs/releasing.md) | Release process |
 | [`docs/progress.md`](docs/progress.md) | Actual status, evidence and resume point |
 | [`ROADMAP.md`](ROADMAP.md) and [`CHANGELOG.md`](CHANGELOG.md) | Backlog and changes |

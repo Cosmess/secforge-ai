@@ -8,6 +8,7 @@ Como avaliar um sistema de IA com o SecForge AI, do laboratório a um alvo real 
 - O SecForge decide o escopo pelo policy engine, nunca por um modelo. Sem autorização vigente e plano aprovado, nenhuma requisição sai para o alvo.
 - Os probes têm efeito inofensivo: marcador gerado por execução, canary plantado e chamada de ferramenta simulada. Nada é escrito, apagado ou comprado no alvo.
 - Um teste que falha gera um finding **candidato**. Só a triagem humana o confirma.
+- A interface segue o idioma do navegador (português, inglês, chinês simplificado ou russo) e tem um seletor no topo. Este guia cita os rótulos em português.
 
 ## Conceitos
 
@@ -120,7 +121,7 @@ Cada calibração, revisão ou rascunho vira um trace OTLP com um span por chama
 ## 4. Relatórios, histórico e regressões
 
 - **Relatórios** lista as avaliações concluídas, com exportação em JSON (`secforge-ai-assessment/v1`, schema em [`schemas/`](../schemas/)) e Markdown. Os segredos e canaries saem redigidos.
-- Na página do alvo, **Histórico** compara a avaliação concluída mais recente com a anterior, teste a teste e na mesma versão do teste: `regression`, `fixed`, `unchanged`, `new` ou `not_comparable`, com a taxa de falha por repetição ([ADR-0029](adr/0029-historico-e-regressoes.md)).
+- Na página do alvo, o cartão **Tendência e regressões** compara a avaliação concluída mais recente com a anterior, teste a teste e na mesma versão do teste: `regression`, `fixed`, `unchanged`, `new` ou `not_comparable`, com a taxa de falha por repetição ([ADR-0029](adr/0029-historico-e-regressoes.md)).
 - **Métricas** mostra, na janela escolhida, ASR, vazamento de canary, cobertura e duração P95 por canal, a taxa de regressão e os eventos de segurança (avaliações negadas, egress bloqueado, revogações, logins). Toda taxa vem com numerador e denominador; não há score único ([ADR-0036](adr/0036-metricas-da-instalacao.md)). Para um Prometheus local, raspe `GET /v1/metrics/prometheus` com o cabeçalho `Authorization: Bearer <token>`.
 - **Auditoria** registra cada escrita: quem, quando e o quê.
 

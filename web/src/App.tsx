@@ -1,4 +1,5 @@
 import { Layout } from "./components/Layout";
+import { t, useLocale } from "./i18n";
 import { type Route, useRoute } from "./lib/router";
 import { getToken } from "./lib/token";
 import { AssessmentPage } from "./pages/Assessment";
@@ -54,11 +55,12 @@ function page(route: Route) {
     case "settings":
       return <SettingsPage />;
     default:
-      return <p className="text-sm text-zinc-400">Página não encontrada.</p>;
+      return <p className="text-sm text-zinc-400">{t("common.notFound")}</p>;
   }
 }
 
 export function App() {
+  useLocale(); // trocar o idioma re-renderiza a árvore, sem desmontar nada
   const route = useRoute();
   if (route.name === "login" || !getToken()) return <LoginPage />;
   return <Layout>{page(route)}</Layout>;

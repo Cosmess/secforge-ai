@@ -78,13 +78,13 @@ uv run secforge-ai serve --data-dir data --ui-dir web/dist   # shows the token t
 
 Promptfoo is optional and installed separately, at the pinned version: `npm install --prefix ~/.cache/secforge-promptfoo promptfoo@0.128.0` and `SECFORGE_PROMPTFOO_BIN=~/.cache/secforge-promptfoo/node_modules/.bin/promptfoo` ([ADR-0018](../adr/0018-promptfoo-como-executor-isolado.md)).
 
-The optional judge (ADR-0037) is enabled with `--judge-config ARQUIVO` or `SECFORGE_JUDGE_CONFIG` ([examples](../../examples/judge/)). In Docker, mount the file into the container (for example, `./judge.yaml:/config/judge.yaml:ro`) and point the variable to it. The provider key goes in the Segredos (Secrets) screen, never in the file. Details in [`usage.md`](usage.md).
+The optional judge (ADR-0037) is enabled with `--judge-config ARQUIVO` or `SECFORGE_JUDGE_CONFIG` ([examples](../../examples/judge/)). In Docker, mount the file into the container (for example, `./judge.yaml:/config/judge.yaml:ro`) and point the variable to it. The provider key goes in the **Secrets** screen, never in the file. Details in [`usage.md`](usage.md).
 
 ## First access
 
 1. Open `http://127.0.0.1:3000` (or the port set in `SECFORGE_HOST_PORT`).
 2. Paste the token shown by `token rotate` (or by `serve`, the first time). It is kept only in the browser tab (`sessionStorage`).
-3. In **Sistema** (System), check the diagnostics and click **Preparar avaliação do laboratório** (Prepare lab assessment). This creates a synthetic project and target and takes you to the plan.
+3. In **System**, check the diagnostics and click **Prepare lab assessment**. This creates a synthetic project and target and takes you to the plan.
 4. Review the plan, approve it and follow the run. In `vulnerable` mode, the tests fail on purpose and produce **candidate** findings.
 
 The complete walkthrough, including real targets, is in [`usage.md`](usage.md).
@@ -96,7 +96,7 @@ The complete walkthrough, including real targets, is in [`usage.md`](usage.md).
 | Container health | `docker compose ps` | `healthy` |
 | Diagnostics | `docker compose exec secforge secforge-ai doctor` | all lines `[OK]` |
 | Lab through the CLI | `docker compose run --rm secforge lab run --channel browser --mode vulnerable` | exits with `4` (there is a FAIL, as expected) |
-| Installation options | **Configurações** (Settings) screen or `GET /v1/settings` | open environments, data directory, sandbox, where Chromium runs |
+| Installation options | **Settings** screen or `GET /v1/settings` | open environments, data directory, sandbox, where Chromium runs |
 
 ## Uninstalling
 

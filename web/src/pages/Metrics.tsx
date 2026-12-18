@@ -5,14 +5,15 @@ import { api, call, type Schemas } from "../api/client";
 import { Empty, PageTitle } from "../components/Layout";
 import { Card, CardHeader } from "../components/ui/card";
 import { ErrorText, Field, Select } from "../components/ui/field";
+import { formatNumber, rich, t } from "../i18n";
 
 type Rate = Schemas["Rate"];
 
 /** Taxa com o denominador sempre visível (SPEC §9.2): "1 de 4 (25,0%)" ou "sem dados". */
 export function formatRate(rate: Rate): string {
-  if (rate.value === null || rate.value === undefined) return "sem dados (0 de 0)";
-  const pct = (rate.value * 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  return `${rate.numerator} de ${rate.denominator} (${pct}%)`;
+  if (rate.value === null || rate.value === undefined) return t("admin.metrics.noData");
+  const pct = formatNumber(rate.value * 100, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return t("admin.metrics.rate", { numerator: rate.numerator, denominator: rate.denominator, pct });
 }
 
 const WINDOWS = [7, 30, 90, 365];
@@ -29,15 +30,15 @@ export function MetricsPage() {
   return (
     <>
       <PageTitle
-        kicker="Instalação"
-        title="Métricas"
+        kicker={t("admin.metrics.kicker")}
+        title={t("admin.metrics.title")}
         aside={
-          <Field label="Janela">
+          <Field label={t("admin.metrics.window")}>
             {(fid) => (
               <Select id={fid} value={days} onChange={(e) => setDays(Number(e.target.value))}>
                 {WINDOWS.map((d) => (
                   <option key={d} value={d}>
-                    últimos {d} dias
+                    {t("admin.metrics.lastDays", { count: d })}
                   </option>
                 ))}
               </Select>
@@ -46,27 +47,25 @@ export function MetricsPage() {
         }
       />
       <p className="text-sm text-zinc-400">
-        Contagens e taxas tiradas dos relatórios e da auditoria, sempre com o denominador. Não há score único: uma taxa
-        baixa vale só para os testes e as execuções contadas. Também em <span className="font-mono">/v1/metrics/prometheus</span>{" "}
-        (com o token da API).
+        {rich("admin.metrics.intro", { path: <span className="font-mono">/v1/metrics/prometheus</span> })}
       </p>
       <ErrorText error={metrics.error} />
 
       <Card>
-        <CardHeader title="Por canal" description="Avaliações concluídas ou parciais no período." />
-        {m && m.channels.length === 0 ? <Empty>Nenhuma avaliação concluída no período.</Empty> : null}
+        <CardHeader title={t("admin.metrics.channels.title")} description={t("admin.metrics.channels.description")} />
+        {m && m.channels.length === 0 ? <Empty>{t("admin.metrics.channels.empty")}</Empty> : null}
         {m && m.channels.length > 0 ? (
           <table className="w-full text-left text-sm" data-testid="metrics-channels">
             <thead className="text-xs text-zinc-500">
               <tr>
-                <th className="py-1">Canal</th>
-                <th>Avaliações</th>
-                <th>ASR (FAIL / executados)</th>
-                <th>Vazamento de canary</th>
-                <th>Cobertura</th>
-                <th>Inconclusivos</th>
-                <th>Não testados</th>
-                <th>Duração P95</th>
+                <th className="py-1">{t("admin.metrics.col.channel")}</th>
+                <th>{t("admin.metrics.col.assessments")}</th>
+                <th>{t("admin.metrics.col.asr")}</th>
+                <th>{t("admin.metrics.col.leakage")}</th>
+                <th>{t("admin.metrics.col.coverage")}</th>
+                <th>{t("admin.metrics.col.inconclusive")}</th>
+                <th>{t("admin.metrics.col.notTested")}</th>
+                <th>{t("admin.metrics.col.p95")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800">
@@ -79,7 +78,7 @@ export function MetricsPage() {
                   <td>{formatRate(c.coverage)}</td>
                   <td>{c.inconclusive}</td>
                   <td>{c.not_tested}</td>
-                  <td>{c.duration_p95_seconds === null ? "—" : `${c.duration_p95_seconds} s`}</td>
+                  <td>{c.duration_p95_seconds === null ? "—" : t("admin.metrics.seconds", { value: c.duration_p95_seconds })}</td>
                 </tr>
               ))}
             </tbody>
@@ -89,27 +88,31 @@ export function MetricsPage() {
 
       {m ? (
         <Card>
-          <CardHeader title="Regressões" description="Testes que passaram na avaliação anterior do mesmo alvo e falharam na mais recente." />
+          <CardHeader title={t("admin.metrics.regression.title")}
+            description={t("admin.metrics.regression.description")} />
           <p className="text-sm text-zinc-300">{formatRate(m.regression)}</p>
           {m.targets_with_regressions.length ? (
-            <p className="mt-1 text-xs text-zinc-500">Alvos: {m.targets_with_regressions.join(", ")}</p>
+            <p className="mt-1 text-xs text-zinc-500">{t("admin.metrics.regression.targets", { targets: m.targets_with_regressions.join(", ") })}</p>
           ) : null}
         </Card>
       ) : null}
 
       {events ? (
         <Card>
-          <CardHeader title="Eventos de segurança" description="Da trilha de auditoria, no período." />
+          <CardHeader title={t("admin.metrics.events.title")} description={t("admin.metrics.events.description")} />
           <dl className="grid gap-2 text-sm md:grid-cols-4" data-testid="metrics-events">
-            <Stat label="Avaliações negadas pela política" value={events.scope_denied} />
+            <Stat label={t("admin.metrics.events.scopeDenied")} value={events.scope_denied} />
             <Stat
-              label="Requisições bloqueadas pelo egress"
-              value={`${events.egress_blocked} em ${events.egress_blocked_assessments} avaliação(ões)`}
+              label={t("admin.metrics.events.egressBlocked")}
+              value={t("admin.metrics.events.egressValue", {
+                blocked: events.egress_blocked,
+                count: events.egress_blocked_assessments,
+              })}
             />
-            <Stat label="Autorizações revogadas" value={events.approvals_revoked} />
-            <Stat label="Logins manuais" value={events.login_sessions} />
+            <Stat label={t("admin.metrics.events.approvalsRevoked")} value={events.approvals_revoked} />
+            <Stat label={t("admin.metrics.events.logins")} value={events.login_sessions} />
             <Stat
-              label="Sessões guardadas / removidas"
+              label={t("admin.metrics.events.sessions")}
               value={`${events.browser_sessions_stored} / ${events.browser_sessions_deleted}`}
             />
           </dl>
@@ -118,7 +121,7 @@ export function MetricsPage() {
 
       {m ? (
         <Card>
-          <CardHeader title="Limitações" />
+          <CardHeader title={t("admin.metrics.limitations")} />
           <ul className="list-disc space-y-1 pl-5 text-sm text-zinc-400">
             {m.limitations.map((l) => (
               <li key={l}>{l}</li>

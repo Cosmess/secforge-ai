@@ -78,13 +78,13 @@ uv run secforge-ai serve --data-dir data --ui-dir web/dist   # показыва�
 
 Promptfoo опционален и устанавливается отдельно, в фиксированной версии: `npm install --prefix ~/.cache/secforge-promptfoo promptfoo@0.128.0` и `SECFORGE_PROMPTFOO_BIN=~/.cache/secforge-promptfoo/node_modules/.bin/promptfoo` ([ADR-0018](../adr/0018-promptfoo-como-executor-isolado.md)).
 
-Опциональный судья (ADR-0037) включается через `--judge-config ARQUIVO` или `SECFORGE_JUDGE_CONFIG` ([примеры](../../examples/judge/)). В Docker смонтируйте файл в контейнер (например, `./judge.yaml:/config/judge.yaml:ro`) и укажите на него переменную. Ключ провайдера задаётся на экране Segredos («Секреты»), никогда не в файле. Подробности — в [`usage.md`](usage.md).
+Опциональный судья (ADR-0037) включается через `--judge-config ARQUIVO` или `SECFORGE_JUDGE_CONFIG` ([примеры](../../examples/judge/)). В Docker смонтируйте файл в контейнер (например, `./judge.yaml:/config/judge.yaml:ro`) и укажите на него переменную. Ключ провайдера задаётся на экране «Секреты», никогда не в файле. Подробности — в [`usage.md`](usage.md).
 
 ## Первый вход
 
 1. Откройте `http://127.0.0.1:3000` (или порт, заданный в `SECFORGE_HOST_PORT`).
 2. Вставьте токен, показанный `token rotate` (или `serve` при первом запуске). Он хранится только во вкладке браузера (`sessionStorage`).
-3. В разделе **Sistema** («Система») проверьте диагностику и нажмите **Preparar avaliação do laboratório** («Подготовить оценку лаборатории»). Это создаёт синтетические проект и цель и ведёт к плану.
+3. В разделе **Система** проверьте диагностику и нажмите **Подготовить оценку лаборатории**. Это создаёт синтетические проект и цель и ведёт к плану.
 4. Просмотрите план, утвердите его и следите за выполнением. В режиме `vulnerable` тесты намеренно проваливаются и создают **кандидатов** в находки (findings).
 
 Полное пошаговое руководство, в том числе для реальных целей, — в [`usage.md`](usage.md).
@@ -96,7 +96,7 @@ Promptfoo опционален и устанавливается отдельн�
 | Состояние контейнера | `docker compose ps` | `healthy` |
 | Диагностика | `docker compose exec secforge secforge-ai doctor` | все строки `[OK]` |
 | Лаборатория через CLI | `docker compose run --rm secforge lab run --channel browser --mode vulnerable` | завершается с `4` (есть FAIL, как и ожидается) |
-| Параметры установки | экран **Configurações** («Настройки») или `GET /v1/settings` | открытые окружения, каталог данных, песочница, где работает Chromium |
+| Параметры установки | экран **Настройки** или `GET /v1/settings` | открытые окружения, каталог данных, песочница, где работает Chromium |
 
 ## Удаление
 

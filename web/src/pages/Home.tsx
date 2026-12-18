@@ -7,6 +7,7 @@ import { Empty, PageTitle } from "../components/Layout";
 import { Button } from "../components/ui/button";
 import { Card, CardHeader } from "../components/ui/card";
 import { ErrorText, Field, Input } from "../components/ui/field";
+import { t } from "../i18n";
 import { formatDate } from "../lib/format";
 import { href } from "../lib/router";
 
@@ -24,27 +25,27 @@ export function HomePage() {
 
   return (
     <>
-      <PageTitle kicker="Plataforma local" title="Início" />
+      <PageTitle kicker={t("target.home.kicker")} title={t("common.nav.home")} />
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
-          <CardHeader title="Em andamento" />
+          <CardHeader title={t("target.home.running")} />
           <p className="font-mono text-2xl text-zinc-50">{active?.length ?? "—"}</p>
         </Card>
         <Card>
-          <CardHeader title="Findings aguardando triagem" description="Candidatos ainda não revisados" />
+          <CardHeader title={t("target.home.triage")} description={t("target.home.triageHint")} />
           <p className="font-mono text-2xl text-zinc-50">{triage.data?.total ?? "—"}</p>
         </Card>
         <Card>
-          <CardHeader title="Primeira vez?" />
+          <CardHeader title={t("target.home.firstTime")} />
           <a className="text-sm text-emerald-400 hover:underline" href={href("system")}>
-            Verificar a instalação e rodar o laboratório →
+            {t("target.home.checkInstall")}
           </a>
         </Card>
       </div>
       <Card>
-        <CardHeader title="Avaliações recentes" />
+        <CardHeader title={t("target.home.recent")} />
         <ErrorText error={assessments.error} />
-        {assessments.data?.length === 0 ? <Empty>Nenhuma avaliação ainda.</Empty> : null}
+        {assessments.data?.length === 0 ? <Empty>{t("target.home.noAssessments")}</Empty> : null}
         <ul className="divide-y divide-zinc-800 text-sm">
           {assessments.data?.map((a) => (
             <li key={a.id} className="flex items-center gap-3 py-2">
@@ -52,7 +53,7 @@ export function HomePage() {
                 {a.id}
               </a>
               <AssessmentStateBadge state={a.state} />
-              <span className="text-zinc-400">alvo {a.target_id}</span>
+              <span className="text-zinc-400">{t("target.home.targetRef", { id: a.target_id })}</span>
               <span className="ml-auto text-xs text-zinc-500">{formatDate(a.created_at)}</span>
             </li>
           ))}
@@ -84,7 +85,7 @@ function Projects() {
 
   return (
     <Card>
-      <CardHeader title="Projetos" />
+      <CardHeader title={t("target.projects.title")} />
       <ul className="mb-4 divide-y divide-zinc-800 text-sm">
         {projects.data?.map((p) => (
           <li key={p.id} className="py-2">
@@ -95,16 +96,16 @@ function Projects() {
           </li>
         ))}
       </ul>
-      {projects.data?.length === 0 ? <Empty>Nenhum projeto. Crie um abaixo.</Empty> : null}
+      {projects.data?.length === 0 ? <Empty>{t("target.projects.empty")}</Empty> : null}
       <form onSubmit={submit} className="mt-3 grid gap-3 md:grid-cols-[1fr_2fr_auto] md:items-end">
-        <Field label="Identificador" hint="letras, números, ponto, hífen">
+        <Field label={t("target.projects.idLabel")} hint={t("target.projects.idHint")}>
           {(fid) => <Input id={fid} required value={id} onChange={(e) => setId(e.target.value)} />}
         </Field>
-        <Field label="Nome">
+        <Field label={t("target.projects.name")}>
           {(fid) => <Input id={fid} required value={name} onChange={(e) => setName(e.target.value)} />}
         </Field>
         <Button type="submit" disabled={create.isPending}>
-          Criar projeto
+          {t("target.projects.create")}
         </Button>
       </form>
       <div className="mt-2">

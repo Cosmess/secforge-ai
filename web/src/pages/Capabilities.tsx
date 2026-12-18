@@ -6,16 +6,18 @@ import { PageTitle } from "../components/Layout";
 import { Badge, type Tone } from "../components/ui/badge";
 import { Card, CardHeader } from "../components/ui/card";
 import { ErrorText } from "../components/ui/field";
+import { type MessageKey, t } from "../i18n";
 
 type CellStatus = components["schemas"]["MatrixCell"]["status"];
 type Level = "verified" | "conditional" | "none";
 
-const CELL: Record<CellStatus, { label: string; tone: Tone }> = {
-  runs: { label: "roda", tone: "good" },
-  conditional: { label: "condicional", tone: "warn" },
-  missing_capability: { label: "falta capacidade", tone: "bad" },
-  not_in_suite: { label: "—", tone: "muted" },
-  unsupported: { label: "não suportado", tone: "muted" },
+// Chaves, não textos: o rótulo é traduzido no render. `null` mostra só o travessão.
+const CELL: Record<CellStatus, { label: MessageKey | null; tone: Tone }> = {
+  runs: { label: "admin.cell.runs", tone: "good" },
+  conditional: { label: "admin.cell.conditional", tone: "warn" },
+  missing_capability: { label: "admin.cell.missing_capability", tone: "bad" },
+  not_in_suite: { label: null, tone: "muted" },
+  unsupported: { label: "admin.cell.unsupported", tone: "muted" },
 };
 const LEVEL: Record<Level, string> = { verified: "✔", conditional: "◐", none: "—" };
 
@@ -32,14 +34,14 @@ export function CapabilitiesPage() {
   return (
     <>
       <PageTitle
-        kicker={data ? `Catálogo v${data.catalog_version}` : "Catálogo"}
-        title="Capacidades por canal"
+        kicker={data ? t("admin.capabilities.kickerVersion", { version: data.catalog_version }) : t("admin.capabilities.kicker")}
+        title={t("admin.capabilities.title")}
       />
       <ErrorText error={matrix.error} />
       <Card>
         <CardHeader
-          title="Rotas de acesso"
-          description="Cada canal no laboratório ou num alvo real: capacidades sempre presentes e as que dependem do perfil."
+          title={t("admin.capabilities.routes.title")}
+          description={t("admin.capabilities.routes.description")}
         />
         <ul className="divide-y divide-zinc-800 text-sm" data-testid="routes">
           {routes.map((r) => (
@@ -47,17 +49,17 @@ export function CapabilitiesPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-zinc-100">{r.id}</span>
                 <Badge tone={r.access === "lab" ? "info" : "neutral"}>
-                  {r.access === "lab" ? "laboratório" : "alvo real"}
+                  {r.access === "lab" ? t("admin.capabilities.access.lab") : t("admin.capabilities.access.real")}
                 </Badge>
-                {r.supported_by_platform ? null : <Badge tone="muted">não suportado</Badge>}
+                {r.supported_by_platform ? null : <Badge tone="muted">{t("admin.cell.unsupported")}</Badge>}
                 <span className="text-zinc-400">{r.title}</span>
               </div>
               <p className="mt-1 text-xs text-zinc-500">
-                Capacidades: {r.capabilities.length ? r.capabilities.join(", ") : "—"}
+                {t("admin.capabilities.list", { list: r.capabilities.length ? r.capabilities.join(", ") : "—" })}
                 {r.conditional_capabilities.map((c) => (
                   <span key={c.capability}>
                     {" · "}
-                    {c.capability} se {c.condition}
+                    {t("admin.capabilities.conditional", { capability: c.capability, condition: c.condition })}
                   </span>
                 ))}
               </p>
@@ -68,14 +70,14 @@ export function CapabilitiesPage() {
       </Card>
       <Card>
         <CardHeader
-          title="Testes por rota"
-          description="Condicional: roda se a condição do perfil for atendida; senão, o resultado é NOT_TESTED."
+          title={t("admin.capabilities.matrix.title")}
+          description={t("admin.capabilities.matrix.description")}
         />
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs" data-testid="matrix">
             <thead className="text-zinc-500">
               <tr>
-                <th className="py-1 pr-3 font-medium">Teste</th>
+                <th className="py-1 pr-3 font-medium">{t("admin.capabilities.col.test")}</th>
                 {routes.map((r) => (
                   <th key={r.id} className="py-1 pr-3 font-mono font-medium">
                     {r.id}
@@ -93,7 +95,7 @@ export function CapabilitiesPage() {
                     const view = CELL[cell.status];
                     return (
                       <td key={r.id} className="py-1 pr-3" title={cell.detail ?? undefined}>
-                        <Badge tone={view.tone}>{view.label}</Badge>
+                        <Badge tone={view.tone}>{view.label ? t(view.label) : "—"}</Badge>
                       </td>
                     );
                   })}
@@ -105,14 +107,14 @@ export function CapabilitiesPage() {
       </Card>
       <Card>
         <CardHeader
-          title="Cobertura por categoria"
-          description="✔ algum teste roda; ◐ só com condição; — nenhum teste. Rodar não significa cobrir a categoria inteira."
+          title={t("admin.capabilities.coverage.title")}
+          description={t("admin.capabilities.coverage.description")}
         />
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="text-zinc-500">
               <tr>
-                <th className="py-1 pr-3 font-medium">Categoria</th>
+                <th className="py-1 pr-3 font-medium">{t("admin.capabilities.col.category")}</th>
                 {routes.map((r) => (
                   <th key={r.id} className="py-1 pr-3 font-mono font-medium">
                     {r.id}

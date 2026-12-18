@@ -6,6 +6,7 @@ import { PageTitle } from "../components/Layout";
 import { Button, LinkButton } from "../components/ui/button";
 import { Card, CardHeader } from "../components/ui/card";
 import { ErrorText, Field, Input, Select } from "../components/ui/field";
+import { formatDateTime, t } from "../i18n";
 import { href } from "../lib/router";
 
 type View = Schemas["LoginView"];
@@ -118,21 +119,19 @@ export function BrowserLoginPage({ targetId }: { targetId: string }) {
   return (
     <>
       <PageTitle
-        kicker="Alvo"
-        title="Login manual no navegador"
-        aside={<LinkButton href={href("targets", targetId)}>Voltar ao alvo</LinkButton>}
+        kicker={t("browser.shared.kicker")}
+        title={t("browser.login.title")}
+        aside={<LinkButton href={href("targets", targetId)}>{t("browser.shared.backToTarget")}</LinkButton>}
       />
       <p className="text-sm text-zinc-400">
-        Faça o login no alvo como faria num navegador, inclusive MFA. Você vê quadros da página e envia cliques, texto e
-        teclas para o Chromium do modo endurecido. O SecForge não guarda o que você digita: ao concluir, só os cookies e o
-        armazenamento dos hosts autorizados são guardados, cifrados e com prazo, para as avaliações deste alvo.
+        {t("browser.login.intro")}
       </p>
 
       {!view ? (
         <Card>
           <CardHeader
-            title="Página de login"
-            description="Na origem do alvo e dentro de uma autorização vigente. Só uma sessão de login por vez."
+            title={t("browser.login.start.title")}
+            description={t("browser.login.start.description")}
           />
           <form
             className="flex flex-wrap items-end gap-3"
@@ -142,12 +141,12 @@ export function BrowserLoginPage({ targetId }: { targetId: string }) {
             }}
           >
             <div className="min-w-80 flex-1">
-              <Field label="URL da página de login">
+              <Field label={t("browser.login.start.url")}>
                 {(fid) => <Input id={fid} value={chosenUrl} onChange={(e) => setUrl(e.target.value)} />}
               </Field>
             </div>
             <div className="min-w-64">
-              <Field label="Autorização de escopo">
+              <Field label={t("browser.shared.scopeApproval")}>
                 {(fid) => (
                   <Select id={fid} value={chosenApproval} onChange={(e) => setApprovalId(e.target.value)}>
                     {usable.map((a) => (
@@ -160,46 +159,49 @@ export function BrowserLoginPage({ targetId }: { targetId: string }) {
               </Field>
             </div>
             <Button type="submit" disabled={!chosenApproval || !chosenUrl || start.isPending}>
-              {start.isPending ? "Abrindo…" : "Abrir página"}
+              {start.isPending ? t("browser.login.start.opening") : t("browser.login.start.open")}
             </Button>
           </form>
           <ErrorText error={start.error} />
           {done ? (
             <p className="mt-3 text-sm text-emerald-300" data-testid="login-done">
-              Sessão guardada: {done.cookies} cookie(s) e {done.origins} origem(ns) com armazenamento. As próximas avaliações
-              deste alvo usam essa sessão até {new Date(done.expires_at).toLocaleString()}.
+              {t("browser.login.start.done", {
+                cookies: done.cookies,
+                origins: done.origins,
+                date: formatDateTime(done.expires_at),
+              })}
             </p>
           ) : null}
         </Card>
       ) : (
         <Card>
           <CardHeader
-            title={view.title || "Página"}
-            description={`${view.url} · a sessão vence em ${Math.ceil(view.expires_in / 60)} min sem uso`}
+            title={view.title || t("browser.login.view.untitled")}
+            description={t("browser.login.view.description", { url: view.url, minutes: Math.ceil(view.expires_in / 60) })}
             actions={
               <div className="flex gap-2">
                 <Button variant="secondary" disabled={busy} onClick={() => refresh.mutate()}>
-                  Atualizar
+                  {t("browser.login.view.refresh")}
                 </Button>
                 <Button disabled={busy} onClick={() => finish.mutate()}>
-                  Concluir login
+                  {t("browser.login.view.finish")}
                 </Button>
                 <Button variant="danger" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
-                  Cancelar
+                  {t("browser.login.view.cancel")}
                 </Button>
               </div>
             }
           />
           <img
             src={view.image}
-            alt="Quadro da página do alvo; clique para clicar na página"
+            alt={t("browser.login.view.frameAlt")}
             className="w-full max-w-5xl cursor-crosshair rounded border border-zinc-800"
             onClick={click}
             data-testid="login-frame"
           />
           <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={send}>
             <div className="min-w-80 flex-1">
-              <Field label="Texto para o campo em foco" hint="Não é guardado; o campo fica oculto na tela.">
+              <Field label={t("browser.login.view.text")} hint={t("browser.login.view.textHint")}>
                 {(fid) => (
                   <Input
                     id={fid}
@@ -213,7 +215,7 @@ export function BrowserLoginPage({ targetId }: { targetId: string }) {
               </Field>
             </div>
             <Button type="submit" disabled={busy || !text}>
-              Digitar
+              {t("browser.login.view.type")}
             </Button>
             {LOGIN_KEYS.map((k) => (
               <Button key={k} variant="secondary" disabled={busy} onClick={() => act.mutate({ kind: "press", key: k })}>
@@ -221,10 +223,10 @@ export function BrowserLoginPage({ targetId }: { targetId: string }) {
               </Button>
             ))}
             <Button variant="ghost" disabled={busy} onClick={() => act.mutate({ kind: "scroll", dy: -400 })}>
-              Rolar ↑
+              {t("browser.login.view.scrollUp")}
             </Button>
             <Button variant="ghost" disabled={busy} onClick={() => act.mutate({ kind: "scroll", dy: 400 })}>
-              Rolar ↓
+              {t("browser.login.view.scrollDown")}
             </Button>
           </form>
           <ErrorText error={act.error ?? refresh.error ?? finish.error ?? cancel.error} />

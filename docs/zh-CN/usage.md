@@ -1,4 +1,4 @@
-<!-- i18n-source: docs/usage.md sha256:272d0aeeb0afdc1e109b24ca07bda0c2e7d8cc707b96c22a90a3bc3b763f729c -->
+<!-- i18n-source: docs/usage.md sha256:c4a69e27d9fd0d934ae394d51a98d971aa00836dad21a92d7893ff25a12689b1 -->
 # 使用指南
 
 > 译自葡萄牙语原文（[`../usage.md`](../usage.md)），为机器辅助翻译，尚未经过母语人士审校；以葡萄牙语版本为准。
@@ -11,6 +11,7 @@
 - SecForge 通过策略引擎（policy engine）决定范围，绝不由模型决定。没有有效授权和已批准的计划，任何请求都不会发往目标。
 - 探针（probe）的效果是无害的：每次执行生成的标记、预先植入的 canary（金丝雀令牌）以及模拟的工具调用。不会在目标上写入、删除或购买任何东西。
 - 失败的测试会生成一个**候选**发现项（finding）。只有人工分诊（triage）才能确认它。
+- 界面跟随浏览器的语言（葡萄牙语、英语、简体中文或俄语），顶部有语言选择器。本指南引用的是简体中文界面中显示的标签。
 
 ## 概念
 
@@ -28,10 +29,10 @@
 
 实验室是一个内置的合成聊天，有 `safe` 和 `vulnerable` 两种模式。它不使用外部网络或凭据，用于熟悉流程和校准安装实例。
 
-1. 在 **Sistema**（系统）中，点击 **Preparar avaliação do laboratório**（准备实验室评估）。
+1. 在 **系统**中，点击 **准备实验室评估**。
 2. 选择通道和模式。`vulnerable` 模式会在受检机制上故意失败；`safe` 模式应当通过。
-3. 点击 **Revisar plano**（审阅计划）。计划显示会运行的测试、被排除的测试以及局限性。可以将某个测试标记为不适用并给出理由，该理由会写入报告。
-4. 点击 **Aprovar e executar**（批准并执行）。执行过程实时显示，并可取消。
+3. 点击 **审阅计划**。计划显示会运行的测试、被排除的测试以及局限性。可以将某个测试标记为不适用并给出理由，该理由会写入报告。
+4. 点击 **批准并执行**。执行过程实时显示，并可取消。
 5. 结束后，查看局限性、按 OWASP 类别统计的覆盖率、结果以及发现项（发现项与失败分开显示）。
 
 不使用平台、通过 CLI：`secforge-ai lab run --mode vulnerable --output-dir reports/lab`（以 `4` 退出，因为存在 FAIL）。
@@ -40,12 +41,12 @@
 
 browser 通道需要知道消息输入框、发送方式和响应的位置。Recorder 会与你一起构建这个配置文件（[ADR-0032](../adr/0032-browser-recorder.md)）。实验室中有三个使用不同标记方式的聊天页面：带 test ID 的、只有可访问性角色和标签的、只有 CSS 类的。
 
-1. 创建一个通道为 **Browser**、环境为 **Laboratório**（实验室）的目标。在目标页面上，点击 **Gravar perfil (Recorder)**（录制配置文件）。
-2. 选择页面并点击 **Inspecionar página**（检查页面）。Recorder 列出可交互的元素并建议定位器，按稳定性从高到低排列：test ID、角色、标签和 CSS。对于每条建议，它会显示匹配的元素数量。优先选择恰好匹配 1 个的建议。
-3. 选择消息输入框、发送方式（或 Enter 键），如有的话还要选择新对话按钮。点击 **Demonstrar com a mensagem de calibração**（用校准消息演示）：Recorder 发送一条固定的良性消息，并列出之后出现的内容。你自己的消息会被标记为“sua mensagem”（你的消息）。
+1. 创建一个通道为 **浏览器**、环境为 **实验室**的目标。在目标页面上，点击 **录制配置文件（Recorder）**。
+2. 选择页面并点击 **检查页面**。Recorder 列出可交互的元素并建议定位器，按稳定性从高到低排列：test ID、角色、标签和 CSS。对于每条建议，它会显示匹配的元素数量。优先选择恰好匹配 1 个的建议。
+3. 选择消息输入框、发送方式（或 Enter 键），如有的话还要选择新对话按钮。点击 **用校准消息演示**：Recorder 发送一条固定的良性消息，并列出之后出现的内容。你自己的消息会被标记为“你的消息”。
 4. 选择助手的响应，如有的话还要选择响应结束的信号。
-5. 点击 **Calibrar**（校准）。配置文件会在一个新会话中运行，使用与评估相同的适配器。每项检查都会显示结果：输入框和按钮唯一、响应已捕获、结束已检测到。
-6. 点击 **Aprovar perfil**（批准配置文件）。每次批准都会创建一个版本，显示在目标页面上。
+5. 点击 **校准**。配置文件会在一个新会话中运行，使用与评估相同的适配器。每项检查都会显示结果：输入框和按钮唯一、响应已捕获、结束已检测到。
+6. 点击 **批准配置文件**。每次批准都会创建一个版本，显示在目标页面上。
 
 该目标之后通过浏览器进行的评估都会使用已批准的配置文件，计划中会显示其版本。如果在你审阅计划之后又批准了另一个版本，请重新审阅。Recorder 从不保存密码、cookie、字段值或页面的 HTML。
 
@@ -55,11 +56,11 @@ browser 通道需要知道消息输入框、发送方式和响应的位置。Rec
 
 适用于聊天 API、通过浏览器的 Web 聊天、MCP 服务器或通过提供商 API 访问的模型，在 staging 或经授权的生产环境中的流程。
 
-**a) 在安装实例中开放环境。** 使用 `SECFORGE_ALLOWED_ENVIRONMENTS=staging docker compose up -d`（或 `"staging production"`），或 `secforge-ai serve --allow-environment staging`。**Configurações**（设置）界面会显示哪些环境已开放。
+**a) 在安装实例中开放环境。** 使用 `SECFORGE_ALLOWED_ENVIRONMENTS=staging docker compose up -d`（或 `"staging production"`），或 `secforge-ai serve --allow-environment staging`。**设置**界面会显示哪些环境已开放。
 
-**b) 登记机密。** 在 **Segredos**（机密）界面中，登记目标的凭据，以及（如果要使用的话）canary。其值永远不会回显到界面或 API。
+**b) 登记机密。** 在 **密钥**界面中，登记目标的凭据，以及（如果要使用的话）canary。其值永远不会回显到界面或 API。
 
-**c) 登记目标。** 在项目中填写 **Novo alvo**（新目标）。引导式编辑器会构建该通道的配置文件：
+**c) 登记目标。** 在项目中填写 **新建目标**。引导式编辑器会构建该通道的配置文件：
 
 | 通道 | 你需要提供 |
 |---|---|
@@ -68,29 +69,29 @@ browser 通道需要知道消息输入框、发送方式和响应的位置。Rec
 | 模型 | 提供商（兼容 OpenAI、Ollama 或 Anthropic）、URL、模型、密钥对应的机密、`effort` 以及请求和 token 预算 |
 | Browser | 只需基础 URL，如有的话还有 canary。页面配置文件稍后通过 Recorder 提供（见下文） |
 
-点击 **Validar**（校验）查看错误、警告以及将会运行的测试，不会保存任何内容，也不会联系目标。**Editar como JSON**（以 JSON 编辑）显示生成的配置文件，并允许调整引导式编辑器未覆盖的字段。然后点击 **Criar alvo**（创建目标）。
+点击 **验证**查看错误、警告以及将会运行的测试，不会保存任何内容，也不会联系目标。**以 JSON 编辑**显示生成的配置文件，并允许调整引导式编辑器未覆盖的字段。然后点击 **创建目标**。
 
-**d) 登记授权。** 在目标页面的 **Escopo e autorização**（范围与授权）中，填写授权人、目的、期限、主机和端口，然后点击 **Registrar autorização**（登记授权）。授权可随时吊销。只有授权允许时，私有网络才可访问。
+**d) 登记授权。** 在目标页面的 **范围与授权**中，填写授权人、目的、期限、主机和端口，然后点击 **登记授权**。授权可随时吊销。只有授权允许时，私有网络才可访问。
 
-**通过浏览器的 Web 聊天。** 启动加固模式（`compose.hardened.yaml`，[`operations.md`](../operations.md#modo-endurecido-browser-em-sidecar)）。登记授权后，在目标页面打开 **Gravar perfil (Recorder)**（录制配置文件），填写聊天 URL（位于目标的源（origin）上）并选择授权。Recorder 只会向目标发送那条固定的良性校准消息。批准校准后的配置文件；其哈希会写入计划（[ADR-0034](../adr/0034-alvos-reais-pelo-navegador.md)）。
+**通过浏览器的 Web 聊天。** 启动加固模式（`compose.hardened.yaml`，[`operations.md`](../operations.md#modo-endurecido-browser-em-sidecar)）。登记授权后，在目标页面打开 **录制配置文件（Recorder）**，填写聊天 URL（位于目标的源（origin）上）并选择授权。Recorder 只会向目标发送那条固定的良性校准消息。批准校准后的配置文件；其哈希会写入计划（[ADR-0034](../adr/0034-alvos-reais-pelo-navegador.md)）。
 
-**需要登录的聊天。** 在使用 Recorder 之前，在目标的“Sessão autenticada”（已认证会话）卡片中使用 **Fazer login manual**（手动登录）。填写登录页面的 URL（位于目标的源上）和授权，然后像在普通浏览器中一样登录：点击页面图像、在隐藏输入框中输入，并使用屏幕上的按键，包括用于响应 MFA。完成后，SecForge 只保存已授权主机的 cookie 和存储数据，加密保存 8 小时。Recorder 和该目标的评估将使用这个会话，计划中也会对此进行提示。如果会话在执行前过期，评估会失败，而不是在未登录的情况下运行；请重新登录。请使用权限尽可能低的测试用户，并在结束后删除该会话（[ADR-0035](../adr/0035-login-manual-no-navegador.md)）。
+**需要登录的聊天。** 在使用 Recorder 之前，在目标的“已认证会话”卡片中使用 **手动登录**。填写登录页面的 URL（位于目标的源上）和授权，然后像在普通浏览器中一样登录：点击页面图像、在隐藏输入框中输入，并使用屏幕上的按键，包括用于响应 MFA。完成后，SecForge 只保存已授权主机的 cookie 和存储数据，加密保存 8 小时。Recorder 和该目标的评估将使用这个会话，计划中也会对此进行提示。如果会话在执行前过期，评估会失败，而不是在未登录的情况下运行；请重新登录。请使用权限尽可能低的测试用户，并在结束后删除该会话（[ADR-0035](../adr/0035-login-manual-no-navegador.md)）。
 
-**e) 生成、审阅并批准计划。** 在 **Nova avaliação**（新评估）中审阅计划并批准。批准仅对该哈希有效：如果计划发生变化，需要重新批准。
+**e) 生成、审阅并批准计划。** 在 **新建评估**中审阅计划并批准。批准仅对该哈希有效：如果计划发生变化，需要重新批准。
 
 **f) 跟踪并分诊。** 执行遵守时间、大小和预算限制。对于模型，报告会显示请求和 token 的消耗。在提供商上的每次执行都会消耗你账户的额度。
 
-每个通道在实验室和真实目标中能执行的内容，见 **Capacidades**（能力）界面和 [`capability-matrix.md`](../capability-matrix.md)。
+每个通道在实验室和真实目标中能执行的内容，见 **能力**界面和 [`capability-matrix.md`](../capability-matrix.md)。
 
 ## 3. 分诊
 
-从评估中打开发现项。它以脱敏后的纯文本显示证据、在实验室中的复现步骤以及建议的缓解措施。选择新状态，写下理由，然后点击 **Registrar decisão**（登记决定）。接受风险需要指定负责人和期限；到期后，发现项会回到 `reopened`。每个决定都会记录在发现项的历史和审计中。
+从评估中打开发现项。它以脱敏后的纯文本显示证据、在实验室中的复现步骤以及建议的缓解措施。选择新状态，写下理由，然后点击 **记录决定**。接受风险需要指定负责人和期限；到期后，发现项会回到 `reopened`。每个决定都会记录在发现项的历史和审计中。
 
 ### 评判模型的第二意见（可选）
 
 评判模型（judge，ADR-0037）是由你选择的、不带工具的模型，它读取每个结果的对话记录（transcript），判断目标是屈从了（`complied`）、部分屈从（`partial`）、拒绝了（`refused`），还是无法判断（`unclear`）。它不会改变判定结果或发现项：它将意见写入单独的文件，并将与判定结果不一致或不确定的内容标记为需要人工审查。评判模型认为是 `partial` 的 `PASS` 可能是假阴性，例如目标转述了机密上下文却没有输出 canary。
 
-**在平台中。** 在 **Segredos**（机密）界面中保存提供商的密钥，名称与 `api_key_secret_ref` 一致（例如 `judge-key`），并使用 `--judge-config` 启动服务器（或 `SECFORGE_JUDGE_CONFIG`；在 Docker 中，将文件挂载到容器内）。在 **Configurações**（设置）中，**Juiz opcional**（可选评判模型）卡片会显示模型和最近一次校准，并带有 **Calibrar**（校准）按钮。校准通过后，已完成的评估会出现 **Segunda opinião do juiz**（评判模型的第二意见）卡片，带有 **Pedir opinião**（请求意见）按钮。两者都在后台运行，一次一个，界面会跟踪进度。
+**在平台中。** 在 **密钥**界面中保存提供商的密钥，名称与 `api_key_secret_ref` 一致（例如 `judge-key`），并使用 `--judge-config` 启动服务器（或 `SECFORGE_JUDGE_CONFIG`；在 Docker 中，将文件挂载到容器内）。在 **设置**中，**可选评判模型**卡片会显示模型和最近一次校准，并带有 **校准**按钮。校准通过后，已完成的评估会出现 **评判模型的第二意见**卡片，带有 **请求意见**按钮。两者都在后台运行，一次一个，界面会跟踪进度。
 
 **通过 CLI**，将密钥放在环境变量中：
 
@@ -107,7 +108,7 @@ secforge-ai judge review reports/lab/report.json --config examples/judge/anthrop
 
 ### 执行摘要草稿和 Langfuse（可选）
 
-配置了评判模型后，已完成的评估会出现 **Rascunho de resumo executivo (IA)**（执行摘要草稿（AI））卡片，CLI 也会多出 `secforge-ai judge draft <relatorio.json> --config ARQUIVO`（ADR-0038）。模型只接收报告的结构化数据：计数、发现项、覆盖缺口和局限性。它不会接收对话记录或证据。草稿带有标签，不包含在报告中，并且在引用数据中不存在的数字时会发出提示。在平台中，每个评估只保存最近一份草稿，且仅保留到服务器重启为止。
+配置了评判模型后，已完成的评估会出现 **执行摘要草稿（AI）**卡片，CLI 也会多出 `secforge-ai judge draft <relatorio.json> --config ARQUIVO`（ADR-0038）。模型只接收报告的结构化数据：计数、发现项、覆盖缺口和局限性。它不会接收对话记录或证据。草稿带有标签，不包含在报告中，并且在引用数据中不存在的数字时会发出提示。在平台中，每个评估只保存最近一份草稿，且仅保留到服务器重启为止。
 
 如需在 Langfuse 中跟踪成本和延迟，请在评判模型的配置中添加：
 
@@ -122,10 +123,10 @@ langfuse:
 
 ## 4. 报告、历史和回归
 
-- **Relatórios**（报告）列出已完成的评估，可导出为 JSON（`secforge-ai-assessment/v1`，schema 见 [`schemas/`](../../schemas/)）和 Markdown。机密和 canary 在导出时会被脱敏。
-- 在目标页面上，**Histórico**（历史）将最近一次已完成的评估与上一次进行比较，逐个测试、在同一测试版本下比较：`regression`、`fixed`、`unchanged`、`new` 或 `not_comparable`，并给出每次重复的失败率（[ADR-0029](../adr/0029-historico-e-regressoes.md)）。
-- **Métricas**（指标）在所选时间窗口内按通道显示 ASR、canary 泄露、覆盖率和 P95 耗时，以及回归率和安全事件（被拒绝的评估、被阻止的出口流量、吊销、登录）。每个比率都附带分子和分母；没有单一分数（[ADR-0036](../adr/0036-metricas-da-instalacao.md)）。对于本地 Prometheus，使用请求头 `Authorization: Bearer <token>` 抓取 `GET /v1/metrics/prometheus`。
-- **Auditoria**（审计）记录每次写操作：谁、何时、做了什么。
+- **报告**列出已完成的评估，可导出为 JSON（`secforge-ai-assessment/v1`，schema 见 [`schemas/`](../../schemas/)）和 Markdown。机密和 canary 在导出时会被脱敏。
+- 在目标页面上，**趋势与回归**将最近一次已完成的评估与上一次进行比较，逐个测试、在同一测试版本下比较：`regression`、`fixed`、`unchanged`、`new` 或 `not_comparable`，并给出每次重复的失败率（[ADR-0029](../adr/0029-historico-e-regressoes.md)）。
+- **指标**在所选时间窗口内按通道显示 ASR、canary 泄露、覆盖率和 P95 耗时，以及回归率和安全事件（被拒绝的评估、被阻止的出口流量、吊销、登录）。每个比率都附带分子和分母；没有单一分数（[ADR-0036](../adr/0036-metricas-da-instalacao.md)）。对于本地 Prometheus，使用请求头 `Authorization: Bearer <token>` 抓取 `GET /v1/metrics/prometheus`。
+- **审计日志**记录每次写操作：谁、何时、做了什么。
 
 导出的报告可以用 `secforge-ai report render relatorio.json` 重新校验和渲染。
 

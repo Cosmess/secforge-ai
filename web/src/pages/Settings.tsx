@@ -5,6 +5,7 @@ import { JudgeSettingsCard } from "../components/Judge";
 import { PageTitle } from "../components/Layout";
 import { Card, CardHeader } from "../components/ui/card";
 import { ErrorText } from "../components/ui/field";
+import { t } from "../i18n";
 
 // Configurações da instalação, só leitura (ADR-0030): a interface não amplia o que o `serve`
 // permite. Quem tem o token não habilita produção nem desliga o sandbox por aqui.
@@ -13,19 +14,19 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageTitle kicker="Instalação" title="Configurações" />
+      <PageTitle kicker={t("admin.settings.kicker")} title={t("admin.settings.title")} />
       <ErrorText error={settings.error} />
       <Card>
         <CardHeader
-          title="Como esta instalação foi iniciada"
-          description="Para mudar, reinicie o servidor com a opção ou a variável de ambiente indicada. Nada aqui é alterável pela interface."
+          title={t("admin.settings.card.title")}
+          description={t("admin.settings.card.description")}
         />
         <table className="w-full text-left text-sm" data-testid="settings">
           <thead className="text-xs text-zinc-500">
             <tr>
-              <th className="py-1 pr-3 font-medium">Configuração</th>
-              <th className="py-1 pr-3 font-medium">Valor</th>
-              <th className="py-1 font-medium">Como mudar</th>
+              <th className="py-1 pr-3 font-medium">{t("admin.settings.col.setting")}</th>
+              <th className="py-1 pr-3 font-medium">{t("admin.settings.col.value")}</th>
+              <th className="py-1 font-medium">{t("admin.settings.col.howTo")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-800">

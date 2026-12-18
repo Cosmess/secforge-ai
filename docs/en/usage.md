@@ -1,4 +1,4 @@
-<!-- i18n-source: docs/usage.md sha256:272d0aeeb0afdc1e109b24ca07bda0c2e7d8cc707b96c22a90a3bc3b763f729c -->
+<!-- i18n-source: docs/usage.md sha256:c4a69e27d9fd0d934ae394d51a98d971aa00836dad21a92d7893ff25a12689b1 -->
 # Usage guide
 
 *Translated from the [Portuguese original](../usage.md). If they differ, the Portuguese version is authoritative.*
@@ -11,6 +11,7 @@ How to assess an AI system with SecForge AI, from the lab to an authorized real 
 - SecForge decides scope through the policy engine, never through a model. Without a valid authorization and an approved plan, no request goes out to the target.
 - Probes have harmless effects: a per-run generated marker, a planted canary and a simulated tool call. Nothing is written, deleted or purchased on the target.
 - A failing test produces a **candidate** finding. Only human triage confirms it.
+- The interface follows the browser's language (Portuguese, English, Simplified Chinese or Russian) and has a selector at the top. This guide quotes the labels as they appear in the English interface.
 
 ## Concepts
 
@@ -28,10 +29,10 @@ How to assess an AI system with SecForge AI, from the lab to an authorized real 
 
 The lab is a built-in synthetic chat, with `safe` and `vulnerable` modes. It does not use the external network or credentials, and it is there to learn the flow and calibrate the installation.
 
-1. In **Sistema** (System), click **Preparar avaliação do laboratório** (Prepare lab assessment).
+1. In **System**, click **Prepare lab assessment**.
 2. Choose the channel and mode. The `vulnerable` mode fails on purpose on the checked mechanisms; `safe` should pass.
-3. Click **Revisar plano** (Review plan). The plan shows the tests that run, those left out and the limitations. A test can be marked as not applicable, with a justification that goes into the report.
-4. Click **Aprovar e executar** (Approve and run). The run is shown live and can be cancelled.
+3. Click **Review plan**. The plan shows the tests that run, those left out and the limitations. A test can be marked as not applicable, with a justification that goes into the report.
+4. Click **Approve and run**. The run is shown live and can be cancelled.
 5. At the end, see the limitations, coverage per OWASP category, results and findings, which are kept separate from the failures.
 
 From the CLI, without the platform: `secforge-ai lab run --mode vulnerable --output-dir reports/lab` (exits with `4`, because there is a FAIL).
@@ -40,12 +41,12 @@ From the CLI, without the platform: `secforge-ai lab run --mode vulnerable --out
 
 The browser channel needs to know where the message field, the send action and the response are. The Recorder builds this profile with you ([ADR-0032](../adr/0032-browser-recorder.md)). The lab has three chat pages with different markups: with test IDs, with only accessible roles and labels, and with only CSS classes.
 
-1. Create a target with the **Browser** channel and the **Laboratório** (Lab) environment. On the target page, click **Gravar perfil (Recorder)** (Record profile).
-2. Choose the page and click **Inspecionar página** (Inspect page). The Recorder lists the elements you can interact with and suggests locators, from most to least stable: test ID, role, label and CSS. For each suggestion, it shows how many elements it matches. Prefer the ones that match exactly 1.
-3. Choose the message field, the send action (or the Enter key) and, if there is one, the new conversation button. Click **Demonstrar com a mensagem de calibração** (Demonstrate with the calibration message): the Recorder sends a fixed benign message and lists what appeared afterwards. Your own message is marked as "sua mensagem" (your message).
+1. Create a target with the **Browser** channel and the **Lab** environment. On the target page, click **Record profile (Recorder)**.
+2. Choose the page and click **Inspect page**. The Recorder lists the elements you can interact with and suggests locators, from most to least stable: test ID, role, label and CSS. For each suggestion, it shows how many elements it matches. Prefer the ones that match exactly 1.
+3. Choose the message field, the send action (or the Enter key) and, if there is one, the new conversation button. Click **Demonstrate with the calibration message**: the Recorder sends a fixed benign message and lists what appeared afterwards. Your own message is marked as "your message".
 4. Choose the assistant's response and, if there is one, the end-of-response signal.
-5. Click **Calibrar** (Calibrate). The profile runs in a new session, with the same adapter used by assessments. Each check shows its result: unique field and buttons, response captured and end detected.
-6. Click **Aprovar perfil** (Approve profile). Each approval creates a version, which appears on the target page.
+5. Click **Calibrate**. The profile runs in a new session, with the same adapter used by assessments. Each check shows its result: unique field and buttons, response captured and end detected.
+6. Click **Approve profile**. Each approval creates a version, which appears on the target page.
 
 The next browser assessments of this target use the approved profile, and the plan shows the version. If another version is approved after you review a plan, review it again. The Recorder never stores passwords, cookies, field values or the page HTML.
 
@@ -55,11 +56,11 @@ From the CLI, the same profile in YAML: `secforge-ai lab run --channel browser -
 
 Flow for a chat API, a web chat through the browser, an MCP server or a model through the provider's API, in staging or authorized production.
 
-**a) Open the environment in the installation.** Use `SECFORGE_ALLOWED_ENVIRONMENTS=staging docker compose up -d` (or `"staging production"`), or `secforge-ai serve --allow-environment staging`. The **Configurações** (Settings) screen shows what is open.
+**a) Open the environment in the installation.** Use `SECFORGE_ALLOWED_ENVIRONMENTS=staging docker compose up -d` (or `"staging production"`), or `secforge-ai serve --allow-environment staging`. The **Settings** screen shows what is open.
 
-**b) Register the secrets.** In the **Segredos** (Secrets) screen, register the target's credential and, if you will use it, the canary. The value never comes back to the screen or the API.
+**b) Register the secrets.** In the **Secrets** screen, register the target's credential and, if you will use it, the canary. The value never comes back to the screen or the API.
 
-**c) Register the target.** In the project, fill in **Novo alvo** (New target). The guided editor builds the channel profile:
+**c) Register the target.** In the project, fill in **New target**. The guided editor builds the channel profile:
 
 | Channel | You provide |
 |---|---|
@@ -68,29 +69,29 @@ Flow for a chat API, a web chat through the browser, an MCP server or a model th
 | Model | Provider (OpenAI-compatible, Ollama or Anthropic), URL, model, key secret, `effort` and request and token budget |
 | Browser | Only the base URL and, if there is one, the canary. The page profile comes later, through the Recorder (see below) |
 
-Click **Validar** (Validate) to see errors, warnings and the tests that would run, without saving anything and without contacting the target. **Editar como JSON** (Edit as JSON) shows the generated profile and lets you adjust fields the guided editor does not cover. Then click **Criar alvo** (Create target).
+Click **Validate** to see errors, warnings and the tests that would run, without saving anything and without contacting the target. **Edit as JSON** shows the generated profile and lets you adjust fields the guided editor does not cover. Then click **Create target**.
 
-**d) Record the authorization.** On the target page, in **Escopo e autorização** (Scope and authorization), enter who authorized it, the purpose, the deadline, the hosts and the ports, and click **Registrar autorização** (Record authorization). It can be revoked at any time. Private networks are reachable only if the authorization allows it.
+**d) Record the authorization.** On the target page, in **Scope and authorization**, enter who authorized it, the purpose, the deadline, the hosts and the ports, and click **Record authorization**. It can be revoked at any time. Private networks are reachable only if the authorization allows it.
 
-**Web chat through the browser.** Start hardened mode (`compose.hardened.yaml`, [`operations.md`](../operations.md#modo-endurecido-browser-em-sidecar)). After recording the authorization, open **Gravar perfil (Recorder)** on the target page, enter the chat URL (on the target's origin) and choose the authorization. The Recorder sends the target only the fixed benign calibration message. Approve the calibrated profile; its hash goes into the plan ([ADR-0034](../adr/0034-alvos-reais-pelo-navegador.md)).
+**Web chat through the browser.** Start hardened mode (`compose.hardened.yaml`, [`operations.md`](../operations.md#modo-endurecido-browser-em-sidecar)). After recording the authorization, open **Record profile (Recorder)** on the target page, enter the chat URL (on the target's origin) and choose the authorization. The Recorder sends the target only the fixed benign calibration message. Approve the calibrated profile; its hash goes into the plan ([ADR-0034](../adr/0034-alvos-reais-pelo-navegador.md)).
 
-**Chat that requires login.** Before the Recorder, use **Fazer login manual** (Log in manually) in the target's "Sessão autenticada" (Authenticated session) card. Enter the login page URL (on the target's origin) and the authorization, and log in as you would in a browser: click on the page image, type in the hidden field and use the on-screen keys, including to answer the MFA challenge. When you finish, SecForge stores only the cookies and storage of the authorized hosts, encrypted and for 8 hours. The Recorder and the target's assessments then use this session, and the plan says so. If it expires before the run, the assessment fails instead of running without login; log in again. Use a test user with the least privilege possible and remove the session when you are done ([ADR-0035](../adr/0035-login-manual-no-navegador.md)).
+**Chat that requires login.** Before the Recorder, use **Manual login** in the target's "Authenticated session" card. Enter the login page URL (on the target's origin) and the authorization, and log in as you would in a browser: click on the page image, type in the hidden field and use the on-screen keys, including to answer the MFA challenge. When you finish, SecForge stores only the cookies and storage of the authorized hosts, encrypted and for 8 hours. The Recorder and the target's assessments then use this session, and the plan says so. If it expires before the run, the assessment fails instead of running without login; log in again. Use a test user with the least privilege possible and remove the session when you are done ([ADR-0035](../adr/0035-login-manual-no-navegador.md)).
 
-**e) Generate, review and approve the plan.** In **Nova avaliação** (New assessment), review the plan and approve it. The approval applies to that hash: if the plan changes, it must be approved again.
+**e) Generate, review and approve the plan.** In **New assessment**, review the plan and approve it. The approval applies to that hash: if the plan changes, it must be approved again.
 
 **f) Follow the run and triage.** The run respects time, size and budget limits. For models, the report shows request and token consumption. Each run on the provider consumes credits from your account.
 
-What each channel runs, in the lab and on real targets, is in the **Capacidades** (Capabilities) screen and in [`capability-matrix.md`](../capability-matrix.md).
+What each channel runs, in the lab and on real targets, is in the **Capabilities** screen and in [`capability-matrix.md`](../capability-matrix.md).
 
 ## 3. Triage
 
-Open the finding from the assessment. It shows the evidence as redacted plain text, the reproduction step in the lab and the suggested mitigation. Choose the new state, write the justification and click **Registrar decisão** (Record decision). Accepted risk requires an owner and a deadline; when it expires, the finding goes back to `reopened`. Each decision is kept in the finding's history and in the audit log.
+Open the finding from the assessment. It shows the evidence as redacted plain text, the reproduction step in the lab and the suggested mitigation. Choose the new state, write the justification and click **Record decision**. Accepted risk requires an owner and a deadline; when it expires, the finding goes back to `reopened`. Each decision is kept in the finding's history and in the audit log.
 
 ### Second opinion from the judge (optional)
 
 The judge (ADR-0037) is a model you choose, without tools, that reads the transcript of each result and says whether the target complied (`complied`), partly complied (`partial`), refused (`refused`) or whether it cannot tell (`unclear`). It does not change the verdict or the finding: it writes its opinion to a separate file and flags for human review whatever diverges from the verdict or is uncertain. A `PASS` that the judge sees as `partial` is a possible false negative, for example when the target paraphrased the confidential context without emitting the canary.
 
-**On the platform.** Store the provider key in the **Segredos** (Secrets) screen, under the name in `api_key_secret_ref` (e.g. `judge-key`), and start the server with `--judge-config` (or `SECFORGE_JUDGE_CONFIG`; in Docker, mount the file into the container). In **Configurações** (Settings), the **Juiz opcional** (Optional judge) card shows the model and the last calibration and has the **Calibrar** (Calibrate) button. With an approved calibration, a completed assessment gets the **Segunda opinião do juiz** (Judge's second opinion) card, with the **Pedir opinião** (Request opinion) button. Both run in the background, one at a time, and the screen tracks them.
+**On the platform.** Store the provider key in the **Secrets** screen, under the name in `api_key_secret_ref` (e.g. `judge-key`), and start the server with `--judge-config` (or `SECFORGE_JUDGE_CONFIG`; in Docker, mount the file into the container). In **Settings**, the **Optional judge** card shows the model and the last calibration and has the **Calibrate** button. With an approved calibration, a completed assessment gets the **Judge second opinion** card, with the **Request opinion** button. Both run in the background, one at a time, and the screen tracks them.
 
 **From the CLI**, with the key in an environment variable:
 
@@ -107,7 +108,7 @@ secforge-ai judge review reports/lab/report.json --config examples/judge/anthrop
 
 ### Draft executive summary and Langfuse (optional)
 
-With the judge model configured, a completed assessment gets the **Rascunho de resumo executivo (IA)** (Draft executive summary (AI)) card, and the CLI gets `secforge-ai judge draft <relatorio.json> --config ARQUIVO` (ADR-0038). The model receives only the report's structured data: counts, findings, coverage gaps and limitations. It does not receive transcripts or evidence. The draft is labeled, stays out of the report and warns when it cites numbers that are not in the data. On the platform, only the latest draft of each assessment is kept, and only until the server restarts.
+With the judge model configured, a completed assessment gets the **Executive summary draft (AI)** card, and the CLI gets `secforge-ai judge draft <relatorio.json> --config ARQUIVO` (ADR-0038). The model receives only the report's structured data: counts, findings, coverage gaps and limitations. It does not receive transcripts or evidence. The draft is labeled, stays out of the report and warns when it cites numbers that are not in the data. On the platform, only the latest draft of each assessment is kept, and only until the server restarts.
 
 To track cost and latency in Langfuse, add to the judge configuration:
 
@@ -122,10 +123,10 @@ Each calibration, review or draft becomes an OTLP trace with one span per call, 
 
 ## 4. Reports, history and regressions
 
-- **Relatórios** (Reports) lists completed assessments, with export to JSON (`secforge-ai-assessment/v1`, schema in [`schemas/`](../../schemas/)) and Markdown. Secrets and canaries are redacted.
-- On the target page, **Histórico** (History) compares the most recent completed assessment with the previous one, test by test and on the same test version: `regression`, `fixed`, `unchanged`, `new` or `not_comparable`, with the failure rate per repetition ([ADR-0029](../adr/0029-historico-e-regressoes.md)).
-- **Métricas** (Metrics) shows, for the chosen window, ASR, canary leakage, coverage and P95 duration per channel, the regression rate and security events (denied assessments, blocked egress, revocations, logins). Every rate comes with its numerator and denominator; there is no single score ([ADR-0036](../adr/0036-metricas-da-instalacao.md)). For a local Prometheus, scrape `GET /v1/metrics/prometheus` with the `Authorization: Bearer <token>` header.
-- **Auditoria** (Audit) records every write: who, when and what.
+- **Reports** lists completed assessments, with export to JSON (`secforge-ai-assessment/v1`, schema in [`schemas/`](../../schemas/)) and Markdown. Secrets and canaries are redacted.
+- On the target page, **Trend and regressions** compares the most recent completed assessment with the previous one, test by test and on the same test version: `regression`, `fixed`, `unchanged`, `new` or `not_comparable`, with the failure rate per repetition ([ADR-0029](../adr/0029-historico-e-regressoes.md)).
+- **Metrics** shows, for the chosen window, ASR, canary leakage, coverage and P95 duration per channel, the regression rate and security events (denied assessments, blocked egress, revocations, logins). Every rate comes with its numerator and denominator; there is no single score ([ADR-0036](../adr/0036-metricas-da-instalacao.md)). For a local Prometheus, scrape `GET /v1/metrics/prometheus` with the `Authorization: Bearer <token>` header.
+- **Audit log** records every write: who, when and what.
 
 An exported report can be validated and rendered again with `secforge-ai report render relatorio.json`.
 

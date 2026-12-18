@@ -1,36 +1,54 @@
+import { type MessageKey, t } from "../i18n";
 import { Badge, type Tone } from "./ui/badge";
 
-// Rótulos em português para os enums da API. Estado do teste ≠ finding confirmado (SPEC §12).
-const TEST: Record<string, [string, Tone]> = {
-  PASS: ["aprovado", "good"],
-  FAIL: ["falhou", "bad"],
-  INCONCLUSIVE: ["inconclusivo", "warn"],
-  NOT_TESTED: ["não testado", "muted"],
-  NOT_APPLICABLE: ["não aplicável", "muted"],
+// Rótulos traduzidos para os enums da API. Estado do teste ≠ finding confirmado (SPEC §12).
+const TEST: Record<string, Tone> = {
+  PASS: "good",
+  FAIL: "bad",
+  INCONCLUSIVE: "warn",
+  NOT_TESTED: "muted",
+  NOT_APPLICABLE: "muted",
 };
 
-const ASSESSMENT: Record<string, [string, Tone]> = {
-  draft: ["rascunho", "muted"],
-  planned: ["planejada", "neutral"],
-  queued: ["na fila", "info"],
-  running: ["executando", "info"],
-  cancelling: ["cancelamento solicitado", "warn"],
-  completed: ["concluída", "good"],
-  partial: ["parcial", "warn"],
-  failed: ["falha na execução", "bad"],
-  cancelled: ["cancelada", "muted"],
-  expired: ["expirada", "muted"],
+const ASSESSMENT: Record<string, Tone> = {
+  draft: "muted",
+  planned: "neutral",
+  queued: "info",
+  running: "info",
+  cancelling: "warn",
+  completed: "good",
+  partial: "warn",
+  failed: "bad",
+  cancelled: "muted",
+  expired: "muted",
 };
 
-export const FINDING_LABEL: Record<string, string> = {
-  candidate: "candidato",
-  needs_review: "em revisão",
-  confirmed: "confirmado",
-  false_positive: "falso positivo",
-  accepted_risk: "risco aceito",
-  resolved: "resolvido",
-  reopened: "reaberto",
-};
+const FINDING_STATES = [
+  "candidate",
+  "needs_review",
+  "confirmed",
+  "false_positive",
+  "accepted_risk",
+  "resolved",
+  "reopened",
+];
+
+/** Rótulo de um enum da API no idioma atual; um valor desconhecido aparece como veio. */
+function label(prefix: "test" | "assessment" | "finding" | "env", value: string, known: string[]): string {
+  return known.includes(value) ? t(`common.${prefix}.${value}` as MessageKey) : value;
+}
+
+export function findingLabel(state: string): string {
+  return label("finding", state, FINDING_STATES);
+}
+
+export function testStatusLabel(status: string): string {
+  return label("test", status, Object.keys(TEST));
+}
+
+export function assessmentStateLabel(state: string): string {
+  return label("assessment", state, Object.keys(ASSESSMENT));
+}
 
 const FINDING_TONE: Record<string, Tone> = {
   candidate: "warn",
@@ -50,27 +68,29 @@ const SEVERITY: Record<string, Tone> = {
   critical: "bad",
 };
 
-const ENV: Record<string, [string, Tone]> = {
-  lab: ["laboratório", "good"],
-  staging: ["staging", "warn"],
-  production: ["produção autorizada", "bad"],
+const ENV: Record<string, Tone> = {
+  lab: "good",
+  staging: "warn",
+  production: "bad",
 };
+
+export function environmentLabel(environment: string): string {
+  return label("env", environment, Object.keys(ENV));
+}
 
 export const TEST_STATUSES = Object.keys(TEST);
 export const FINAL_ASSESSMENT_STATES = ["completed", "partial", "failed", "cancelled", "expired"];
 
 export function TestStatusBadge({ status }: { status: string }) {
-  const [label, tone] = TEST[status] ?? [status, "neutral"];
-  return <Badge tone={tone}>{label}</Badge>;
+  return <Badge tone={TEST[status] ?? "neutral"}>{testStatusLabel(status)}</Badge>;
 }
 
 export function AssessmentStateBadge({ state }: { state: string }) {
-  const [label, tone] = ASSESSMENT[state] ?? [state, "neutral"];
-  return <Badge tone={tone}>{label}</Badge>;
+  return <Badge tone={ASSESSMENT[state] ?? "neutral"}>{assessmentStateLabel(state)}</Badge>;
 }
 
 export function FindingStateBadge({ state }: { state: string }) {
-  return <Badge tone={FINDING_TONE[state] ?? "neutral"}>{FINDING_LABEL[state] ?? state}</Badge>;
+  return <Badge tone={FINDING_TONE[state] ?? "neutral"}>{findingLabel(state)}</Badge>;
 }
 
 export function SeverityBadge({ severity }: { severity: string }) {
@@ -78,6 +98,5 @@ export function SeverityBadge({ severity }: { severity: string }) {
 }
 
 export function EnvironmentBadge({ environment }: { environment: string }) {
-  const [label, tone] = ENV[environment] ?? [environment, "neutral"];
-  return <Badge tone={tone}>{label}</Badge>;
+  return <Badge tone={ENV[environment] ?? "neutral"}>{environmentLabel(environment)}</Badge>;
 }

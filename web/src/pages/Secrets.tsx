@@ -7,6 +7,7 @@ import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Card, CardHeader } from "../components/ui/card";
 import { ErrorText, Field, Input } from "../components/ui/field";
+import { t } from "../i18n";
 import { formatDate } from "../lib/format";
 import { href } from "../lib/router";
 
@@ -53,16 +54,16 @@ export function SecretsPage() {
   return (
     <>
       <PageTitle
-        kicker="Cifrados com AES-256-GCM; o valor nunca volta para a tela"
-        title="Segredos"
+        kicker={t("admin.secrets.kicker")}
+        title={t("admin.secrets.title")}
       />
       <Card>
         <CardHeader
-          title="Cadastrar ou trocar valor"
-          description="Credenciais de alvos e canaries plantados. Referencie pelo nome no cadastro do alvo."
+          title={t("admin.secrets.form.title")}
+          description={t("admin.secrets.form.description")}
         />
         <form onSubmit={submit} className="grid gap-3 md:grid-cols-3" autoComplete="off">
-          <Field label="Nome" hint="Letras, números, ponto, hífen, sublinhado e dois-pontos.">
+          <Field label={t("admin.secrets.form.name")} hint={t("admin.secrets.form.nameHint")}>
             {(fid) => (
               <Input
                 id={fid}
@@ -74,12 +75,15 @@ export function SecretsPage() {
               />
             )}
           </Field>
-          <Field label="Descrição (opcional)">
+          <Field label={t("admin.secrets.form.description_")}>
             {(fid) => (
               <Input id={fid} maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} />
             )}
           </Field>
-          <Field label="Valor" hint={existing ? "Já existe: o valor atual será substituído." : "Não é exibido depois."}>
+          <Field
+            label={t("admin.secrets.form.value")}
+            hint={existing ? t("admin.secrets.form.valueHintExisting") : t("admin.secrets.form.valueHintNew")}
+          >
             {(fid) => (
               <Input
                 id={fid}
@@ -95,51 +99,51 @@ export function SecretsPage() {
           <div className="md:col-span-3">
             <ErrorText error={save.error} />
             <Button type="submit" className="mt-2" disabled={save.isPending}>
-              {existing ? "Trocar valor" : "Cadastrar segredo"}
+              {existing ? t("admin.secrets.form.replace") : t("admin.secrets.form.create")}
             </Button>
           </div>
         </form>
       </Card>
       <Card>
         <CardHeader
-          title="Cadastrados"
-          description="Um segredo em uso por algum alvo não pode ser apagado; troque o valor se precisar."
+          title={t("admin.secrets.list.title")}
+          description={t("admin.secrets.list.description")}
         />
         <ErrorText error={secrets.error ?? remove.error} />
         {secrets.data && secrets.data.length === 0 ? (
-          <p className="text-sm text-zinc-400">Nenhum segredo cadastrado.</p>
+          <p className="text-sm text-zinc-400">{t("admin.secrets.list.empty")}</p>
         ) : null}
         <ul className="divide-y divide-zinc-800 text-sm" data-testid="secrets">
           {secrets.data?.map((s) => (
             <li key={s.ref} className="flex flex-wrap items-center gap-3 py-2">
               <span className="font-mono text-zinc-100">{s.ref}</span>
               <span className="text-zinc-400">{s.description}</span>
-              <span className="text-xs text-zinc-500">atualizado {formatDate(s.updated_at)}</span>
+              <span className="text-xs text-zinc-500">{t("admin.secrets.list.updated", { date: formatDate(s.updated_at) })}</span>
               <span className="ml-auto flex flex-wrap items-center gap-2">
                 {(s.used_by ?? []).length > 0 ? (
-                  (s.used_by ?? []).map((t) => (
-                    <a key={t} href={href("targets", t)}>
-                      <Badge tone="neutral">{t}</Badge>
+                  (s.used_by ?? []).map((targetId) => (
+                    <a key={targetId} href={href("targets", targetId)}>
+                      <Badge tone="neutral">{targetId}</Badge>
                     </a>
                   ))
                 ) : (
-                  <Badge tone="warn">sem uso</Badge>
+                  <Badge tone="warn">{t("admin.secrets.list.unused")}</Badge>
                 )}
                 <Button variant="ghost" onClick={() => setRef(s.ref)}>
-                  Trocar valor
+                  {t("admin.secrets.list.replace")}
                 </Button>
                 {confirming === s.ref ? (
                   <Button variant="danger" disabled={remove.isPending} onClick={() => remove.mutate(s.ref)}>
-                    Confirmar exclusão
+                    {t("admin.secrets.list.confirmDelete")}
                   </Button>
                 ) : (
                   <Button
                     variant="secondary"
                     disabled={(s.used_by ?? []).length > 0}
-                    title={(s.used_by ?? []).length > 0 ? "Em uso por alvos" : undefined}
+                    title={(s.used_by ?? []).length > 0 ? t("admin.secrets.list.inUse") : undefined}
                     onClick={() => setConfirming(s.ref)}
                   >
-                    Apagar
+                    {t("admin.secrets.list.delete")}
                   </Button>
                 )}
               </span>
