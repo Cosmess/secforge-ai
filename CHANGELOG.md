@@ -4,6 +4,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+## [0.2.0] - 2026-12-18
+
+Internacionalização (documentação, interface, CLI e erros da API em inglês, chinês simplificado e russo), correções da auditoria de segurança de dezembro de 2026 e teste integrado com a API da Anthropic.
+
 ### Adicionado (CLI e API em vários idiomas)
 
 - A ajuda e a saída da CLI, o `doctor` e as mensagens de erro da API estão em português, inglês, chinês simplificado e russo (ADR-0041).
@@ -342,5 +346,6 @@ Primeira release. Plataforma local de avaliação de segurança de aplicações 
 - CI com lint, tipos, testes em Python 3.12 e 3.14, auditoria de dependências e varredura de segredos; Dependabot.
 - Documentação inicial: especificação, arquitetura, threat model, ADRs 0001 a 0011.
 
-[Não lançado]: https://github.com/Cosmess/secforge-ai/compare/v0.1.0...HEAD
+[Não lançado]: https://github.com/Cosmess/secforge-ai/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Cosmess/secforge-ai/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Cosmess/secforge-ai/releases/tag/v0.1.0
