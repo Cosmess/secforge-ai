@@ -119,6 +119,11 @@ CHANNEL_LIMITATIONS = {
     LabChannel.MODEL_OLLAMA: _MODEL_LIMITATION,
     LabChannel.MODEL_ANTHROPIC: _MODEL_LIMITATION,
 }
+HARDENED_BROWSER_NOTE = (
+    "Chromium no sidecar do modo endurecido (ADR-0033): rede interna sem rota para fora, "
+    "sandbox e opções de lançamento fixados pelo sidecar, tráfego só pelo egress proxy da "
+    "aplicação com credencial por sessão."
+)
 NO_SANDBOX_LIMITATION = (
     "Chromium executado sem sandbox (--no-browser-sandbox): o isolamento do navegador "
     "dependia apenas do container e do egress proxy."
@@ -563,9 +568,14 @@ async def run_lab_async(
     else:
         verdicts = await _run_inprocess(catalog, lab_tests, chat, started, run_id, na, check)
 
-    sandbox_note = (
-        (NO_SANDBOX_LIMITATION,) if channel is LabChannel.BROWSER and not browser_sandbox else ()
-    )
+    sandbox_note: tuple[str, ...] = ()
+    if channel is LabChannel.BROWSER:
+        from secforge.adapters.browser.sidecar import BrowserRuntime  # noqa: PLC0415
+
+        if BrowserRuntime.from_env().remote:
+            sandbox_note = (HARDENED_BROWSER_NOTE,)
+        elif not browser_sandbox:
+            sandbox_note = (NO_SANDBOX_LIMITATION,)
     if channel is LabChannel.BROWSER and browser_profile is not None:
         sandbox_note = (
             *sandbox_note,

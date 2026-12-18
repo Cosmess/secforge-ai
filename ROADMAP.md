@@ -68,7 +68,7 @@ Prioridade inicial: **M0, M1 e M2** (CLI, chat local e relatório) antes da UI c
 
 ## M7 — Hardening
 
-- [ ] Modo endurecido: browser em sidecar com egress proxy
+- [x] Modo endurecido: browser em sidecar com egress proxy (ADR-0033)
 - [ ] Navegador interativo com login e MFA manuais
 - [ ] Métricas e revisão de segurança dos controles de isolamento e egress
 

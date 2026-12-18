@@ -26,6 +26,25 @@ docker run -d --name secforge --init --read-only \
 
 O perfil seccomp é o que permite ao Chromium usar o próprio sandbox ([ADR-0014](adr/0014-chromium-em-container.md)). Sem ele, avaliações pelo canal browser falham de propósito.
 
+## Modo endurecido (browser em sidecar)
+
+Recomendado para alvos reais pelo canal browser ([ADR-0033](adr/0033-browser-em-sidecar.md)). O Chromium roda no serviço `browser`, numa rede interna sem rota para fora, e só alcança o egress proxy da aplicação, com credencial por sessão:
+
+```bash
+docker compose -f compose.hardened.yaml up -d --build
+docker compose -f compose.hardened.yaml ps                       # os dois serviços "healthy"
+docker compose -f compose.hardened.yaml exec secforge secforge-ai token rotate
+```
+
+| Serviço | Redes | O que roda |
+|---|---|---|
+| `secforge` | `egress` e `browser` | API, UI, fila, SQLite e egress proxy; seccomp padrão do Docker, sem Chromium |
+| `browser` | só `browser` (interna) | `secforge-ai browser-server`: Chromium headless com sandbox e o perfil seccomp do ADR-0014; sem porta publicada e sem volume de dados |
+
+A tela **Configurações** mostra "Onde roda o Chromium: sidecar (modo endurecido)", e cada relatório do canal browser registra isso. Se o sidecar parar, as avaliações pelo navegador falham com uma mensagem clara; elas nunca caem para um Chromium local. O `scripts/smoke_hardened.sh` confere tudo isso, e o CI o roda nas duas arquiteturas.
+
+Os mesmos comandos de token, backup e restauração valem trocando `docker compose` por `docker compose -f compose.hardened.yaml`. O volume de dados tem o mesmo nome nos dois arquivos, então dá para alternar entre os modos sem perder dados (pare um antes de subir o outro).
+
 ## Alvos reais (opt-in)
 
 Por padrão, a instalação só avalia o laboratório. Para liberar staging ou produção autorizada, passe a variável ao subir (o `compose.yaml` a repassa ao container; no `docker run`, use `-e`):
@@ -144,6 +163,7 @@ O `serve` migra o banco ao iniciar. Faça um backup antes de atualizar: as migra
 | `421 Misdirected Request` | Acesso por um nome que não é `127.0.0.1` nem `localhost` |
 | `401` em tudo | Token ausente ou revogado; gere outro com `token rotate` |
 | Avaliação browser falha com "não iniciou com sandbox" | Contêiner sem o perfil seccomp `deploy/seccomp/chromium.json` |
+| Avaliação browser falha com "o browser do modo endurecido não respondeu" | Serviço `browser` do `compose.hardened.yaml` parado ou `unhealthy` |
 | `chave de segredos não encontrada` | Volume sem `secret.key` mas com segredos no banco; restaure a chave do backup |
 | Restauração diz "não está vazio" | O destino já tem dados; use um volume novo |
 | Contêiner `unhealthy` | Veja `docker compose logs secforge` |

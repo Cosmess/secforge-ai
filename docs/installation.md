@@ -36,6 +36,15 @@ docker compose exec secforge secforge-ai token rotate                     # most
 
 O clone serve para trazer o `compose.yaml` e o perfil `deploy/seccomp/chromium.json`. Sem o perfil, as avaliações pelo canal browser falham de propósito, em vez de rodar o navegador sem sandbox ([ADR-0014](adr/0014-chromium-em-container.md)).
 
+**Modo endurecido.** Para alvos reais pelo canal browser, suba o `compose.hardened.yaml`. Nele, o Chromium roda num contêiner separado, sem rota para fora ([ADR-0033](adr/0033-browser-em-sidecar.md)):
+
+```bash
+SECFORGE_IMAGE=ghcr.io/cosmess/secforge-ai:$VERSION docker compose -f compose.hardened.yaml up -d
+docker compose -f compose.hardened.yaml exec secforge secforge-ai token rotate
+```
+
+Detalhes em [`operations.md`](operations.md#modo-endurecido-browser-em-sidecar).
+
 ## 2. Imagem construída localmente
 
 ```bash
@@ -82,7 +91,7 @@ O passo a passo completo, inclusive com alvos reais, está em [`usage.md`](usage
 | Saúde do contêiner | `docker compose ps` | `healthy` |
 | Diagnóstico | `docker compose exec secforge secforge-ai doctor` | todas as linhas `[OK]` |
 | Laboratório pela CLI | `docker compose run --rm secforge lab run --channel browser --mode vulnerable` | sai com `4` (há FAIL, como esperado) |
-| Opções da instalação | tela **Configurações** ou `GET /v1/settings` | ambientes abertos, diretório de dados, sandbox |
+| Opções da instalação | tela **Configurações** ou `GET /v1/settings` | ambientes abertos, diretório de dados, sandbox, onde roda o Chromium |
 
 ## Desinstalar
 

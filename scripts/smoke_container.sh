@@ -55,6 +55,10 @@ step "Plataforma no Docker (saúde, token, UI, avaliação, backup e restauraç�
 SECFORGE_IMAGE="$IMAGE" scripts/smoke_platform.sh
 done_step
 
+step "Modo endurecido (browser em sidecar, rede interna, avaliação pela CLI e pela API)"
+SECFORGE_IMAGE="$IMAGE" scripts/smoke_hardened.sh
+done_step
+
 step "Sem o perfil seccomp, falha fechada (sem fallback para --no-sandbox)"
 set +e
 out=$(docker run --rm --init --cap-drop ALL --security-opt no-new-privileges \

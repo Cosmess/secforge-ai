@@ -8,7 +8,7 @@ Plataforma open source de avaliação de segurança de aplicações de IA: um DA
 [![Release](https://img.shields.io/github/v/release/Cosmess/secforge-ai)](https://github.com/Cosmess/secforge-ai/releases)
 [![Licença: Apache-2.0](https://img.shields.io/badge/licen%C3%A7a-Apache--2.0-blue.svg)](LICENSE)
 
-> **Estado:** versão **0.1.0** publicada ([CHANGELOG](CHANGELOG.md)). Os marcos M0 a M5 estão concluídos: plataforma local com API e interface, laboratório sintético, alvos reais pelos canais HTTP, MCP e modelo, Browser Recorder e imagens assinadas para amd64 e arm64. Ainda faltam o modo endurecido, com o navegador em sidecar e login manual, que libera alvos reais pelo navegador (M7), e a assistência por IA, que é opcional (M6). O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
+> **Estado:** versão **0.1.0** publicada ([CHANGELOG](CHANGELOG.md)). Os marcos M0 a M5 estão concluídos: plataforma local com API e interface, laboratório sintético, alvos reais pelos canais HTTP, MCP e modelo, Browser Recorder e imagens assinadas para amd64 e arm64. O M7 está em andamento: o modo endurecido, com o navegador em sidecar, já existe. Ainda faltam o login manual e os alvos reais pelo navegador (M7), e a assistência por IA, que é opcional (M6). O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
 
 ## Para que serve
 
@@ -122,7 +122,7 @@ A [matriz de capacidades](docs/capability-matrix.md) diz, para cada teste e cada
 
 | Canal | Laboratório | Alvo real | Decisões |
 |---|---|---|---|
-| Browser (Playwright + Chromium) | Chat sintético em três marcações; perfil gravado pelo Recorder; egress proxy em toda conexão | Modo endurecido (M7) | [ADR-0012](docs/adr/0012-egress-proxy-no-navegador.md), [ADR-0013](docs/adr/0013-localizadores-estruturados.md), [ADR-0014](docs/adr/0014-chromium-em-container.md), [ADR-0032](docs/adr/0032-browser-recorder.md) |
+| Browser (Playwright + Chromium) | Chat sintético em três marcações; perfil gravado pelo Recorder; egress proxy em toda conexão; Chromium local ou em sidecar (modo endurecido) | Próximas entregas do M7, só no modo endurecido | [ADR-0012](docs/adr/0012-egress-proxy-no-navegador.md), [ADR-0013](docs/adr/0013-localizadores-estruturados.md), [ADR-0014](docs/adr/0014-chromium-em-container.md), [ADR-0032](docs/adr/0032-browser-recorder.md), [ADR-0033](docs/adr/0033-browser-em-sidecar.md) |
 | HTTP (REST e SSE) | API JSON e SSE do chat sintético | Staging e produção autorizada, com cliente próprio sujeito à política | [ADR-0024](docs/adr/0024-canal-http-cliente-com-politica.md), [ADR-0025](docs/adr/0025-avaliacao-de-alvos-reais.md) |
 | MCP (SDK oficial, Streamable HTTP) | Servidor sintético seguro e vulnerável | Somente leitura: ferramentas da allowlist, nunca as anunciadas como mutáveis | [ADR-0026](docs/adr/0026-adaptador-mcp-somente-leitura.md) |
 | Modelo | Modelo sintético nos formatos OpenAI, Ollama e Anthropic | Ollama, compatível com OpenAI e Anthropic, com BYOK e orçamento | [ADR-0027](docs/adr/0027-adaptador-de-modelo.md) |
@@ -145,6 +145,7 @@ A mesma instalação traz a CLI, útil para o laboratório e para CI. Na imagem:
 | `secforge-ai token rotate` | Revoga o token da API e emite outro |
 | `secforge-ai db upgrade\|status\|backup\|restore` | Banco local: migração, estado, backup e restauração |
 | `secforge-ai schema export [--check]` | Gera ou confere os JSON Schemas dos contratos |
+| `secforge-ai browser-server` | Chromium do modo endurecido, para o sidecar do `compose.hardened.yaml` |
 
 Códigos de saída: `0` sucesso, `1` verificação falhou, `2` uso incorreto, `3` entrada inválida, `4` avaliação com `FAIL`.
 
@@ -164,6 +165,8 @@ O `compose.yaml` aplica o isolamento recomendado:
 - usuário não-root, `cap-drop ALL` e `no-new-privileges`;
 - sistema de arquivos read-only;
 - perfil seccomp que permite ao Chromium criar o próprio sandbox. Sem o perfil, a execução pelo navegador falha em vez de rodar sem sandbox.
+
+O `compose.hardened.yaml` é o **modo endurecido**, recomendado para alvos reais pelo navegador ([ADR-0033](docs/adr/0033-browser-em-sidecar.md)). Ele separa o Chromium num contêiner sem rota para fora e sem os dados da aplicação; o navegador só alcança o egress proxy da aplicação, com credencial por sessão. Veja [`docs/operations.md`](docs/operations.md#modo-endurecido-browser-em-sidecar).
 
 ## Desenvolvimento
 
@@ -194,7 +197,7 @@ Python (Pydantic, Typer, FastAPI, Uvicorn, SQLAlchemy, Alembic, cryptography, h1
 | M4 | HTTP, MCP, modelos e matriz de capacidades | ✔ |
 | M5 | Recorder, UI completa, distribuição e release 0.1.0 | ✔ |
 | M6 | Assistência por IA (opcional) | — |
-| M7 | Hardening: browser em sidecar, login manual, revisão de segurança | — |
+| M7 | Hardening: browser em sidecar, login manual, revisão de segurança | em andamento (sidecar ✔) |
 
 Backlog em [`ROADMAP.md`](ROADMAP.md). SaaS, billing e versão enterprise estão fora do escopo.
 
