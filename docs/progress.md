@@ -113,6 +113,16 @@ Pendências conhecidas:
 
 ## Registro
 
+### 2026-12-18 — README atualizado
+
+README reescrito a pedido do usuário, porque descrevia o projeto como em fase inicial e organizava o conteúdo por marco:
+- estado da 0.1.0 e o que falta (M6 opcional e M7);
+- tabela "o que você quer avaliar e como, hoje", deixando claro que o canal browser é só laboratório até o M7;
+- início rápido com a imagem publicada e `cosign verify`;
+- catálogo, telas, proteções, canais, CLI, distribuição e roadmap com estado.
+
+Os exemplos `curl` de alvos reais (HTTP, MCP e modelo) foram para `docs/usage.md`, seção "Exemplos pela API". Links do README e do guia conferidos por script: nenhum arquivo ausente e nenhuma âncora antiga referenciada.
+
 ### 2026-12-18 — M5e: Browser Recorder com aprovação do operador
 
 Entregue (ADR-0032):

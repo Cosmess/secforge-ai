@@ -21,6 +21,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 - Avaliações browser do laboratório usam o perfil aprovado do alvo. O hash do perfil (`browser_profile_sha256`) entra no plano: aprovar outra versão exige revisar o plano, e uma avaliação na fila falha sem executar se o perfil mudar.
 - O cadastro de alvo não aceita `browser_profile`: o perfil só entra pela aprovação no Recorder.
+- README reescrito para o estado atual: início rápido com a imagem publicada, o que dá para avaliar por canal, catálogo, telas, CLI e roadmap com estado. Os exemplos `curl` de alvos reais foram para `docs/usage.md` (seção "Exemplos pela API").
 
 ## [0.1.0] - 2026-12-18
 
