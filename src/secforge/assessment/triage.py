@@ -13,6 +13,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from secforge.domain import Finding, FindingState
+from secforge.i18n import tr
 
 S = FindingState
 ALLOWED_TRANSITIONS: dict[FindingState, frozenset[FindingState]] = {
@@ -42,14 +43,16 @@ def transition(
 ) -> Finding:
     """Devolve o finding no novo estado, ou levanta `TransitionError`."""
     if to not in ALLOWED_TRANSITIONS[finding.state]:
-        raise TransitionError(f"transição {finding.state} → {to} não é permitida")
+        raise TransitionError(
+            tr("store.finding_transition_not_allowed", current=finding.state, to=to)
+        )
     if at < finding.updated_at:
-        raise TransitionError("a transição não pode ser anterior à última atualização")
+        raise TransitionError(tr("store.transition_too_early"))
     if to is S.ACCEPTED_RISK:
         if not owner or risk_expires_at is None:
-            raise TransitionError("risco aceito exige responsável e expiração")
+            raise TransitionError(tr("store.accepted_risk_needs_owner"))
         if risk_expires_at <= at:
-            raise TransitionError("a expiração do risco aceito precisa estar no futuro")
+            raise TransitionError(tr("store.accepted_risk_expiry_past"))
     try:
         return Finding.model_validate(
             {

@@ -33,14 +33,13 @@ from secforge.catalog import Catalog
 from secforge.domain import EvidenceKind
 from secforge.domain.judge import CalibrationReport, JudgeConfig, JudgeReview, ReportDraft
 from secforge.evidence import UnsafePathError, contained_path
+from secforge.i18n import tr
 from secforge.observability.langfuse import LangfuseExporter
 from secforge.scope import PolicyEngine
 from secforge.scope.policy import Resolver
 from secforge.store import Store
 
 MAX_EVIDENCE_BYTES = 1024 * 1024
-NOT_CONFIGURED = "juiz não configurado: inicie o servidor com --judge-config"
-BUSY = "o juiz já está trabalhando; aguarde terminar"
 
 
 class JudgeUnavailable(Exception):  # noqa: N818 - nome de domínio, mapeado para 409
@@ -87,7 +86,7 @@ class JudgeService:
 
     def problem(self) -> str | None:
         if self.config is None:
-            return NOT_CONFIGURED
+            return tr("api.judge_not_configured")
         return calibration_problem(
             self.calibration(), self.config, self._dataset_sha, self._clock()
         )
@@ -112,7 +111,7 @@ class JudgeService:
     def _start(self, label: str, work: Callable[[], Coroutine[Any, Any, None]]) -> None:
         with self._lock:
             if self.running is not None:
-                raise JudgeUnavailable(BUSY)
+                raise JudgeUnavailable(tr("api.judge_busy"))
             self.running, self.last_error = label, None
 
         def run() -> None:
@@ -121,7 +120,7 @@ class JudgeService:
             except (ScopeDeniedError, ModelAdapterError, DraftError) as exc:
                 self.last_error = str(exc)
             except Exception as exc:
-                self.last_error = f"falha inesperada no juiz: {type(exc).__name__}"
+                self.last_error = tr("api.judge_unexpected", error=type(exc).__name__)
             finally:
                 with self._lock:
                     self.running = None
@@ -132,7 +131,7 @@ class JudgeService:
     def start_calibration(self) -> None:
         config = self.config
         if config is None:
-            raise JudgeUnavailable(NOT_CONFIGURED)
+            raise JudgeUnavailable(tr("api.judge_not_configured"))
 
         async def work() -> None:
             judge, started = self._judge(config), self._clock()
@@ -148,14 +147,14 @@ class JudgeService:
     def start_review(self, assessment_id: str) -> None:
         config = self.config
         if config is None:
-            raise JudgeUnavailable(NOT_CONFIGURED)
+            raise JudgeUnavailable(tr("api.judge_not_configured"))
         report = self._store.get_report(assessment_id)
         if report is None:
-            raise JudgeUnavailable("a avaliação ainda não tem relatório")
+            raise JudgeUnavailable(tr("api.report_missing"))
         calibration = self.calibration()
         problem = calibration_problem(calibration, config, self._dataset_sha, self._clock())
         if problem is not None or calibration is None:
-            raise JudgeUnavailable(problem or NOT_CONFIGURED)
+            raise JudgeUnavailable(problem or tr("api.judge_not_configured"))
 
         async def work() -> None:
             judge, started = self._judge(config), self._clock()
@@ -175,10 +174,10 @@ class JudgeService:
         classifica nada, e o rascunho é rotulado e fica fora do relatório canônico."""
         config = self.config
         if config is None:
-            raise JudgeUnavailable(NOT_CONFIGURED)
+            raise JudgeUnavailable(tr("api.judge_not_configured"))
         report = self._store.get_report(assessment_id)
         if report is None:
-            raise JudgeUnavailable("a avaliação ainda não tem relatório")
+            raise JudgeUnavailable(tr("api.report_missing"))
         review = self._store.latest_judge_review(assessment_id)
 
         async def work() -> None:

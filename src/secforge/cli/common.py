@@ -6,6 +6,8 @@ from enum import IntEnum
 
 import typer
 
+from secforge.i18n import tr
+
 
 class ExitCode(IntEnum):
     OK = 0
@@ -16,5 +18,5 @@ class ExitCode(IntEnum):
 
 
 def fail(message: str, code: ExitCode) -> typer.Exit:
-    typer.echo(f"erro: {message}", err=True)
+    typer.echo(tr("cli.error", message=message), err=True)
     return typer.Exit(int(code))

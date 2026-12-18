@@ -33,6 +33,7 @@ from secforge.api.progress import ProgressBus
 
 if TYPE_CHECKING:
     from secforge.adapters.browser.login import LoginFrame, LoginSessions
+from secforge.api.locale import LocaleMiddleware
 from secforge.api.schemas import (
     ApproveBrowserProfile,
     CatalogFramework,
@@ -83,7 +84,6 @@ from secforge.assessment.metrics import InstallationMetrics, build_metrics, prom
 from secforge.assessment.target_runner import (
     AUTHENTICATED_LIMITATION,
     BROWSER_TARGET_LIMITATIONS,
-    HARDENED_REQUIRED,
     MODEL_LIMITATIONS,
     NO_CANARY_LIMITATION,
     NO_MODEL_CANARY_LIMITATION,
@@ -115,6 +115,7 @@ from secforge.domain.profile import BrowserProfile
 from secforge.domain.recorder import Calibration, PageSnapshot, profile_digest
 from secforge.evidence import UnsafePathError
 from secforge.evidence.storage import contained_path
+from secforge.i18n import tr
 from secforge.lab.runner import CHANNEL_LIMITATIONS, LabChannel, lab_suite
 from secforge.reports import render_markdown
 from secforge.scope import PolicyConfig, PolicyEngine, Resolver
@@ -180,7 +181,7 @@ def _validation_message(exc: ValidationError) -> str:
 def _unknown_tests(catalog: Catalog, not_applicable: dict[str, str]) -> None:
     unknown = sorted(set(not_applicable) - {tc.id for tc in catalog.testcases})
     if unknown:
-        raise HTTPException(422, f"testcases inexistentes em not_applicable: {unknown}")
+        raise HTTPException(422, tr("api.unknown_tests", unknown=str(unknown)))
 
 
 def _digest(plan: LabPlan | TargetPlan) -> str:
@@ -218,28 +219,23 @@ def _target_preview(
     if not ctx.engine.environment_allowed(env):
         raise HTTPException(
             403,
-            f"o ambiente '{env}' não está habilitado nesta instalação; "
-            f"inicie o servidor com --allow-environment {env}",
+            tr("api.environment_disabled", env=env),
         )
     if target.channel is Channel.BROWSER:
         _require_hardened()
         if target.browser_profile is None:
-            raise HTTPException(
-                422, "o alvo não tem perfil de browser aprovado; grave e aprove um no Recorder"
-            )
+            raise HTTPException(422, tr("api.browser_profile_missing"))
     url = _profile_url(target)
     if url is None:
-        raise HTTPException(
-            422, "o alvo não tem perfil (http_profile, mcp_profile ou model_profile)"
-        )
+        raise HTTPException(422, tr("api.profile_missing"))
     if approval_id is None:
-        raise HTTPException(422, f"alvo em {env} exige uma autorização de escopo (approval_id)")
+        raise HTTPException(422, tr("api.approval_required", env=env))
     approval = ctx.store.get_scope_approval(approval_id)
     if approval.target_id != target.id:
-        raise ScopeError("a autorização pertence a outro alvo")
+        raise ScopeError(tr("api.approval_other_target"))
     decision = ctx.engine.check_url(url, approval)
     if not decision.allowed:
-        raise HTTPException(403, f"escopo negado para o perfil: {decision.reason}")
+        raise HTTPException(403, tr("api.scope_denied_profile", reason=decision.reason))
     _unknown_tests(ctx.catalog, plan.not_applicable)
     if target.browser_profile is not None:
         return _browser_preview(ctx, target, target.browser_profile, plan)
@@ -248,7 +244,7 @@ def _target_preview(
     if target.model_profile is not None:
         return _model_preview(ctx, target, target.model_profile, plan)
     if target.http_profile is None:  # inalcançável: a URL veio de um dos perfis
-        raise HTTPException(422, "o alvo não tem perfil HTTP")
+        raise HTTPException(422, tr("api.http_profile_missing"))
     return _http_preview(ctx, target, target.http_profile, plan)
 
 
@@ -259,18 +255,18 @@ def _check_target(ctx: _Context, body: CreateTarget) -> TargetDefinition:
     known = {s.ref for s in ctx.store.list_secrets()}
     missing = sorted(set(body.secret_refs) - known)
     if missing:
-        raise HTTPException(422, f"referências de segredo inexistentes: {missing}")
+        raise HTTPException(422, tr("api.unknown_secret_refs", missing=str(missing)))
     try:
         target = TargetDefinition.model_validate(data)
     except ValidationError as exc:
         raise HTTPException(422, _validation_message(exc)) from exc
     if target.environment is not Environment.LAB:
         if target.channel is Channel.HTTP and target.http_profile is None:
-            raise HTTPException(422, "alvo http fora do laboratório exige http_profile")
+            raise HTTPException(422, tr("api.http_profile_required"))
         if target.channel is Channel.MCP and target.mcp_profile is None:
-            raise HTTPException(422, "alvo mcp fora do laboratório exige mcp_profile")
+            raise HTTPException(422, tr("api.mcp_profile_required"))
         if target.channel is Channel.MODEL and target.model_profile is None:
-            raise HTTPException(422, "alvo model fora do laboratório exige model_profile")
+            raise HTTPException(422, tr("api.model_profile_required"))
     return target
 
 
@@ -286,21 +282,18 @@ def _validate_target(ctx: _Context, raw: dict[str, JsonValue]) -> TargetValidati
     errors: list[str] = []
     warnings: list[str] = []
     if body.project_id not in {p.id for p in ctx.store.list_projects()}:
-        errors.append(f"projeto inexistente: {body.project_id}")
+        errors.append(tr("api.project_not_found", project_id=body.project_id))
     try:
         ctx.store.get_target(target.id)
-        errors.append(f"alvo já existe: {target.id}")
+        errors.append(tr("api.target_exists", target_id=target.id))
     except NotFoundError:
         pass
     env = target.environment
     if not ctx.engine.environment_allowed(env):
-        warnings.append(
-            f"o ambiente '{env}' não está habilitado nesta instalação: o alvo pode ser "
-            f"cadastrado, mas só avaliado com o servidor iniciado com --allow-environment {env}"
-        )
+        warnings.append(tr("api.environment_disabled_warning", env=env))
     preview: PlanPreview | None = None
     if env is not Environment.LAB:
-        warnings.append("cada avaliação ainda exige uma autorização de escopo vigente")
+        warnings.append(tr("api.approval_needed_warning"))
         plan = TargetPlan(kind="target")
         if target.mcp_profile is not None:
             if importlib.util.find_spec("mcp") is not None:
@@ -310,10 +303,7 @@ def _validate_target(ctx: _Context, raw: dict[str, JsonValue]) -> TargetValidati
         elif target.http_profile is not None:
             preview = _http_preview(ctx, target, target.http_profile, plan)
         elif target.channel is Channel.BROWSER:
-            warnings.append(
-                "depois de cadastrar, grave e aprove o perfil da página no Recorder do alvo; "
-                "alvos reais pelo navegador só rodam no modo endurecido (compose.hardened.yaml)"
-            )
+            warnings.append(tr("api.browser_profile_warning"))
     return TargetValidation(
         valid=not errors,
         errors=tuple(errors),
@@ -374,7 +364,7 @@ def _require_hardened() -> None:
     from secforge.adapters.browser.sidecar import BrowserRuntime  # noqa: PLC0415
 
     if not BrowserRuntime.from_env().remote:
-        raise HTTPException(422, HARDENED_REQUIRED)
+        raise HTTPException(422, tr("api.hardened_required"))
 
 
 def _target_tests_preview(
@@ -467,9 +457,7 @@ def _mcp_preview(
 ) -> PlanPreview:
     """Servidor MCP real (ADR-0026): a suíte `MCP-*`, com o motivo de cada teste que não roda."""
     if importlib.util.find_spec("mcp") is None:
-        raise HTTPException(
-            422, "esta instalação não tem o extra 'mcp' (pip install 'secforge-ai[mcp]')"
-        )
+        raise HTTPException(422, tr("api.mcp_extra_missing"))
     from secforge.assessment.mcp_runner import MCP_LIMITATIONS, mcp_tests  # noqa: PLC0415
 
     tests: list[PlannedTest] = []
@@ -490,7 +478,7 @@ def _mcp_preview(
 def _preview(ctx: _Context, target: TargetDefinition, body: PlanPreviewRequest) -> PlanPreview:
     if target.environment is Environment.LAB:
         if not isinstance(body.plan, LabPlan):
-            raise HTTPException(422, "alvos de laboratório usam o plano 'lab'")
+            raise HTTPException(422, tr("api.lab_plan_required"))
         profile = target.browser_profile if body.plan.channel is LabChannel.BROWSER else None
         plan = body.plan.model_copy(
             update={"browser_profile_sha256": profile_digest(profile) if profile else None}
@@ -507,7 +495,7 @@ def _preview(ctx: _Context, target: TargetDefinition, body: PlanPreviewRequest) 
         )
         return preview.model_copy(update={"limitations": (*preview.limitations, note)})
     if not isinstance(body.plan, TargetPlan):
-        raise HTTPException(422, f"alvo em {target.environment} usa o plano 'target'")
+        raise HTTPException(422, tr("api.target_plan_required", env=target.environment))
     return _target_preview(ctx, target, body.plan, body.approval_id)
 
 
@@ -572,6 +560,7 @@ def create_app(
         openapi_url="/v1/openapi.json",
     )
     app.add_middleware(SecurityMiddleware, store=store, allowed_hosts=allowed_hosts)
+    app.add_middleware(LocaleMiddleware)  # a mais externa: vale também para os erros acima
 
     @app.exception_handler(NotFoundError)
     @app.exception_handler(ConflictError)
@@ -916,7 +905,7 @@ def _routes_assessments(app: FastAPI, ctx: _Context) -> None:
         target = store.get_target(body.target_id)
         preview = _preview(ctx, target, body)
         if body.confirm_plan_sha256 != preview.plan_sha256:
-            raise HTTPException(409, "o plano mudou desde a prévia; revise e confirme de novo")
+            raise HTTPException(409, tr("api.plan_changed"))
         at = clock()
         assessment, created = store.create_assessment(
             assessment_id=f"{'lab' if target.environment is Environment.LAB else 'asm'}-"
@@ -997,7 +986,7 @@ def _routes_assessment_outputs(app: FastAPI, ctx: _Context) -> None:
     def get_report(assessment_id: str) -> AssessmentReport:
         report = store.get_report(assessment_id)
         if report is None:
-            raise HTTPException(404, "a avaliação ainda não tem relatório")
+            raise HTTPException(404, tr("api.report_missing"))
         return report
 
     @app.get("/v1/assessments/{assessment_id}/report.md", response_class=PlainTextResponse)
@@ -1092,9 +1081,9 @@ def _routes_evidence(app: FastAPI, ctx: _Context) -> None:
         try:
             path = contained_path(evidence_dir / assessment_id, ref.uri)
         except UnsafePathError as exc:
-            raise HTTPException(404, "evidência indisponível") from exc
+            raise HTTPException(404, tr("api.evidence_unavailable")) from exc
         if not path.is_file():
-            raise HTTPException(404, "arquivo da evidência não encontrado (expirado ou removido)")
+            raise HTTPException(404, tr("api.evidence_file_missing"))
         return PlainTextResponse(
             path.read_text(encoding="utf-8"),
             headers={
@@ -1151,38 +1140,37 @@ def _recorder_target(
 ) -> _RecorderScope:
     target = ctx.store.get_target(target_id)
     if target.channel is not Channel.BROWSER:
-        raise HTTPException(422, "o Recorder só vale para alvos do canal browser")
+        raise HTTPException(422, tr("api.recorder_browser_only"))
     if target.environment is Environment.LAB:
         return _RecorderScope(target)
     env = target.environment
     if not ctx.engine.environment_allowed(env):
         raise HTTPException(
             403,
-            f"o ambiente '{env}' não está habilitado nesta instalação; "
-            f"inicie o servidor com --allow-environment {env}",
+            tr("api.environment_disabled", env=env),
         )
     _require_hardened()
     if approval_id is None:
-        raise HTTPException(422, f"alvo em {env} exige uma autorização de escopo (approval_id)")
+        raise HTTPException(422, tr("api.approval_required", env=env))
     approval = ctx.store.get_scope_approval(approval_id)
     if approval.target_id != target.id:
-        raise ScopeError("a autorização pertence a outro alvo")
+        raise ScopeError(tr("api.approval_other_target"))
     return _RecorderScope(target, approval)
 
 
 def _real_page(ctx: _Context, scope: _RecorderScope, url: str) -> ScopeApproval:
     """A página do alvo real: mesma origem de base_url e permitida pela autorização vigente."""
     if scope.approval is None:  # inalcançável: só chamado para alvos reais
-        raise HTTPException(422, "alvo de laboratório")
+        raise HTTPException(422, tr("api.lab_target"))
     try:
         same = urlsplit(url).scheme and _same_origin(url, scope.target.base_url)
     except ValueError as exc:
-        raise HTTPException(422, f"URL inválida: {exc}") from exc
+        raise HTTPException(422, tr("api.invalid_url", error=str(exc))) from exc
     if not same:
-        raise HTTPException(422, "a página precisa ter a mesma origem que base_url do alvo")
+        raise HTTPException(422, tr("api.same_origin_required"))
     decision = ctx.engine.check_url(url, scope.approval)
     if not decision.allowed:
-        raise HTTPException(403, f"escopo negado: {decision.reason}")
+        raise HTTPException(403, tr("api.scope_denied", reason=decision.reason))
     return scope.approval
 
 
@@ -1214,15 +1202,15 @@ def _recorder_step[T](ctx: _Context, step: Callable[[], T]) -> T:
     from secforge.adapters.base import BrowserSandboxError, ScopeDeniedError  # noqa: PLC0415
 
     if not ctx.recorder.busy.acquire(blocking=False):
-        raise HTTPException(409, "o Recorder já está em uso; tente de novo em instantes")
+        raise HTTPException(409, tr("api.recorder_busy"))
     try:
         return step()
     except ModuleNotFoundError as exc:
-        raise HTTPException(503, "o canal browser não está instalado (extra browser)") from exc
+        raise HTTPException(503, tr("api.browser_not_installed")) from exc
     except BrowserSandboxError as exc:
         raise HTTPException(503, str(exc)) from exc
     except ScopeDeniedError as exc:
-        raise HTTPException(403, f"escopo negado: {exc.reason}") from exc
+        raise HTTPException(403, tr("api.scope_denied", reason=exc.reason)) from exc
     except ValueError as exc:  # inclui RecorderError e URL fora do laboratório
         raise HTTPException(422, str(exc)) from exc
     finally:
@@ -1321,13 +1309,13 @@ def _routes_recorder(app: FastAPI, ctx: _Context) -> None:
     ) -> BrowserProfileVersion:
         """Aprova o perfil calibrado como nova versão do perfil do alvo."""
         if store.get_target(target_id).channel is not Channel.BROWSER:
-            raise HTTPException(422, "o Recorder só vale para alvos do canal browser")
+            raise HTTPException(422, tr("api.recorder_browser_only"))
         digest = profile_digest(body.profile)
         if body.confirm_profile_sha256 != digest:
-            raise HTTPException(409, "o perfil mudou desde a calibração; calibre de novo")
+            raise HTTPException(409, tr("api.profile_changed"))
         found = ctx.recorder.calibrated.get((target_id, digest))
         if found is None or clock() - found[0] > CALIBRATION_TTL:
-            raise HTTPException(409, "calibre o perfil antes de aprovar (a calibração vale 30 min)")
+            raise HTTPException(409, tr("api.calibrate_first"))
         version = store.approve_browser_profile(
             target_id, body.profile, found[1], at=clock(), actor=OPERATOR
         )
@@ -1359,11 +1347,11 @@ def _login_step[T](step: Callable[[], T]) -> T:
     try:
         return step()
     except ModuleNotFoundError as exc:
-        raise HTTPException(503, "o canal browser não está instalado (extra browser)") from exc
+        raise HTTPException(503, tr("api.browser_not_installed")) from exc
     except BrowserSandboxError as exc:
         raise HTTPException(503, str(exc)) from exc
     except ScopeDeniedError as exc:
-        raise HTTPException(403, f"escopo negado: {exc.reason}") from exc
+        raise HTTPException(403, tr("api.scope_denied", reason=exc.reason)) from exc
     except LoginBusyError as exc:
         raise HTTPException(409, str(exc)) from exc
     except LoginGoneError as exc:
@@ -1393,7 +1381,7 @@ def _routes_login(app: FastAPI, ctx: _Context) -> None:
         """Abre a página de login no Chromium do sidecar. Uma sessão por vez."""
         scope = _recorder_target(ctx, target_id, body.approval_id)
         if scope.lab:
-            raise HTTPException(422, "o login manual vale só para alvos reais do canal browser")
+            raise HTTPException(422, tr("api.login_real_only"))
         approval = _real_page(ctx, scope, body.url)
         logins = ctx.recorder.logins()
 
@@ -1416,7 +1404,7 @@ def _routes_login(app: FastAPI, ctx: _Context) -> None:
         if not decision.allowed:
             with suppress(Exception):
                 logins.cancel(session_id)
-            raise HTTPException(403, f"escopo negado: {decision.reason}; sessão encerrada")
+            raise HTTPException(403, tr("api.scope_denied_session_closed", reason=decision.reason))
 
     @app.get("/v1/login-sessions/{session_id}/frame")
     def login_frame(session_id: str) -> LoginView:
@@ -1536,7 +1524,7 @@ def _routes_judge(app: FastAPI, judge: JudgeService) -> None:
     def get_judge_review(assessment_id: str) -> JudgeReview:
         review = judge.review(assessment_id)
         if review is None:
-            raise HTTPException(404, "avaliação sem opinião do juiz")
+            raise HTTPException(404, tr("api.judge_review_missing"))
         return review
 
     @app.get("/v1/assessments/{assessment_id}/report-draft")
@@ -1544,7 +1532,7 @@ def _routes_judge(app: FastAPI, judge: JudgeService) -> None:
         """Último rascunho assistido (ADR-0038), só em memória: some ao reiniciar."""
         draft = judge.drafts.get(assessment_id)
         if draft is None:
-            raise HTTPException(404, "avaliação sem rascunho")
+            raise HTTPException(404, tr("api.report_draft_missing"))
         return draft
 
     @app.post("/v1/assessments/{assessment_id}/report-draft", status_code=202)

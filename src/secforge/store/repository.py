@@ -20,7 +20,7 @@ from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import Engine, func, select
 from sqlalchemy.exc import IntegrityError
@@ -43,6 +43,7 @@ from secforge.domain import (
 from secforge.domain.judge import CalibrationReport, JudgeAgreement, JudgeReview
 from secforge.domain.profile import BrowserProfile
 from secforge.domain.recorder import Calibration, profile_digest
+from secforge.i18n import tr
 from secforge.store import migrate
 from secforge.store.db import create_db_engine, prepare_data_dir
 from secforge.store.models import (
@@ -83,6 +84,31 @@ A = AssessmentState
 SYSTEM_ACTOR = "system"
 MAX_BROWSER_SESSION_BYTES = 256 * 1024
 """Teto do storage state cifrado de uma sessão autenticada (cookies e localStorage)."""
+
+
+# Rótulo usado em `_get` → chave da mensagem de "não encontrado" (ADR-0041).
+# Rótulo interno do objeto → frase inteira de "não encontrado" (ADR-0041). O Literal faz o mypy
+# recusar um rótulo sem mensagem.
+type _What = Literal[
+    "alvo",
+    "autorização",
+    "avaliação",
+    "evidência",
+    "finding",
+    "projeto",
+    "segredo",
+    "sessão autenticada",
+]
+_NOT_FOUND_KEYS: dict[_What, str] = {
+    "alvo": "store.not_found_target",
+    "autorização": "store.not_found_approval",
+    "avaliação": "store.not_found_assessment",
+    "evidência": "store.not_found_evidence",
+    "finding": "store.not_found_finding",
+    "projeto": "store.not_found_project",
+    "segredo": "store.not_found_secret",
+    "sessão autenticada": "store.not_found_browser_session",
+}
 
 
 class StoreError(Exception):
@@ -176,10 +202,10 @@ class Store:
         )
 
     @staticmethod
-    def _get[T](session: Session, model: type[T], key: str, what: str) -> T:
+    def _get[T](session: Session, model: type[T], key: str, what: _What) -> T:
         row = session.get(model, key)
         if row is None:
-            raise NotFoundError(f"{what} não encontrado: {key}")
+            raise NotFoundError(tr(_NOT_FOUND_KEYS[what], key=key))
         return row
 
     # Projetos e alvos ---------------------------------------------------------------
@@ -197,7 +223,7 @@ class Store:
                     subject_id=project.id,
                 )
         except IntegrityError as exc:
-            raise ConflictError(f"projeto já existe: {project.id}") from exc
+            raise ConflictError(tr("store.project_exists", id=project.id)) from exc
         return project
 
     def list_projects(self) -> list[Project]:
@@ -236,7 +262,7 @@ class Store:
                     channel=target.channel.value,
                 )
         except IntegrityError as exc:
-            raise ConflictError(f"alvo já existe: {target.id}") from exc
+            raise ConflictError(tr("store.target_exists", id=target.id)) from exc
         return target
 
     def approve_browser_profile(
@@ -254,13 +280,13 @@ class Store:
         """
         digest = profile_digest(profile)
         if not calibration.ok or calibration.profile_sha256 != digest:
-            raise ConflictError("o perfil precisa de uma calibração bem-sucedida deste conteúdo")
+            raise ConflictError(tr("store.profile_needs_calibration"))
         try:
             with self._session() as s:
                 row = self._get(s, TargetRow, target_id, "alvo")
                 target = TargetDefinition.model_validate(row.data)
                 if target.channel.value != "browser":
-                    raise ConflictError("só alvos do canal browser têm perfil de browser")
+                    raise ConflictError(tr("store.profile_browser_only"))
                 last = s.scalar(
                     select(func.max(BrowserProfileVersionRow.version)).where(
                         BrowserProfileVersionRow.target_id == target_id
@@ -297,7 +323,7 @@ class Store:
                     profile_sha256=digest,
                 )
         except IntegrityError as exc:
-            raise ConflictError("outra versão do perfil foi aprovada ao mesmo tempo") from exc
+            raise ConflictError(tr("store.profile_concurrent_approval")) from exc
         return version
 
     def list_browser_profiles(self, target_id: str) -> list[BrowserProfileVersion]:
@@ -339,8 +365,11 @@ class Store:
                 target_row = self._get(s, TargetRow, approval.target_id, "alvo")
                 if approval.environment.value != target_row.environment:
                     raise ScopeError(
-                        f"a autorização é para {approval.environment}, "
-                        f"o alvo está em {target_row.environment}"
+                        tr(
+                            "store.approval_environment_mismatch",
+                            approval_env=approval.environment,
+                            target_env=target_row.environment,
+                        )
                     )
                 s.add(
                     ScopeApprovalRow(
@@ -366,7 +395,7 @@ class Store:
                     hosts=list(approval.allowed_hosts),
                 )
         except IntegrityError as exc:
-            raise ConflictError(f"autorização já existe: {approval.id}") from exc
+            raise ConflictError(tr("store.approval_exists", id=approval.id)) from exc
         return approval
 
     def revoke_scope_approval(
@@ -375,7 +404,7 @@ class Store:
         with self._session() as s:
             row = self._get(s, ScopeApprovalRow, approval_id, "autorização")
             if row.revoked_at is not None:
-                raise ConflictError(f"autorização já revogada: {approval_id}")
+                raise ConflictError(tr("store.approval_already_revoked", id=approval_id))
             revoked = ScopeApproval.model_validate({**row.data, "revoked_at": at})
             row.revoked_at = at
             row.data = _dump(revoked)
@@ -450,11 +479,13 @@ class Store:
             )
             if existing is not None:
                 if existing.plan_sha256 != digest or existing.target_id != target_id:
-                    raise ConflictError("chave de idempotência já usada com outro plano")
+                    raise ConflictError(tr("store.idempotency_key_reused"))
                 return self._assessment(existing), False
             target_row = self._get(s, TargetRow, target_id, "alvo")
             if target_row.project_id != project_id:
-                raise NotFoundError(f"alvo {target_id} não pertence ao projeto {project_id}")
+                raise NotFoundError(
+                    tr("store.target_not_in_project", target_id=target_id, project_id=project_id)
+                )
             problem = self._approval_problem_for(s, target_id, approval_id, at)
             if problem is None:
                 row = AssessmentRow(
@@ -482,7 +513,7 @@ class Store:
                 try:
                     s.flush()
                 except IntegrityError as exc:
-                    raise ConflictError(f"avaliação já existe: {assessment_id}") from exc
+                    raise ConflictError(tr("store.assessment_exists", id=assessment_id)) from exc
                 return self._assessment(row), True
             # A negação é auditada: a transação faz commit do evento antes do erro subir.
             self._audit(
@@ -607,7 +638,7 @@ class Store:
             elif current is A.RUNNING:
                 target = A.CANCELLING
             else:
-                raise ConflictError(f"avaliação não pode ser cancelada no estado {current}")
+                raise ConflictError(tr("store.assessment_not_cancellable", state=current))
             self._apply_state(s, row, target, at=at, actor=actor)
             return self._assessment(row)
 
@@ -696,7 +727,7 @@ class Store:
         findings, não o relatório. Avaliação em `cancelling` termina como `cancelled`.
         """
         if report.assessment_id != assessment_id:
-            raise ConflictError("o relatório pertence a outra avaliação")
+            raise ConflictError(tr("store.report_other_assessment"))
         with self._session() as s:
             row = self._get(s, AssessmentRow, assessment_id, "avaliação")
             current = A(row.state)
@@ -761,7 +792,7 @@ class Store:
             try:
                 s.flush()
             except IntegrityError as exc:
-                raise ConflictError(f"resultados já gravados ou IDs repetidos: {exc}") from exc
+                raise ConflictError(tr("store.results_conflict", error=exc)) from exc
             return self._assessment(row)
 
     def get_report(self, assessment_id: str) -> AssessmentReport | None:
@@ -981,7 +1012,7 @@ class Store:
             row = self._get(s, SecretRow, ref, "segredo")
             users = self._secret_users(s).get(ref, ())
             if users:
-                raise ConflictError(f"segredo em uso pelos alvos: {', '.join(users)}")
+                raise ConflictError(tr("store.secret_in_use", targets=", ".join(users)))
             s.delete(row)
             self._audit(s, AuditEventType.SECRET_DELETED, at=at, actor=actor, subject_id=ref)
 
@@ -1059,7 +1090,7 @@ class Store:
             data = self._get(s, TargetRow, target_id, "alvo").data
             target = TargetDefinition.model_validate(data)
             if target.channel.value != "browser":
-                raise ConflictError("só alvos do canal browser têm sessão autenticada")
+                raise ConflictError(tr("store.browser_session_only"))
             row = s.get(BrowserSessionRow, target_id)
             if row is None:
                 row = BrowserSessionRow(target_id=target_id)
