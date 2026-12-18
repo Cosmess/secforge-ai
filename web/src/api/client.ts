@@ -3,6 +3,7 @@ import createClient, { type Middleware } from "openapi-fetch";
 import { clearToken, getToken } from "../lib/token";
 import type { components, paths } from "./schema";
 import { t } from "../i18n";
+import { getLocale } from "../i18n/locale";
 
 export type Schemas = components["schemas"];
 
@@ -20,6 +21,8 @@ const auth: Middleware = {
   onRequest({ request }) {
     const token = getToken();
     if (token) request.headers.set("Authorization", `Bearer ${token}`);
+    // O idioma escolhido na interface, não o do navegador (ADR-0040).
+    request.headers.set("Accept-Language", getLocale());
     return request;
   },
   onResponse({ response }) {

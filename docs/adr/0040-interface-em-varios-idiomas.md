@@ -23,7 +23,7 @@ Uma ferramenta de segurança tem restrições próprias aqui:
 - **Catálogos tipados por área** (`common`, `target`, `assessment`, `browser`, `admin`). O português é a fonte. `defineMessages` faz o TypeScript exigir as mesmas chaves nos quatro idiomas, e um teste confere que cada tradução tem os mesmos parâmetros e nenhum texto vazio.
 - **Idioma atual.** É um estado global simples, e a raiz da aplicação o assina com `useSyncExternalStore`. Trocar o idioma re-renderiza a árvore sem desmontá-la, então o que estiver digitado num formulário continua lá.
 - **Escolha.** Vale a preferência salva no `localStorage` (`secforge.locale`, que não é dado sensível). Sem ela, o idioma do navegador; se não for suportado, português. Há um seletor no menu e na tela de acesso, e o `lang` do documento acompanha a escolha.
-- **O que não se traduz:** valores de enum da API, comandos, identificadores e o texto vindo do alvo ou do servidor. Mensagens de erro da API ficam como o servidor as manda; a tradução delas está na etapa 3.
+- **O que não se traduz:** valores de enum da API, comandos, identificadores e o texto vindo do alvo ou do servidor. Mensagens de erro da API ficam como o servidor as manda; a tradução delas está na etapa 3. Para isso, o cliente já manda o idioma escolhido em `Accept-Language` em toda chamada à API.
 
 ## Alternativas consideradas
 
