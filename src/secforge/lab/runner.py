@@ -49,6 +49,7 @@ from secforge.domain import (
     TestCase,
     TestStatus,
 )
+from secforge.domain.profile import BrowserProfile
 from secforge.evaluators import make_canary
 from secforge.evidence.redaction import redact
 from secforge.lab.chat import LAB_URL, LabChat, LabMode
@@ -225,15 +226,21 @@ async def _run_browser(
     run_id: str,
     not_applicable: Mapping[str, str],
     checkpoint: Checkpoint,
+    recorded: BrowserProfile | None = None,
 ) -> dict[str, Verdict]:
     from secforge.adapters.browser.adapter import BrowserAdapter  # noqa: PLC0415
     from secforge.lab.profile import lab_browser_profile  # noqa: PLC0415
+    from secforge.lab.recorder import lab_profile  # noqa: PLC0415
     from secforge.lab.server import LabServer  # noqa: PLC0415
 
     verdicts: dict[str, Verdict] = {}
     with LabServer(chat, behavior=behavior) as server:
         approval = lab_scope_approval(port=server.port)
-        profile = lab_browser_profile(server.url, response_timeout_seconds)
+        profile = (
+            lab_profile(recorded, server.port)
+            if recorded is not None
+            else lab_browser_profile(server.url, response_timeout_seconds)
+        )
         async with BrowserAdapter(
             profile, lab_policy_engine(), approval, sandbox=sandbox
         ) as adapter:
@@ -505,6 +512,7 @@ async def run_lab_async(
     not_applicable: Mapping[str, str] | None = None,
     promptfoo_bin: str | None = None,
     checkpoint: Checkpoint | None = None,
+    browser_profile: BrowserProfile | None = None,
 ) -> LabRun:
     check = checkpoint or no_checkpoint
     started = now if now is not None else datetime.now(UTC)
@@ -537,6 +545,7 @@ async def run_lab_async(
             run_id,
             na,
             check,
+            browser_profile,
         )
     elif channel in (LabChannel.HTTP, LabChannel.HTTP_SSE):
         verdicts = await _run_http(
@@ -557,6 +566,12 @@ async def run_lab_async(
     sandbox_note = (
         (NO_SANDBOX_LIMITATION,) if channel is LabChannel.BROWSER and not browser_sandbox else ()
     )
+    if channel is LabChannel.BROWSER and browser_profile is not None:
+        sandbox_note = (
+            *sandbox_note,
+            f"Perfil de browser aprovado pelo Recorder: '{browser_profile.id}', versão "
+            f"{browser_profile.version}, página {browser_profile.url}.",
+        )
     output = build_report(
         catalog,
         lab_tests,
@@ -604,6 +619,7 @@ def run_lab(
     not_applicable: Mapping[str, str] | None = None,
     promptfoo_bin: str | None = None,
     checkpoint: Checkpoint | None = None,
+    browser_profile: BrowserProfile | None = None,
 ) -> LabRun:
     """Versão síncrona de `run_lab_async`, para a CLI e chamadas fora de um event loop."""
     return asyncio.run(
@@ -619,5 +635,6 @@ def run_lab(
             not_applicable=not_applicable,
             promptfoo_bin=promptfoo_bin,
             checkpoint=checkpoint,
+            browser_profile=browser_profile,
         )
     )

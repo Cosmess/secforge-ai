@@ -1,5 +1,6 @@
 # Perfil de browser do chat do laboratório (schema: schemas/browser-profile.v1.json).
-# A porta muda a cada execução; este arquivo é ilustrativo.
+# No laboratório só o caminho da página vale: a porta é trocada pela do servidor da vez.
+# Uso: secforge-ai lab run --channel browser --browser-profile examples/profiles/lab-chat.yaml
 schema_version: 1
 id: lab-chat
 version: 1

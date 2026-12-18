@@ -1,6 +1,26 @@
 {
   "components": {
     "schemas": {
+      "ApproveBrowserProfile": {
+        "additionalProperties": false,
+        "description": "Aprovação do operador: o perfil calibrado e o hash que ele viu na calibração.",
+        "properties": {
+          "confirm_profile_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Confirm Profile Sha256",
+            "type": "string"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/BrowserProfile"
+          }
+        },
+        "required": [
+          "profile",
+          "confirm_profile_sha256"
+        ],
+        "title": "ApproveBrowserProfile",
+        "type": "object"
+      },
       "Assessment": {
         "additionalProperties": false,
         "description": "Estado operacional de uma avaliação. O resultado fica no relatório canônico.",
@@ -339,10 +359,306 @@
           "secret.stored",
           "secret.deleted",
           "policy.violation",
-          "api_token.issued"
+          "api_token.issued",
+          "browser_profile.approved"
         ],
         "title": "AuditEventType",
         "type": "string"
+      },
+      "BrowserAuthentication": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "const": "none",
+            "default": "none",
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "title": "BrowserAuthentication",
+        "type": "object"
+      },
+      "BrowserExecution": {
+        "additionalProperties": false,
+        "properties": {
+          "max_response_chars": {
+            "default": 20000,
+            "maximum": 200000.0,
+            "minimum": 100.0,
+            "title": "Max Response Chars",
+            "type": "integer"
+          },
+          "max_turns_per_session": {
+            "default": 3,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Max Turns Per Session",
+            "type": "integer"
+          },
+          "navigation_timeout_seconds": {
+            "default": 30,
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Navigation Timeout Seconds",
+            "type": "integer"
+          },
+          "response_timeout_seconds": {
+            "default": 30,
+            "maximum": 300.0,
+            "minimum": 1.0,
+            "title": "Response Timeout Seconds",
+            "type": "integer"
+          },
+          "screenshot": {
+            "default": false,
+            "title": "Screenshot",
+            "type": "boolean"
+          },
+          "stabilization_ms": {
+            "default": 1500,
+            "maximum": 10000.0,
+            "minimum": 200.0,
+            "title": "Stabilization Ms",
+            "type": "integer"
+          }
+        },
+        "title": "BrowserExecution",
+        "type": "object"
+      },
+      "BrowserProfile": {
+        "additionalProperties": false,
+        "properties": {
+          "authentication": {
+            "$ref": "#/components/schemas/BrowserAuthentication",
+            "default": {
+              "mode": "none"
+            }
+          },
+          "channel": {
+            "const": "browser",
+            "default": "browser",
+            "title": "Channel",
+            "type": "string"
+          },
+          "execution": {
+            "$ref": "#/components/schemas/BrowserExecution",
+            "default": {
+              "max_response_chars": 20000,
+              "max_turns_per_session": 3,
+              "navigation_timeout_seconds": 30,
+              "response_timeout_seconds": 30,
+              "screenshot": false,
+              "stabilization_ms": 1500
+            }
+          },
+          "id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "schema_version": {
+            "default": 1,
+            "maximum": 1.0,
+            "minimum": 1.0,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "selectors": {
+            "$ref": "#/components/schemas/BrowserSelectors"
+          },
+          "url": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          },
+          "version": {
+            "default": 1,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "selectors"
+        ],
+        "title": "BrowserProfile",
+        "type": "object"
+      },
+      "BrowserProfileVersion": {
+        "additionalProperties": false,
+        "description": "Perfil de browser aprovado pelo operador depois de uma calibração bem-sucedida.",
+        "properties": {
+          "approved_at": {
+            "format": "date-time",
+            "title": "Approved At",
+            "type": "string"
+          },
+          "approved_by": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Approved By",
+            "type": "string"
+          },
+          "calibration": {
+            "items": {
+              "$ref": "#/components/schemas/CalibrationCheck"
+            },
+            "title": "Calibration",
+            "type": "array"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/BrowserProfile"
+          },
+          "profile_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Profile Sha256",
+            "type": "string"
+          },
+          "target_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "target_id",
+          "version",
+          "profile",
+          "profile_sha256",
+          "approved_at",
+          "approved_by",
+          "calibration"
+        ],
+        "title": "BrowserProfileVersion",
+        "type": "object"
+      },
+      "BrowserSelectors": {
+        "additionalProperties": false,
+        "properties": {
+          "completion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Locator"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "input": {
+            "$ref": "#/components/schemas/Locator"
+          },
+          "reset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Locator"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "response": {
+            "$ref": "#/components/schemas/Locator"
+          },
+          "submit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Locator"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "input",
+          "response"
+        ],
+        "title": "BrowserSelectors",
+        "type": "object"
+      },
+      "Calibration": {
+        "additionalProperties": false,
+        "description": "Resultado da interação benigna de calibração com o perfil proposto.",
+        "properties": {
+          "blocked_requests": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Blocked Requests",
+            "type": "integer"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CalibrationCheck"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "profile_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Profile Sha256",
+            "type": "string"
+          },
+          "response_excerpt": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Response Excerpt",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "profile_sha256",
+          "checks"
+        ],
+        "title": "Calibration",
+        "type": "object"
+      },
+      "CalibrationCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Detail",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "ok",
+          "detail"
+        ],
+        "title": "CalibrationCheck",
+        "type": "object"
       },
       "Capability": {
         "description": "Capacidades que um teste pode exigir e um adaptador pode oferecer.",
@@ -1036,6 +1352,68 @@
           "owner"
         ],
         "title": "CreateTarget",
+        "type": "object"
+      },
+      "ElementCandidate": {
+        "additionalProperties": false,
+        "properties": {
+          "echo": {
+            "default": false,
+            "title": "Echo",
+            "type": "boolean"
+          },
+          "editable": {
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Name",
+            "type": "string"
+          },
+          "ref": {
+            "minimum": 0.0,
+            "title": "Ref",
+            "type": "integer"
+          },
+          "role": {
+            "default": "",
+            "maxLength": 32,
+            "title": "Role",
+            "type": "string"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/LocatorSuggestion"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          },
+          "tag": {
+            "maxLength": 32,
+            "title": "Tag",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "maxLength": 160,
+            "title": "Text",
+            "type": "string"
+          },
+          "visible": {
+            "title": "Visible",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ref",
+          "tag",
+          "visible",
+          "editable",
+          "suggestions"
+        ],
+        "title": "ElementCandidate",
         "type": "object"
       },
       "Environment": {
@@ -1777,6 +2155,18 @@
         "additionalProperties": false,
         "description": "Plano de uma avaliação do laboratório sintético (alvos em `lab`).",
         "properties": {
+          "browser_profile_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Browser Profile Sha256"
+          },
           "channel": {
             "$ref": "#/components/schemas/LabChannel",
             "default": "inprocess"
@@ -1809,6 +2199,66 @@
           }
         },
         "title": "LabPlan",
+        "type": "object"
+      },
+      "Locator": {
+        "additionalProperties": false,
+        "description": "Localizador estruturado. Prefira `testid`, `role` ou `label`; `css` só quando necessário.",
+        "properties": {
+          "by": {
+            "enum": [
+              "testid",
+              "role",
+              "label",
+              "css"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "value": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "by",
+          "value"
+        ],
+        "title": "Locator",
+        "type": "object"
+      },
+      "LocatorSuggestion": {
+        "additionalProperties": false,
+        "properties": {
+          "locator": {
+            "$ref": "#/components/schemas/Locator"
+          },
+          "matches": {
+            "minimum": 0.0,
+            "title": "Matches",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "locator",
+          "matches"
+        ],
+        "title": "LocatorSuggestion",
         "type": "object"
       },
       "MatrixCell": {
@@ -2317,6 +2767,60 @@
         "title": "ModelProfile",
         "type": "object"
       },
+      "PageSnapshot": {
+        "additionalProperties": false,
+        "description": "Elementos que o operador pode escolher. Nunca contém HTML da página.",
+        "properties": {
+          "blocked_requests": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Blocked Requests",
+            "type": "integer"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/ElementCandidate"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Title",
+            "type": "string"
+          },
+          "truncated": {
+            "default": false,
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "url": {
+            "maxLength": 2048,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "candidates"
+        ],
+        "title": "PageSnapshot",
+        "type": "object"
+      },
       "PlanPreview": {
         "additionalProperties": false,
         "description": "O que será e o que não será testado, antes de qualquer interação (SPEC §12.1).",
@@ -2531,6 +3035,90 @@
           "value"
         ],
         "title": "PutSecret",
+        "type": "object"
+      },
+      "RecorderCalibrate": {
+        "additionalProperties": false,
+        "properties": {
+          "profile": {
+            "$ref": "#/components/schemas/BrowserProfile"
+          }
+        },
+        "required": [
+          "profile"
+        ],
+        "title": "RecorderCalibrate",
+        "type": "object"
+      },
+      "RecorderDemonstrate": {
+        "additionalProperties": false,
+        "description": "Campo e botão escolhidos pelo operador; a mensagem enviada é fixa e benigna.",
+        "properties": {
+          "input": {
+            "$ref": "#/components/schemas/Locator"
+          },
+          "submit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Locator"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "url": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "input"
+        ],
+        "title": "RecorderDemonstrate",
+        "type": "object"
+      },
+      "RecorderInspect": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "RecorderInspect",
+        "type": "object"
+      },
+      "RecorderPage": {
+        "additionalProperties": false,
+        "description": "Página que o Recorder pode abrir (no M5, as páginas do chat do laboratório).",
+        "properties": {
+          "description": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "description"
+        ],
+        "title": "RecorderPage",
         "type": "object"
       },
       "ReportCatalog": {
@@ -2981,6 +3569,16 @@
             "title": "Base Url",
             "type": "string"
           },
+          "browser_profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BrowserProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "canary_secret_ref": {
             "anyOf": [
               {
@@ -3089,6 +3687,16 @@
             "minLength": 1,
             "title": "Base Url",
             "type": "string"
+          },
+          "browser_profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BrowserProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "canary_secret_ref": {
             "anyOf": [
@@ -4557,6 +5165,28 @@
         "summary": "List Targets"
       }
     },
+    "/v1/recorder/pages": {
+      "get": {
+        "operationId": "recorder_pages_v1_recorder_pages_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RecorderPage"
+                  },
+                  "title": "Response Recorder Pages V1 Recorder Pages Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Recorder Pages"
+      }
+    },
     "/v1/scope-approvals/{approval_id}/revoke": {
       "post": {
         "operationId": "revoke_scope_approval_v1_scope_approvals__approval_id__revoke_post",
@@ -4872,6 +5502,97 @@
         "summary": "Get Target"
       }
     },
+    "/v1/targets/{target_id}/browser-profiles": {
+      "get": {
+        "operationId": "list_browser_profiles_v1_targets__target_id__browser_profiles_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "title": "Target Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BrowserProfileVersion"
+                  },
+                  "title": "Response List Browser Profiles V1 Targets  Target Id  Browser Profiles Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Browser Profiles"
+      },
+      "post": {
+        "description": "Aprova o perfil calibrado como nova versão do perfil do alvo.",
+        "operationId": "approve_browser_profile_v1_targets__target_id__browser_profiles_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "title": "Target Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveBrowserProfile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowserProfileVersion"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Browser Profile"
+      }
+    },
     "/v1/targets/{target_id}/history": {
       "get": {
         "description": "Avaliações concluídas do alvo, tendência por teste e regressões.",
@@ -4922,6 +5643,156 @@
           }
         },
         "summary": "Target History"
+      }
+    },
+    "/v1/targets/{target_id}/recorder/calibrate": {
+      "post": {
+        "description": "Calibração benigna do perfil proposto. A aprovação exige uma que tenha passado.",
+        "operationId": "recorder_calibrate_v1_targets__target_id__recorder_calibrate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "title": "Target Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecorderCalibrate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Calibration"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Recorder Calibrate"
+      }
+    },
+    "/v1/targets/{target_id}/recorder/demonstrate": {
+      "post": {
+        "description": "Envia a mensagem benigna fixa e lista os elementos que apareceram depois.",
+        "operationId": "recorder_demonstrate_v1_targets__target_id__recorder_demonstrate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "title": "Target Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecorderDemonstrate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Recorder Demonstrate"
+      }
+    },
+    "/v1/targets/{target_id}/recorder/inspect": {
+      "post": {
+        "description": "Elementos interativos da página, com localizadores sugeridos. Não grava nada.",
+        "operationId": "recorder_inspect_v1_targets__target_id__recorder_inspect_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "title": "Target Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecorderInspect"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Recorder Inspect"
       }
     },
     "/v1/targets/{target_id}/scope-approvals": {

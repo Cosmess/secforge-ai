@@ -29,8 +29,9 @@ from secforge.assessment.run import RunOutput
 from secforge.assessment.target_runner import run_target
 from secforge.catalog import Catalog
 from secforge.domain import AssessmentState, TestStatus
+from secforge.domain.recorder import profile_digest
 from secforge.evidence import write_evidence
-from secforge.lab.runner import RunCancelledError, run_lab
+from secforge.lab.runner import LabChannel, RunCancelledError, run_lab
 from secforge.scope import PolicyEngine
 from secforge.store import Assessment, Store
 
@@ -39,6 +40,10 @@ LOG = logging.getLogger("secforge.worker")
 LEASE_TTL = timedelta(minutes=2)
 POLL_SECONDS = 5.0
 _PLAN: TypeAdapter[LabPlan | TargetPlan] = TypeAdapter(AssessmentPlan)
+
+
+class ProfileChangedError(RuntimeError):
+    """O perfil de browser do alvo mudou depois que o plano foi aprovado."""
 
 
 def _now() -> datetime:
@@ -129,6 +134,12 @@ class AssessmentWorker:
         aid = assessment.id
         plan = _PLAN.validate_python(assessment.plan)
         if isinstance(plan, LabPlan):
+            profile = None
+            if plan.channel is LabChannel.BROWSER:
+                profile = self.store.get_target(assessment.target_id).browser_profile
+                current = profile_digest(profile) if profile else None
+                if current != plan.browser_profile_sha256:
+                    raise ProfileChangedError(aid)
             lab = run_lab(
                 self.catalog,
                 plan.mode,
@@ -139,6 +150,7 @@ class AssessmentWorker:
                 promptfoo_bin=self._promptfoo_bin,
                 browser_sandbox=self._browser_sandbox,
                 checkpoint=self._checkpoint(aid),
+                browser_profile=profile,
             )
             return RunOutput(report=lab.report, evidence_text=lab.evidence_text)
         if assessment.approval_id is None:  # o repositório já impede; defesa em profundidade
@@ -184,6 +196,15 @@ class AssessmentWorker:
             for ref in run.report.evidence:
                 write_evidence(base, ref.uri, run.evidence_text[ref.id])
             final = self.store.save_report(aid, run.report, at=self._clock(), actor=self.owner)
+        except ProfileChangedError:
+            final = self.store.transition_assessment(
+                aid,
+                A.FAILED,
+                at=self._clock(),
+                actor=self.owner,
+                error="o perfil de browser do alvo mudou depois da aprovação do plano; "
+                "revise o plano de novo",
+            )
         except RunCancelledError:
             current = self.store.get_assessment(aid)
             if current.state in FINAL_STATES:

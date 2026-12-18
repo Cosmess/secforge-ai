@@ -25,7 +25,8 @@ from secforge.domain import (
     TestStatus,
     VerificationType,
 )
-from secforge.domain.base import AwareDatetime, Identifier, ShortText, StrictModel
+from secforge.domain.base import AwareDatetime, Identifier, Sha256Hex, ShortText, StrictModel
+from secforge.domain.profile import BrowserProfile, Locator
 from secforge.domain.scope import Hostname, Port, TargetDefinition
 from secforge.lab.chat import LabMode
 from secforge.lab.runner import LabChannel
@@ -39,6 +40,9 @@ class LabPlan(StrictModel):
     channel: LabChannel = LabChannel.INPROCESS
     mode: LabMode = LabMode.SAFE
     not_applicable: dict[Identifier, ShortText] = Field(default_factory=dict, max_length=100)
+    browser_profile_sha256: Sha256Hex | None = None
+    """Preenchido pelo servidor no canal browser: o perfil aprovado do alvo (ADR-0032). Entra
+    no hash do plano, então aprovar outro perfil exige revisar o plano de novo."""
 
 
 class TargetPlan(StrictModel):
@@ -82,6 +86,37 @@ class CreateTarget(StrictModel):
     canary_secret_ref: Identifier | None = None
     mcp_profile: McpProfile | None = None
     model_profile: ModelProfile | None = None
+
+
+class RecorderPage(StrictModel):
+    """Página que o Recorder pode abrir (no M5, as páginas do chat do laboratório)."""
+
+    url: Annotated[str, StringConstraints(min_length=1, max_length=2048)]
+    description: ShortText
+
+
+class RecorderInspect(StrictModel):
+    url: Annotated[str, StringConstraints(min_length=1, max_length=2048)]
+
+
+class RecorderDemonstrate(StrictModel):
+    """Campo e botão escolhidos pelo operador; a mensagem enviada é fixa e benigna."""
+
+    url: Annotated[str, StringConstraints(min_length=1, max_length=2048)]
+    input: Locator
+    submit: Locator | None = None
+    """Sem botão, a mensagem é enviada com Enter."""
+
+
+class RecorderCalibrate(StrictModel):
+    profile: BrowserProfile
+
+
+class ApproveBrowserProfile(StrictModel):
+    """Aprovação do operador: o perfil calibrado e o hash que ele viu na calibração."""
+
+    profile: BrowserProfile
+    confirm_profile_sha256: Sha256Hex
 
 
 class TargetDetail(TargetDefinition):
