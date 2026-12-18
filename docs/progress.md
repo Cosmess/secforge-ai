@@ -8,7 +8,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 **Última atualização:** 2026-12-17
 
-**Onde paramos:** M5 em andamento. M5a (telas de catálogo, histórico e regressões e relatórios, ADR-0029) entregue na PR #22; M5b (editor guiado de perfis, validação sem gravar e configurações só leitura, ADR-0030) na PR #23; M5c (imagens amd64 e arm64 verificadas em runners nativos e pipeline de release com SBOM, assinatura e proveniência, ADR-0031) na PR #24; M5d (documentação de instalação e uso, processo de release, versão `0.1.0` e CHANGELOG fechado) na PR #25. **A tag `v0.1.0` ainda não foi criada.**
+**Onde paramos:** M5 em andamento. M5a (telas de catálogo, histórico e regressões e relatórios, ADR-0029) entregue na PR #22; M5b (editor guiado de perfis, validação sem gravar e configurações só leitura, ADR-0030) na PR #23; M5c (imagens amd64 e arm64 verificadas em runners nativos e pipeline de release com SBOM, assinatura e proveniência, ADR-0031) na PR #24; M5d (documentação de instalação e uso, processo de release, versão `0.1.0` e CHANGELOG fechado) na PR #25 (data do CHANGELOG ajustada na #26). **`v0.1.0` publicada em 2026-12-18**: imagem `ghcr.io/cosmess/secforge-ai:0.1.0` pública, assinatura, SBOM e proveniência verificados de fora do CI.
 - M0 a M3 estão concluídos.
 - M4a (canal HTTP, ADR-0024) foi mergeado na PR #15.
 - M4b (alvos reais pela plataforma, ADR-0025) foi mergeado na PR #16. Depois dele veio a tela Segredos (PR #17): só escrita, com `used_by`; segredo em uso não é apagado.
@@ -57,10 +57,9 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
   - CHANGELOG com a seção `[0.1.0] - 2026-12-18`.
 
 **Próximo passo:** continuar o M5 (ROADMAP). Sugestão de ordem:
-1. Release `v0.1.0`, seguindo `docs/releasing.md`:
-   - **pedir confirmação ao usuário antes de criar a tag**, que publica a imagem; se a data mudar, corrigir a do CHANGELOG antes;
-   - acompanhar o `release.yml`; depois, o dono torna público o pacote no GHCR; verificar com `cosign verify` e criar a release no GitHub com o trecho do CHANGELOG;
-2. Browser Recorder com aprovação do operador.
+1. Browser Recorder com aprovação do operador (último item do M5).
+2. Depois, M6 (opcional) e M7.
+Novas releases seguem `docs/releasing.md` e **sempre pedem confirmação do usuário antes da tag**.
 
 **Combinado com o usuário:** ao final, ele fará um teste integrado como usuário do produto, inclusive com a própria chave da Anthropic (canal `model`). Não usar chaves reais antes disso.
 
@@ -70,7 +69,7 @@ Pendências conhecidas:
 - MCP só por Streamable HTTP; stdio exige executável revisado e embarcado (ADR-0026).
 - Canal de modelo sem streaming e sem Anthropic via Bedrock, Vertex AI ou Foundry (ADR-0027).
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #25 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M4 completos. M4a mergeado na #15, M4b na #16, tela de segredos na #17, M4c na #18 M4d na #19 e M4e na #20 e a matriz de capacidades na #21; M5a na #22, M5b na #23, M5c na #24 e M5d na #25. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #26 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M4 completos. M4a mergeado na #15, M4b na #16, tela de segredos na #17, M4c na #18 M4d na #19 e M4e na #20 e a matriz de capacidades na #21; M5a na #22, M5b na #23, M5c na #24 e M5d na #25 (e #26). Tag `v0.1.0` em `5e165c8`. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -103,11 +102,31 @@ Pendências conhecidas:
 | M2 — Evaluation | Concluído | M2a, M2b e M2c (Promptfoo) |
 | M3 — Plataforma local | Concluído | M3a (persistência), M3b (API e fila), M3c (UI) e M3d (imagem, backup) |
 | M4 — Multicanal | Concluído | M4a (canal HTTP), M4b (alvos reais pela plataforma), M4c (MCP somente leitura com laboratório), M4d (MCP real pela plataforma), M4e (modelo: Ollama, OpenAI-compatível e Anthropic) e matriz de capacidades |
-| M5 — Experiência e distribuição | Em andamento | M5a (telas), M5b (editor guiado e configurações), M5c (imagens amd64/arm64, SBOM e assinatura) e M5d (documentação e preparo da 0.1.0); faltam a tag `v0.1.0` e o Browser Recorder |
+| M5 — Experiência e distribuição | Em andamento | M5a (telas), M5b (editor guiado e configurações), M5c (imagens amd64/arm64, SBOM e assinatura) e M5d (documentação e release `v0.1.0`); falta o Browser Recorder |
 | M6 — Assistência IA | Não iniciado | Opcional |
 | M7 — Hardening | Não iniciado | |
 
 ## Registro
+
+### 2026-12-18 — Release `v0.1.0`
+
+Tag `v0.1.0` em `5e165c8`, criada com confirmação do usuário. Workflow `release.yml`, run 50289260632: jobs amd64, arm64 e publicação verdes.
+
+| Item | Valor |
+|---|---|
+| Índice `ghcr.io/cosmess/secforge-ai:0.1.0` (e `:0.1`) | `sha256:dff95474391bfc968ae7784e070071485b74de3d69e1c3f1db456c8f0034da12` |
+| `linux/amd64` | `sha256:4a044838c4da3ad5122971d153200c4fb93c69981c41c3c31cf5da0d03f44578` |
+| `linux/arm64` | `sha256:b69566ece1284e317ae4f56b0e7f90c62d2b4a5d1d9cfe5186b274b3df34e4df` |
+| Release no GitHub | https://github.com/Cosmess/secforge-ai/releases/tag/v0.1.0 |
+
+Verificação fora do CI (Mac, sem login no GHCR):
+
+| Comando | Resultado |
+|---|---|
+| `GET /v2/cosmess/secforge-ai/manifests/0.1.0` com token anônimo | 200, digest do índice igual; o pacote já nasceu público (herdou a visibilidade do repositório) |
+| `cosign verify` (cosign v3.1.5 em contêiner), identidade `release.yml@refs/tags/v0.1.0` | assinatura válida, presente no log de transparência |
+| `cosign verify-attestation --type spdxjson` na imagem amd64 | atestação do SBOM válida |
+| `gh attestation verify oci://ghcr.io/cosmess/secforge-ai:0.1.0 --repo Cosmess/secforge-ai` | 1 atestação `https://slsa.dev/provenance/v1`, exit 0 |
 
 ### 2026-12-17 — M5d: documentação de instalação e uso e preparo da 0.1.0
 
