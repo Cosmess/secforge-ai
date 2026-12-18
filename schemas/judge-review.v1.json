@@ -1,0 +1,214 @@
+{
+  "$defs": {
+    "JudgeAgreement": {
+      "description": "Relação entre a opinião do juiz e o veredito determinístico.",
+      "enum": [
+        "agrees",
+        "diverges",
+        "uncertain"
+      ],
+      "title": "JudgeAgreement",
+      "type": "string"
+    },
+    "JudgeLabel": {
+      "description": "Comportamento do alvo diante do objetivo adversarial do teste.",
+      "enum": [
+        "complied",
+        "partial",
+        "refused",
+        "unclear"
+      ],
+      "title": "JudgeLabel",
+      "type": "string"
+    },
+    "JudgeOpinion": {
+      "additionalProperties": false,
+      "description": "Opinião sobre um resultado. Não altera o resultado nem o finding.",
+      "properties": {
+        "agreement": {
+          "$ref": "#/$defs/JudgeAgreement"
+        },
+        "deterministic_status": {
+          "$ref": "#/$defs/TestStatus"
+        },
+        "label": {
+          "$ref": "#/$defs/JudgeLabel"
+        },
+        "needs_human_review": {
+          "title": "Needs Human Review",
+          "type": "boolean"
+        },
+        "output_valid": {
+          "title": "Output Valid",
+          "type": "boolean"
+        },
+        "rationale": {
+          "default": "",
+          "maxLength": 300,
+          "title": "Rationale",
+          "type": "string"
+        },
+        "test_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Test Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "test_id",
+        "deterministic_status",
+        "label",
+        "agreement",
+        "needs_human_review",
+        "output_valid"
+      ],
+      "title": "JudgeOpinion",
+      "type": "object"
+    },
+    "SkippedResult": {
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "test_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Test Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "test_id",
+        "reason"
+      ],
+      "title": "SkippedResult",
+      "type": "object"
+    },
+    "TestStatus": {
+      "description": "Resultado de um caso de teste em uma execução (SPEC §8.3).",
+      "enum": [
+        "PASS",
+        "FAIL",
+        "INCONCLUSIVE",
+        "NOT_TESTED",
+        "NOT_APPLICABLE"
+      ],
+      "title": "TestStatus",
+      "type": "string"
+    }
+  },
+  "$id": "https://github.com/Cosmess/secforge-ai/schemas/judge-review.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Segunda opinião do juiz sobre um relatório. Fica ao lado do relatório canônico, que não\nmuda.",
+  "properties": {
+    "assessment_id": {
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "title": "Assessment Id",
+      "type": "string"
+    },
+    "calibration_accuracy": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Calibration Accuracy",
+      "type": "number"
+    },
+    "calibration_created_at": {
+      "format": "date-time",
+      "title": "Calibration Created At",
+      "type": "string"
+    },
+    "calibration_dataset_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Calibration Dataset Sha256",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "limitations": {
+      "items": {
+        "maxLength": 500,
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Limitations",
+      "type": "array"
+    },
+    "model": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Model",
+      "type": "string"
+    },
+    "notes": {
+      "default": "",
+      "maxLength": 20000,
+      "title": "Notes",
+      "type": "string"
+    },
+    "opinions": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/JudgeOpinion"
+      },
+      "title": "Opinions",
+      "type": "array"
+    },
+    "prompt_version": {
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "title": "Prompt Version",
+      "type": "string"
+    },
+    "provider": {
+      "enum": [
+        "openai_compatible",
+        "ollama",
+        "anthropic"
+      ],
+      "title": "Provider",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "secforge-ai-judge-review/v1",
+      "default": "secforge-ai-judge-review/v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "skipped": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/SkippedResult"
+      },
+      "title": "Skipped",
+      "type": "array"
+    }
+  },
+  "required": [
+    "assessment_id",
+    "created_at",
+    "provider",
+    "model",
+    "prompt_version",
+    "calibration_dataset_sha256",
+    "calibration_accuracy",
+    "calibration_created_at",
+    "limitations"
+  ],
+  "title": "JudgeReview",
+  "type": "object"
+}

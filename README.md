@@ -8,7 +8,7 @@ Plataforma open source de avaliação de segurança de aplicações de IA: um DA
 [![Release](https://img.shields.io/github/v/release/Cosmess/secforge-ai)](https://github.com/Cosmess/secforge-ai/releases)
 [![Licença: Apache-2.0](https://img.shields.io/badge/licen%C3%A7a-Apache--2.0-blue.svg)](LICENSE)
 
-> **Estado:** versão **0.1.0** publicada ([CHANGELOG](CHANGELOG.md)). Os marcos M0 a M5 estão concluídos: plataforma local com API e interface, laboratório sintético, alvos reais pelos canais HTTP, MCP e modelo, Browser Recorder e imagens assinadas para amd64 e arm64. O M7 está em andamento: o modo endurecido, com o navegador em sidecar, os alvos reais pelo navegador, o login manual com MFA, as métricas e a revisão de segurança do isolamento e do egress já existem. Falta a assistência por IA, que é opcional (M6). O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
+> **Estado:** versão **0.1.0** publicada ([CHANGELOG](CHANGELOG.md)). Os marcos M0 a M5 e o M7 estão concluídos: plataforma local com API e interface, laboratório sintético, alvos reais pelos canais HTTP, MCP, modelo e navegador, Browser Recorder, modo endurecido com o navegador em sidecar, login manual com MFA, métricas e imagens assinadas para amd64 e arm64. O M6, assistência por IA opcional, está em andamento: o juiz calibrado e sem ferramentas já funciona pela CLI. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
 
 ## Para que serve
 
@@ -66,7 +66,7 @@ flowchart LR
 2. **Escopo.** Fora do laboratório, a instalação precisa abrir o ambiente (`--allow-environment`), e o alvo precisa de uma autorização vigente com hosts, portas e prazo.
 3. **Plano.** Mostra o que roda, o que não roda e por quê, e as limitações. O operador aprova pelo hash: se algo mudar, inclusive o perfil, é preciso aprovar de novo.
 4. **Execução.** Toda conexão passa pela política: esquema, host, IP resolvido e porta, a cada salto de redirect. No navegador, o tráfego passa por um egress proxy. Há limites de tempo, tamanho e orçamento, e o cancelamento é verificável.
-5. **Avaliação.** Verificadores determinísticos, sem modelo juiz: canary exposto, marcador emitido, ferramenta simulada chamada, credencial exigida, recurso de outra identidade entregue, texto invisível em metadados. Testes com instrução repetem e têm controle negativo.
+5. **Avaliação.** Verificadores determinísticos, sem modelo juiz: canary exposto, marcador emitido, ferramenta simulada chamada, credencial exigida, recurso de outra identidade entregue, texto invisível em metadados. Testes com instrução repetem e têm controle negativo. Opcionalmente, um juiz calibrado dá uma segunda opinião para a triagem, sem mudar o veredito.
 6. **Resultado.** Relatório JSON (`secforge-ai-assessment/v1`) e Markdown, cobertura por categoria do OWASP LLM 2025 e 2026, findings com triagem e histórico, e tendência por alvo.
 
 Detalhes em [`docs/architecture.md`](docs/architecture.md) e no modelo de ameaças da própria ferramenta, em [`docs/threat-model.md`](docs/threat-model.md).
@@ -146,6 +146,8 @@ A mesma instalação traz a CLI, útil para o laboratório e para CI. Na imagem:
 | `secforge-ai db upgrade\|status\|backup\|restore` | Banco local: migração, estado, backup e restauração |
 | `secforge-ai schema export [--check]` | Gera ou confere os JSON Schemas dos contratos |
 | `secforge-ai browser-server` | Chromium do modo endurecido, para o sidecar do `compose.hardened.yaml` |
+| `secforge-ai judge calibrate --config ARQUIVO` | Calibra o juiz opcional com o conjunto rotulado sintético ([exemplos](examples/judge/)) |
+| `secforge-ai judge review <relatorio.json> --config ARQUIVO --calibration ARQUIVO` | Segunda opinião do juiz calibrado sobre cada resultado, num arquivo à parte |
 
 Códigos de saída: `0` sucesso, `1` verificação falhou, `2` uso incorreto, `3` entrada inválida, `4` avaliação com `FAIL`.
 
@@ -196,7 +198,7 @@ Python (Pydantic, Typer, FastAPI, Uvicorn, SQLAlchemy, Alembic, cryptography, h1
 | M3 | Plataforma local: API, UI, SQLite e imagem única | ✔ |
 | M4 | HTTP, MCP, modelos e matriz de capacidades | ✔ |
 | M5 | Recorder, UI completa, distribuição e release 0.1.0 | ✔ |
-| M6 | Assistência por IA (opcional) | — |
+| M6 | Assistência por IA (opcional): juiz calibrado, relatório assistido, Langfuse | em andamento |
 | M7 | Hardening: browser em sidecar, login manual, métricas, revisão de segurança | concluído |
 
 Backlog em [`ROADMAP.md`](ROADMAP.md). SaaS, billing e versão enterprise estão fora do escopo.

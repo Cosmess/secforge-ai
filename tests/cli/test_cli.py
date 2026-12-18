@@ -8,7 +8,8 @@ import pytest
 from typer.testing import CliRunner
 
 from secforge import __version__
-from secforge.cli.app import ExitCode, app
+from secforge.cli.app import app
+from secforge.cli.common import ExitCode
 from secforge.schemas import SCHEMAS
 
 ROOT = Path(__file__).resolve().parents[2]

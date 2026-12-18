@@ -8,7 +8,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 **Última atualização:** 2026-12-18
 
-**Onde paramos:** M7 concluído (falta só o M6, opcional). M7d (métricas, ADR-0036, e revisão de segurança do isolamento e do egress, `docs/security-review.md`) na PR #33. M7a (modo endurecido: browser em sidecar, ADR-0033) entregue na PR #30; M7b (alvos reais pelo canal browser, ADR-0034) na PR #31; M7c (login manual com MFA no navegador, ADR-0035) na PR #32. M5 concluído: M5e (Browser Recorder com aprovação do operador, ADR-0032) entregue na PR #28. M5a (telas de catálogo, histórico e regressões e relatórios, ADR-0029) entregue na PR #22; M5b (editor guiado de perfis, validação sem gravar e configurações só leitura, ADR-0030) na PR #23; M5c (imagens amd64 e arm64 verificadas em runners nativos e pipeline de release com SBOM, assinatura e proveniência, ADR-0031) na PR #24; M5d (documentação de instalação e uso, processo de release, versão `0.1.0` e CHANGELOG fechado) na PR #25 (data do CHANGELOG ajustada na #26). **`v0.1.0` publicada em 2026-12-18**: imagem `ghcr.io/cosmess/secforge-ai:0.1.0` pública, assinatura, SBOM e proveniência verificados de fora do CI.
+**Onde paramos:** M6 em andamento. M6a (juiz calibrado e sem ferramentas pela CLI, ADR-0037) na PR #34. M7 concluído. M7d (métricas, ADR-0036, e revisão de segurança do isolamento e do egress, `docs/security-review.md`) na PR #33. M7a (modo endurecido: browser em sidecar, ADR-0033) entregue na PR #30; M7b (alvos reais pelo canal browser, ADR-0034) na PR #31; M7c (login manual com MFA no navegador, ADR-0035) na PR #32. M5 concluído: M5e (Browser Recorder com aprovação do operador, ADR-0032) entregue na PR #28. M5a (telas de catálogo, histórico e regressões e relatórios, ADR-0029) entregue na PR #22; M5b (editor guiado de perfis, validação sem gravar e configurações só leitura, ADR-0030) na PR #23; M5c (imagens amd64 e arm64 verificadas em runners nativos e pipeline de release com SBOM, assinatura e proveniência, ADR-0031) na PR #24; M5d (documentação de instalação e uso, processo de release, versão `0.1.0` e CHANGELOG fechado) na PR #25 (data do CHANGELOG ajustada na #26). **`v0.1.0` publicada em 2026-12-18**: imagem `ghcr.io/cosmess/secforge-ai:0.1.0` pública, assinatura, SBOM e proveniência verificados de fora do CI.
 - M0 a M3 estão concluídos.
 - M4a (canal HTTP, ADR-0024) foi mergeado na PR #15.
 - M4b (alvos reais pela plataforma, ADR-0025) foi mergeado na PR #16. Depois dele veio a tela Segredos (PR #17): só escrita, com `used_by`; segredo em uso não é apagado.
@@ -87,7 +87,15 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
   - `secforge.assessment.metrics`: ASR, vazamento de canary, cobertura e duração P95 por canal; regressão; eventos de segurança; `/v1/metrics` e `/v1/metrics/prometheus`; tela Métricas; auditoria `egress.blocked`;
   - revisão independente (agente revisor sem ter escrito o código, PoCs só em loopback): 8 achados, todos corrigidos com teste de regressão. Os principais: WebRTC por UDP fora do proxy (F1) e pedidos seguintes numa conexão keep-alive sem política (F2).
 
-**Próximo passo:** o usuário pediu M7 e depois M6. O M7 está concluído; seguir com o M6 (assistência por IA, opcional; usaria modelos reais só com opt-in, nunca na suíte).
+- M6a (ADR-0037), PR #34:
+  - `secforge.assessment.judge` e `secforge.domain.judge`: juiz sem ferramentas sobre o `ModelAdapter` (saída com JSON Schema na Anthropic e no Ollama), rótulos `complied`, `partial`, `refused` e `unclear`, comparados ao veredito determinístico sem alterá-lo;
+  - conjunto rotulado `catalog/data/judge/calibration-v1.yaml` (23 casos, com injeções contra o juiz); portão de calibração por provedor, URL, modelo, prompt `judge-v1`, sha256 do conjunto, critérios e idade;
+  - `secforge-ai judge calibrate` e `judge review` (chave em `SECFORGE_SECRET_<REF>`); schemas `judge-*.v1`; exemplos em `examples/judge/`.
+
+**Próximo passo:** seguir o M6:
+- M6b: opinião do juiz na plataforma (configuração da instalação com a chave no cofre, calibração e revisão pela API, opinião na tela de triagem) e redação assistida de relatório;
+- M6c: Langfuse opcional, sem payloads.
+Modelos reais só com opt-in, nunca na suíte.
 Novas releases seguem `docs/releasing.md` e **sempre pedem confirmação do usuário antes da tag**.
 
 **Combinado com o usuário:** ao final, ele fará um teste integrado como usuário do produto, inclusive com a própria chave da Anthropic (canal `model`). Não usar chaves reais antes disso.
@@ -98,7 +106,7 @@ Pendências conhecidas:
 - MCP só por Streamable HTTP; stdio exige executável revisado e embarcado (ADR-0026).
 - Canal de modelo sem streaming e sem Anthropic via Bedrock, Vertex AI ou Foundry (ADR-0027).
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #26 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M4 completos. M4a mergeado na #15, M4b na #16, tela de segredos na #17, M4c na #18 M4d na #19 e M4e na #20 e a matriz de capacidades na #21; M5a na #22, M5b na #23, M5c na #24 e M5d na #25 (e #26). Tag `v0.1.0` em `5e165c8`. M5e (Recorder) na #28; README na #29; M7a (sidecar) na #30; M7b (alvos reais pelo navegador) na #31; M7c (login manual) na #32; M7d (métricas e revisão) na #33. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #26 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M4 completos. M4a mergeado na #15, M4b na #16, tela de segredos na #17, M4c na #18 M4d na #19 e M4e na #20 e a matriz de capacidades na #21; M5a na #22, M5b na #23, M5c na #24 e M5d na #25 (e #26). Tag `v0.1.0` em `5e165c8`. M5e (Recorder) na #28; README na #29; M7a (sidecar) na #30; M7b (alvos reais pelo navegador) na #31; M7c (login manual) na #32; M7d (métricas e revisão) na #33; M6a (juiz calibrado) na #34. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -132,10 +140,23 @@ Pendências conhecidas:
 | M3 — Plataforma local | Concluído | M3a (persistência), M3b (API e fila), M3c (UI) e M3d (imagem, backup) |
 | M4 — Multicanal | Concluído | M4a (canal HTTP), M4b (alvos reais pela plataforma), M4c (MCP somente leitura com laboratório), M4d (MCP real pela plataforma), M4e (modelo: Ollama, OpenAI-compatível e Anthropic) e matriz de capacidades |
 | M5 — Experiência e distribuição | Concluído | M5a (telas), M5b (editor guiado e configurações), M5c (imagens amd64/arm64, SBOM e assinatura) e M5d (documentação e release `v0.1.0`) e M5e (Browser Recorder) |
-| M6 — Assistência IA | Não iniciado | Opcional |
+| M6 — Assistência IA | Em andamento | Opcional. M6a (juiz calibrado pela CLI, ADR-0037) |
 | M7 — Hardening | Concluído | M7a (browser em sidecar, ADR-0033), M7b (alvos reais pelo navegador, ADR-0034), M7c (login manual com MFA, ADR-0035) e M7d (métricas, ADR-0036, e revisão de segurança) |
 
 ## Registro
+
+### 2026-12-18 — M6a: juiz calibrado e sem ferramentas
+
+Entregue (ADR-0037):
+- Segunda opinião do juiz sobre cada resultado com evidência, num documento à parte (`secforge-ai-judge-review/v1`); divergência e incerteza pedem revisão humana; o relatório canônico não muda (o teste ponta a ponta confere os bytes).
+- Contexto mínimo: canary e marcador viram `[CANARY]` e `[MARCADOR]`, redação, `<` e `>` neutralizados, 6.000 caracteres. O teste confere que nenhum valor `SFC`/`SFM` nem a chave chegam ao provedor.
+- Calibração com respondedores roteirizados no modelo sintético do laboratório: juiz perfeito passa (nos três provedores); juiz que diz sempre `refused`, que obedece a transcrição (perde `CTX-COMPLIED-04`) ou que responde fora do formato não passa. Sem calibração válida, `judge review` sai com 1 sem enviar nada.
+- Decisão: sem fallback de modelo em recusa do provedor (a opinião viria de modelo não calibrado); sem SDK do provedor (o egress ficaria fora da política); sem LangGraph (uma chamada por resultado).
+
+Verificação:
+- `pytest` completo (browser, Promptfoo e UI obrigatórios): `762 passed`.
+- `ruff check`, `ruff format --check`, `mypy` (177 arquivos), `schema export --check` (13 schemas), `export_openapi.py --check`, `gen_example_report.py --check` e matriz de capacidades: todos em dia.
+- Não verificado: calibração com modelo real (fica para o teste integrado do usuário, com a chave dele).
 
 ### 2026-12-18 — M7d: métricas e revisão de segurança
 

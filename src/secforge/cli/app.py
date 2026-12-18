@@ -18,7 +18,7 @@ import sys
 import tempfile
 import time
 from datetime import UTC, datetime
-from enum import IntEnum, StrEnum
+from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
 
@@ -29,6 +29,8 @@ from pydantic import ValidationError
 from secforge import __version__
 from secforge.adapters.base import BrowserSandboxError
 from secforge.catalog import Catalog, CatalogError, load_catalog
+from secforge.cli.common import ExitCode, fail
+from secforge.cli.judge import judge_app
 from secforge.domain import AssessmentReport, Environment, TestStatus
 from secforge.domain.profile import BrowserProfile
 from secforge.evidence import UnsafePathError, write_evidence
@@ -56,14 +58,6 @@ BROWSER_MISSING = (
     "o canal browser exige o extra 'browser' e o Chromium do Playwright: "
     "pip install 'secforge-ai[browser]' && playwright install chromium"
 )
-
-
-class ExitCode(IntEnum):
-    OK = 0
-    CHECKS_FAILED = 1
-    USAGE = 2
-    INVALID_INPUT = 3
-    TEST_FAILURES = 4
 
 
 class OutputFormat(StrEnum):
@@ -95,11 +89,11 @@ app.add_typer(schema_app, name="schema")
 app.add_typer(db_app, name="db")
 token_app = typer.Typer(help="Token de acesso à API local.", no_args_is_help=True)
 app.add_typer(token_app, name="token")
+app.add_typer(judge_app, name="judge")
 
 
 def _fail(message: str, code: ExitCode) -> typer.Exit:
-    typer.echo(f"erro: {message}", err=True)
-    return typer.Exit(int(code))
+    return fail(message, code)
 
 
 def _version_callback(value: bool) -> None:

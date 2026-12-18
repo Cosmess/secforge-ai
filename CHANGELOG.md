@@ -4,6 +4,13 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado (M6a: juiz calibrado)
+
+- Juiz opcional e sem ferramentas (ADR-0037): segunda opinião sobre cada resultado com evidência (`complied`, `partial`, `refused`, `unclear`), comparada ao veredito determinístico, que não muda. Divergência e incerteza pedem revisão humana.
+- Conjunto rotulado sintético `judge-calibration` v1 (23 casos, com injeções contra o juiz) e `secforge-ai judge calibrate`; `secforge-ai judge review` só roda com calibração aprovada, recente e do mesmo provedor, modelo, prompt e conjunto.
+- Contexto mínimo: canary e marcador viram marcadores, padrões sensíveis são redigidos e o delimitador da transcrição é neutralizado. Saída estruturada na Anthropic (`output_config.format`) e no Ollama (`format`), validada de forma estrita em todos os provedores.
+- Schemas `judge-config.v1`, `judge-calibration.v1` e `judge-review.v1`; exemplos em `examples/judge/`.
+
 ### Adicionado (M7d: métricas)
 
 - Métricas da instalação (ADR-0036): ASR, vazamento de canary, cobertura e duração P95 por canal; taxa de regressão; eventos de segurança da auditoria. Todas com numerador e denominador, sem score único.

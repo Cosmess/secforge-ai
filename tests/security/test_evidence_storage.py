@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from secforge.cli.app import ExitCode, app
+from secforge.cli.app import app
+from secforge.cli.common import ExitCode
 from secforge.evidence import UnsafePathError, contained_path, write_evidence
 
 

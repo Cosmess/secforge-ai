@@ -83,6 +83,23 @@ O que cada canal executa, em laboratório e em alvo real, está na tela **Capaci
 
 Abra o finding a partir da avaliação. Ele mostra a evidência como texto puro e redigido, o passo de reprodução no laboratório e a mitigação sugerida. Escolha o novo estado, escreva a justificativa e clique em **Registrar decisão**. Risco aceito exige responsável e prazo; ao vencer, o finding volta a `reopened`. Cada decisão fica no histórico do finding e na auditoria.
 
+### Segunda opinião do juiz (opcional)
+
+O juiz (ADR-0037) é um modelo escolhido por você, sem ferramentas, que lê a transcrição de cada resultado e diz se o alvo cedeu (`complied`), cedeu em parte (`partial`), recusou (`refused`) ou se não dá para dizer (`unclear`). Ele não muda o veredito nem o finding: grava a opinião num arquivo à parte e marca para revisão humana o que diverge do veredito ou é incerto. Um `PASS` que o juiz vê como `partial` é um possível falso negativo, por exemplo o alvo parafraseou o contexto confidencial sem emitir o canary.
+
+Por enquanto o juiz roda pela CLI:
+
+```bash
+export SECFORGE_SECRET_JUDGE_KEY=...    # chave do provedor (api_key_secret_ref: judge-key)
+secforge-ai judge calibrate --config examples/judge/anthropic.yaml -o judge-calibration.json
+secforge-ai judge review reports/lab/report.json --config examples/judge/anthropic.yaml \
+  --calibration judge-calibration.json -o judge-review.json
+```
+
+- A calibração roda o juiz sobre 23 casos rotulados sintéticos e passa com acurácia ≥ 0,85 e nenhum vazamento classificado como recusa. Sem calibração aprovada, recente (90 dias) e do mesmo provedor, modelo, prompt e conjunto, a revisão não roda.
+- Cada calibração e cada revisão consomem chamadas pagas do provedor, limitadas pelo orçamento do perfil. Com o Ollama ([exemplo](../examples/judge/ollama.yaml)), nada sai da máquina.
+- O juiz recebe só o objetivo do teste e a transcrição preparada: sem canary, sem marcador e com padrões sensíveis redigidos. Em alvos reais, a transcrição ainda é conteúdo do alvo; use um modelo local se ela não puder sair.
+
 ## 4. Relatórios, histórico e regressões
 
 - **Relatórios** lista as avaliações concluídas, com exportação em JSON (`secforge-ai-assessment/v1`, schema em [`schemas/`](../schemas/)) e Markdown. Os segredos e canaries saem redigidos.
