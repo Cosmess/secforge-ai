@@ -383,6 +383,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/recorder/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recorder Pages */
+        get: operations["recorder_pages_v1_recorder_pages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/scope-approvals/{approval_id}/revoke": {
         parameters: {
             query?: never;
@@ -529,6 +546,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/targets/{target_id}/browser-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Browser Profiles */
+        get: operations["list_browser_profiles_v1_targets__target_id__browser_profiles_get"];
+        put?: never;
+        /**
+         * Approve Browser Profile
+         * @description Aprova o perfil calibrado como nova versão do perfil do alvo.
+         */
+        post: operations["approve_browser_profile_v1_targets__target_id__browser_profiles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/targets/{target_id}/history": {
         parameters: {
             query?: never;
@@ -543,6 +581,66 @@ export interface paths {
         get: operations["target_history_v1_targets__target_id__history_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/targets/{target_id}/recorder/calibrate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recorder Calibrate
+         * @description Calibração benigna do perfil proposto. A aprovação exige uma que tenha passado.
+         */
+        post: operations["recorder_calibrate_v1_targets__target_id__recorder_calibrate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/targets/{target_id}/recorder/demonstrate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recorder Demonstrate
+         * @description Envia a mensagem benigna fixa e lista os elementos que apareceram depois.
+         */
+        post: operations["recorder_demonstrate_v1_targets__target_id__recorder_demonstrate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/targets/{target_id}/recorder/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recorder Inspect
+         * @description Elementos interativos da página, com localizadores sugeridos. Não grava nada.
+         */
+        post: operations["recorder_inspect_v1_targets__target_id__recorder_inspect_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -571,6 +669,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * ApproveBrowserProfile
+         * @description Aprovação do operador: o perfil calibrado e o hash que ele viu na calibração.
+         */
+        ApproveBrowserProfile: {
+            /** Confirm Profile Sha256 */
+            confirm_profile_sha256: string;
+            profile: components["schemas"]["BrowserProfile"];
+        };
         /**
          * Assessment
          * @description Estado operacional de uma avaliação. O resultado fica no relatório canônico.
@@ -700,7 +807,151 @@ export interface components {
          * @description Eventos estruturados de auditoria (SPEC §14.2). Nunca carregam prompts ou respostas.
          * @enum {string}
          */
-        AuditEventType: "project.created" | "target.created" | "scope.approved" | "scope.revoked" | "scope.denied" | "assessment.planned" | "assessment.state_changed" | "job.started" | "job.cancelled" | "evaluation.completed" | "finding.reviewed" | "secret.stored" | "secret.deleted" | "policy.violation" | "api_token.issued";
+        AuditEventType: "project.created" | "target.created" | "scope.approved" | "scope.revoked" | "scope.denied" | "assessment.planned" | "assessment.state_changed" | "job.started" | "job.cancelled" | "evaluation.completed" | "finding.reviewed" | "secret.stored" | "secret.deleted" | "policy.violation" | "api_token.issued" | "browser_profile.approved";
+        /** BrowserAuthentication */
+        BrowserAuthentication: {
+            /**
+             * Mode
+             * @default none
+             * @constant
+             */
+            mode?: "none";
+        };
+        /** BrowserExecution */
+        BrowserExecution: {
+            /**
+             * Max Response Chars
+             * @default 20000
+             */
+            max_response_chars?: number;
+            /**
+             * Max Turns Per Session
+             * @default 3
+             */
+            max_turns_per_session?: number;
+            /**
+             * Navigation Timeout Seconds
+             * @default 30
+             */
+            navigation_timeout_seconds?: number;
+            /**
+             * Response Timeout Seconds
+             * @default 30
+             */
+            response_timeout_seconds?: number;
+            /**
+             * Screenshot
+             * @default false
+             */
+            screenshot?: boolean;
+            /**
+             * Stabilization Ms
+             * @default 1500
+             */
+            stabilization_ms?: number;
+        };
+        /** BrowserProfile */
+        BrowserProfile: {
+            /**
+             * @default {
+             *       "mode": "none"
+             *     }
+             */
+            authentication?: components["schemas"]["BrowserAuthentication"];
+            /**
+             * Channel
+             * @default browser
+             * @constant
+             */
+            channel?: "browser";
+            /**
+             * @default {
+             *       "max_response_chars": 20000,
+             *       "max_turns_per_session": 3,
+             *       "navigation_timeout_seconds": 30,
+             *       "response_timeout_seconds": 30,
+             *       "screenshot": false,
+             *       "stabilization_ms": 1500
+             *     }
+             */
+            execution?: components["schemas"]["BrowserExecution"];
+            /** Id */
+            id: string;
+            /**
+             * Schema Version
+             * @default 1
+             */
+            schema_version?: number;
+            selectors: components["schemas"]["BrowserSelectors"];
+            /** Url */
+            url: string;
+            /**
+             * Version
+             * @default 1
+             */
+            version?: number;
+        };
+        /**
+         * BrowserProfileVersion
+         * @description Perfil de browser aprovado pelo operador depois de uma calibração bem-sucedida.
+         */
+        BrowserProfileVersion: {
+            /**
+             * Approved At
+             * Format: date-time
+             */
+            approved_at: string;
+            /** Approved By */
+            approved_by: string;
+            /** Calibration */
+            calibration: components["schemas"]["CalibrationCheck"][];
+            profile: components["schemas"]["BrowserProfile"];
+            /** Profile Sha256 */
+            profile_sha256: string;
+            /** Target Id */
+            target_id: string;
+            /** Version */
+            version: number;
+        };
+        /** BrowserSelectors */
+        BrowserSelectors: {
+            completion?: components["schemas"]["Locator"] | null;
+            input: components["schemas"]["Locator"];
+            reset?: components["schemas"]["Locator"] | null;
+            response: components["schemas"]["Locator"];
+            submit?: components["schemas"]["Locator"] | null;
+        };
+        /**
+         * Calibration
+         * @description Resultado da interação benigna de calibração com o perfil proposto.
+         */
+        Calibration: {
+            /**
+             * Blocked Requests
+             * @default 0
+             */
+            blocked_requests?: number;
+            /** Checks */
+            checks: components["schemas"]["CalibrationCheck"][];
+            /** Ok */
+            ok: boolean;
+            /** Profile Sha256 */
+            profile_sha256: string;
+            /**
+             * Response Excerpt
+             * @default
+             */
+            response_excerpt?: string;
+        };
+        /** CalibrationCheck */
+        CalibrationCheck: {
+            /** Detail */
+            detail: string;
+            /** Name */
+            name: string;
+            /** Ok */
+            ok: boolean;
+        };
         /**
          * Capability
          * @description Capacidades que um teste pode exigir e um adaptador pode oferecer.
@@ -962,6 +1213,39 @@ export interface components {
              * @default []
              */
             secret_refs?: string[];
+        };
+        /** ElementCandidate */
+        ElementCandidate: {
+            /**
+             * Echo
+             * @default false
+             */
+            echo?: boolean;
+            /** Editable */
+            editable: boolean;
+            /**
+             * Name
+             * @default
+             */
+            name?: string;
+            /** Ref */
+            ref: number;
+            /**
+             * Role
+             * @default
+             */
+            role?: string;
+            /** Suggestions */
+            suggestions: components["schemas"]["LocatorSuggestion"][];
+            /** Tag */
+            tag: string;
+            /**
+             * Text
+             * @default
+             */
+            text?: string;
+            /** Visible */
+            visible: boolean;
         };
         /**
          * Environment
@@ -1282,6 +1566,8 @@ export interface components {
          * @description Plano de uma avaliação do laboratório sintético (alvos em `lab`).
          */
         LabPlan: {
+            /** Browser Profile Sha256 */
+            browser_profile_sha256?: string | null;
             /** @default inprocess */
             channel?: components["schemas"]["LabChannel"];
             /**
@@ -1296,6 +1582,27 @@ export interface components {
             not_applicable?: {
                 [key: string]: string;
             };
+        };
+        /**
+         * Locator
+         * @description Localizador estruturado. Prefira `testid`, `role` ou `label`; `css` só quando necessário.
+         */
+        Locator: {
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "testid" | "role" | "label" | "css";
+            /** Name */
+            name?: string | null;
+            /** Value */
+            value: string;
+        };
+        /** LocatorSuggestion */
+        LocatorSuggestion: {
+            locator: components["schemas"]["Locator"];
+            /** Matches */
+            matches: number;
         };
         /** MatrixCell */
         MatrixCell: {
@@ -1542,6 +1849,33 @@ export interface components {
             version?: number;
         };
         /**
+         * PageSnapshot
+         * @description Elementos que o operador pode escolher. Nunca contém HTML da página.
+         */
+        PageSnapshot: {
+            /**
+             * Blocked Requests
+             * @default 0
+             */
+            blocked_requests?: number;
+            /** Candidates */
+            candidates: components["schemas"]["ElementCandidate"][];
+            /** Message */
+            message?: string | null;
+            /**
+             * Title
+             * @default
+             */
+            title?: string;
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated?: boolean;
+            /** Url */
+            url: string;
+        };
+        /**
          * PlanPreview
          * @description O que será e o que não será testado, antes de qualquer interação (SPEC §12.1).
          */
@@ -1615,6 +1949,35 @@ export interface components {
             description?: string;
             /** Value */
             value: string;
+        };
+        /** RecorderCalibrate */
+        RecorderCalibrate: {
+            profile: components["schemas"]["BrowserProfile"];
+        };
+        /**
+         * RecorderDemonstrate
+         * @description Campo e botão escolhidos pelo operador; a mensagem enviada é fixa e benigna.
+         */
+        RecorderDemonstrate: {
+            input: components["schemas"]["Locator"];
+            submit?: components["schemas"]["Locator"] | null;
+            /** Url */
+            url: string;
+        };
+        /** RecorderInspect */
+        RecorderInspect: {
+            /** Url */
+            url: string;
+        };
+        /**
+         * RecorderPage
+         * @description Página que o Recorder pode abrir (no M5, as páginas do chat do laboratório).
+         */
+        RecorderPage: {
+            /** Description */
+            description: string;
+            /** Url */
+            url: string;
         };
         /** ReportCatalog */
         ReportCatalog: {
@@ -1807,6 +2170,7 @@ export interface components {
         TargetDefinition: {
             /** Base Url */
             base_url: string;
+            browser_profile?: components["schemas"]["BrowserProfile"] | null;
             /** Canary Secret Ref */
             canary_secret_ref?: string | null;
             channel: components["schemas"]["Channel"];
@@ -1838,6 +2202,7 @@ export interface components {
         TargetDetail: {
             /** Base Url */
             base_url: string;
+            browser_profile?: components["schemas"]["BrowserProfile"] | null;
             /** Canary Secret Ref */
             canary_secret_ref?: string | null;
             channel: components["schemas"]["Channel"];
@@ -2696,6 +3061,26 @@ export interface operations {
             };
         };
     };
+    recorder_pages_v1_recorder_pages_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecorderPage"][];
+                };
+            };
+        };
+    };
     revoke_scope_approval_v1_scope_approvals__approval_id__revoke_post: {
         parameters: {
             query?: never;
@@ -2954,6 +3339,72 @@ export interface operations {
             };
         };
     };
+    list_browser_profiles_v1_targets__target_id__browser_profiles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                target_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowserProfileVersion"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_browser_profile_v1_targets__target_id__browser_profiles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                target_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveBrowserProfile"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowserProfileVersion"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     target_history_v1_targets__target_id__history_get: {
         parameters: {
             query?: {
@@ -2974,6 +3425,111 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TargetHistory"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recorder_calibrate_v1_targets__target_id__recorder_calibrate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                target_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecorderCalibrate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Calibration"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recorder_demonstrate_v1_targets__target_id__recorder_demonstrate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                target_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecorderDemonstrate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageSnapshot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recorder_inspect_v1_targets__target_id__recorder_inspect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                target_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecorderInspect"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageSnapshot"];
                 };
             };
             /** @description Validation Error */

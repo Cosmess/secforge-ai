@@ -367,3 +367,19 @@ def test_catalog_matrix_markdown_and_json() -> None:
     as_json = runner.invoke(app, ["catalog", "matrix", "--format", "json"])
     routes = {r["id"] for r in json.loads(as_json.output)["routes"]}
     assert {"http-target", "mcp-target", "model-target", "browser-target"} <= routes
+
+
+def test_browser_profile_option_is_validated(tmp_path: Path) -> None:
+    profile = tmp_path / "perfil.yaml"
+    profile.write_text(
+        "id: x\nurl: http://example.com/chat\n"
+        "selectors: {input: {by: testid, value: a}, response: {by: testid, value: b}}\n",
+        encoding="utf-8",
+    )
+    wrong_channel = runner.invoke(app, ["lab", "run", "--browser-profile", str(profile)])
+    assert wrong_channel.exit_code == 2
+    outside = runner.invoke(
+        app, ["lab", "run", "--channel", "browser", "--browser-profile", str(profile)]
+    )
+    assert outside.exit_code == 3
+    assert "laboratório" in outside.output

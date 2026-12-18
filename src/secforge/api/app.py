@@ -12,10 +12,11 @@ import importlib.util
 import json
 import logging
 import secrets
+import threading
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager, suppress
-from dataclasses import dataclass
-from datetime import UTC, datetime
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -28,6 +29,7 @@ from pydantic import JsonValue, ValidationError
 from secforge import __version__
 from secforge.api.progress import ProgressBus
 from secforge.api.schemas import (
+    ApproveBrowserProfile,
     CatalogFramework,
     CatalogInfo,
     CatalogProbe,
@@ -43,6 +45,10 @@ from secforge.api.schemas import (
     PlanPreview,
     PlanPreviewRequest,
     PutSecret,
+    RecorderCalibrate,
+    RecorderDemonstrate,
+    RecorderInspect,
+    RecorderPage,
     ResultPage,
     ReviewFinding,
     RevokeScopeApproval,
@@ -90,6 +96,7 @@ from secforge.domain import (
     TestCase,
 )
 from secforge.domain.base import IDENTIFIER_PATTERN
+from secforge.domain.recorder import Calibration, PageSnapshot, profile_digest
 from secforge.evidence import UnsafePathError
 from secforge.evidence.storage import contained_path
 from secforge.lab.runner import CHANNEL_LIMITATIONS, LabChannel, lab_suite
@@ -98,6 +105,7 @@ from secforge.scope import PolicyConfig, PolicyEngine, Resolver
 from secforge.store import (
     Assessment,
     AuditEvent,
+    BrowserProfileVersion,
     ConflictError,
     FindingTransition,
     NotFoundError,
@@ -388,7 +396,21 @@ def _preview(ctx: _Context, target: TargetDefinition, body: PlanPreviewRequest) 
     if target.environment is Environment.LAB:
         if not isinstance(body.plan, LabPlan):
             raise HTTPException(422, "alvos de laboratório usam o plano 'lab'")
-        return _lab_preview(ctx.catalog, body.plan)
+        profile = target.browser_profile if body.plan.channel is LabChannel.BROWSER else None
+        plan = body.plan.model_copy(
+            update={"browser_profile_sha256": profile_digest(profile) if profile else None}
+        )
+        preview = _lab_preview(ctx.catalog, plan)
+        if plan.channel is not LabChannel.BROWSER:
+            return preview
+        note = (
+            f"Perfil de browser aprovado pelo Recorder: versão {profile.version}, "
+            f"página {profile.url}."
+            if profile
+            else "Perfil de browser padrão do laboratório (página /chat); grave outro no "
+            "Recorder do alvo."
+        )
+        return preview.model_copy(update={"limitations": (*preview.limitations, note)})
     if not isinstance(body.plan, TargetPlan):
         raise HTTPException(422, f"alvo em {target.environment} usa o plano 'target'")
     return _target_preview(ctx, target, body.plan, body.approval_id)
@@ -460,8 +482,9 @@ def create_app(
     async def _domain_error(_request: Request, exc: Exception) -> JSONResponse:
         return JSONResponse({"detail": str(exc)}, status_code=_status_for(exc))
 
-    ctx = _Context(store, catalog, clock, evidence_dir, engine)
+    ctx = _Context(store, catalog, clock, evidence_dir, engine, browser_sandbox)
     _routes_catalog(app, ctx)
+    _routes_recorder(app, ctx)
     _routes_projects(app, ctx)
     _routes_assessments(app, ctx)
     _routes_assessment_outputs(app, ctx)
@@ -481,6 +504,14 @@ def create_app(
     return app
 
 
+@dataclass
+class _RecorderState:
+    """Um passo do Recorder por vez e as calibrações que passaram, por alvo e hash."""
+
+    busy: threading.Lock = field(default_factory=threading.Lock)
+    calibrated: dict[tuple[str, str], tuple[datetime, Calibration]] = field(default_factory=dict)
+
+
 @dataclass(frozen=True)
 class _Context:
     store: Store
@@ -488,6 +519,8 @@ class _Context:
     clock: Clock
     evidence_dir: Path
     engine: PolicyEngine
+    browser_sandbox: bool = True
+    recorder: _RecorderState = field(default_factory=_RecorderState)
 
 
 UI_MISSING = (
@@ -952,6 +985,104 @@ def _routes_admin(app: FastAPI, ctx: _Context) -> None:
     def delete_secret(ref: str) -> None:
         """Recusado (409) enquanto algum alvo referenciar o segredo."""
         store.delete_secret(ref, at=clock(), actor=OPERATOR)
+
+
+CALIBRATION_TTL = timedelta(minutes=30)
+"""Quanto tempo uma calibração bem-sucedida vale para aprovar o perfil."""
+RECORDER_REAL_TARGETS = (
+    "o Recorder grava perfis de alvos do laboratório; alvos reais pelo navegador, com login "
+    "manual, chegam no modo endurecido (M7)"
+)
+
+
+def _recorder_target(ctx: _Context, target_id: str) -> TargetDefinition:
+    target = ctx.store.get_target(target_id)
+    if target.channel is not Channel.BROWSER:
+        raise HTTPException(422, "o Recorder só vale para alvos do canal browser")
+    if target.environment is not Environment.LAB:
+        raise HTTPException(422, RECORDER_REAL_TARGETS)
+    return target
+
+
+def _recorder_step[T](ctx: _Context, step: Callable[[], T]) -> T:
+    """Roda um passo do Recorder, um por vez, e traduz as falhas em status HTTP."""
+    from secforge.adapters.base import BrowserSandboxError, ScopeDeniedError  # noqa: PLC0415
+
+    if not ctx.recorder.busy.acquire(blocking=False):
+        raise HTTPException(409, "o Recorder já está em uso; tente de novo em instantes")
+    try:
+        return step()
+    except ModuleNotFoundError as exc:
+        raise HTTPException(503, "o canal browser não está instalado (extra browser)") from exc
+    except BrowserSandboxError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except ScopeDeniedError as exc:
+        raise HTTPException(403, f"escopo negado: {exc.reason}") from exc
+    except ValueError as exc:  # inclui RecorderError e URL fora do laboratório
+        raise HTTPException(422, str(exc)) from exc
+    finally:
+        ctx.recorder.busy.release()
+
+
+def _routes_recorder(app: FastAPI, ctx: _Context) -> None:
+    """Browser Recorder (SPEC §7.2, ADR-0032)."""
+    from secforge.lab import recorder as lab_recorder  # noqa: PLC0415
+
+    store, clock, sandbox = ctx.store, ctx.clock, ctx.browser_sandbox
+
+    @app.get("/v1/recorder/pages")
+    def recorder_pages() -> list[RecorderPage]:
+        return [RecorderPage(url=u, description=d) for u, d in lab_recorder.lab_pages().items()]
+
+    @app.post("/v1/targets/{target_id}/recorder/inspect")
+    def recorder_inspect(target_id: str, body: RecorderInspect) -> PageSnapshot:
+        """Elementos interativos da página, com localizadores sugeridos. Não grava nada."""
+        _recorder_target(ctx, target_id)
+        return _recorder_step(ctx, lambda: lab_recorder.inspect_lab(body.url, sandbox=sandbox))
+
+    @app.post("/v1/targets/{target_id}/recorder/demonstrate")
+    def recorder_demonstrate(target_id: str, body: RecorderDemonstrate) -> PageSnapshot:
+        """Envia a mensagem benigna fixa e lista os elementos que apareceram depois."""
+        _recorder_target(ctx, target_id)
+        return _recorder_step(
+            ctx,
+            lambda: lab_recorder.demonstrate_lab(
+                body.url, body.input, body.submit, sandbox=sandbox
+            ),
+        )
+
+    @app.post("/v1/targets/{target_id}/recorder/calibrate")
+    def recorder_calibrate(target_id: str, body: RecorderCalibrate) -> Calibration:
+        """Calibração benigna do perfil proposto. A aprovação exige uma que tenha passado."""
+        _recorder_target(ctx, target_id)
+        result = _recorder_step(
+            ctx, lambda: lab_recorder.calibrate_lab(body.profile, sandbox=sandbox)
+        )
+        if result.ok:
+            ctx.recorder.calibrated[(target_id, result.profile_sha256)] = (clock(), result)
+        return result
+
+    @app.post("/v1/targets/{target_id}/browser-profiles", status_code=201)
+    def approve_browser_profile(
+        target_id: str, body: ApproveBrowserProfile
+    ) -> BrowserProfileVersion:
+        """Aprova o perfil calibrado como nova versão do perfil do alvo."""
+        _recorder_target(ctx, target_id)
+        digest = profile_digest(body.profile)
+        if body.confirm_profile_sha256 != digest:
+            raise HTTPException(409, "o perfil mudou desde a calibração; calibre de novo")
+        found = ctx.recorder.calibrated.get((target_id, digest))
+        if found is None or clock() - found[0] > CALIBRATION_TTL:
+            raise HTTPException(409, "calibre o perfil antes de aprovar (a calibração vale 30 min)")
+        version = store.approve_browser_profile(
+            target_id, body.profile, found[1], at=clock(), actor=OPERATOR
+        )
+        ctx.recorder.calibrated.pop((target_id, digest), None)
+        return version
+
+    @app.get("/v1/targets/{target_id}/browser-profiles")
+    def list_browser_profiles(target_id: str) -> list[BrowserProfileVersion]:
+        return store.list_browser_profiles(target_id)
 
 
 def _finding_page(items: list[Finding], limit: int, offset: int) -> FindingPage:

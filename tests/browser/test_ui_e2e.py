@@ -126,6 +126,7 @@ def test_operator_flow_in_real_browser(server: tuple[str, str]) -> None:
 
         _check_catalog_and_reports(page)
         _check_guided_target_and_settings(page, base)
+        _check_recorder(page, base)
 
         page.get_by_role("button", name="Sair").click()
         expect(page.get_by_role("heading", name="Primeiro acesso")).to_be_visible()
@@ -183,3 +184,41 @@ def _check_guided_target_and_settings(page: Any, base: str) -> None:
     settings = page.get_by_test_id("settings")
     expect(settings).to_contain_text("Ambientes avaliáveis")
     expect(settings).to_contain_text("--allow-environment")
+
+
+def _check_recorder(page: Any, base: str) -> None:
+    expect = sync_api.expect
+    # Recorder: um chat de laboratório sem test IDs, configurado sem editar código (M5).
+    page.goto(base + "/#/projects/laboratorio")
+    page.get_by_label("Identificador").fill("chat-web")
+    page.get_by_label("Nome", exact=True).fill("Chat web")
+    page.get_by_label("Responsável (dono do sistema)").fill("Equipe do chat")
+    page.get_by_label("Canal").select_option("browser")
+    page.get_by_label("URL base").fill("http://lab.secforge.test/")
+    page.get_by_role("button", name="Criar alvo").click()
+    page.get_by_role("link", name="Chat web").click()
+    expect(page.get_by_test_id("browser-profile")).to_contain_text("perfil padrão")
+    page.get_by_role("link", name="Gravar perfil (Recorder)").click()
+
+    page.get_by_label("Página do chat").select_option("http://lab-chat.secforge.test/chat/semantic")
+    page.get_by_role("button", name="Inspecionar página").click()
+    expect(page.get_by_test_id("recorder-inspect")).to_contain_text("elementos encontrados")
+    expect(page.get_by_label("Campo de mensagem")).to_contain_text("Sua pergunta")
+    page.get_by_role("button", name="Demonstrar com a mensagem de calibração").click()
+    demo = page.get_by_test_id("recorder-demo")
+    expect(demo).to_contain_text("sua mensagem")
+    expect(demo).to_contain_text("Assistente")
+    page.get_by_role("button", name="Calibrar").click()
+    calibration = page.get_by_test_id("recorder-calibration")
+    expect(calibration).to_contain_text("a resposta do assistente foi capturada", timeout=30_000)
+    page.get_by_role("button", name="Aprovar perfil").click()
+    expect(page.get_by_test_id("recorder-approved")).to_contain_text("Versão 1 aprovada")
+
+    page.get_by_role("link", name="Voltar ao alvo").click()
+    expect(page.get_by_test_id("browser-profile")).to_contain_text("Versão 1")
+    expect(page.get_by_test_id("browser-profile")).to_contain_text('papel article "Assistente"')
+    page.get_by_role("link", name="Nova avaliação").click()
+    page.get_by_label("Canal").select_option("browser")
+    page.get_by_role("button", name="Revisar plano").click()
+    note = page.get_by_text("Perfil de browser aprovado pelo Recorder", exact=False)
+    expect(note).to_be_visible()

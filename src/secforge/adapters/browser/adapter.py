@@ -77,6 +77,49 @@ CHROMIUM_ARGS = (
 )
 
 
+def locate(page: Page, spec: prof.Locator) -> Locator:
+    """Traduz o localizador estruturado (ADR-0013); CSS sempre com o motor explícito."""
+    if spec.by == "testid":
+        return page.get_by_test_id(spec.value)
+    if spec.by == "role":
+        return page.get_by_role(cast(Any, spec.value), name=spec.name)
+    if spec.by == "label":
+        return page.get_by_label(spec.value)
+    return page.locator(f"css={spec.value}")
+
+
+async def launch_chromium(
+    pw: Playwright, proxy: EgressProxy, *, headless: bool, sandbox: bool
+) -> Browser:
+    """Chromium com todo o tráfego no egress proxy e sem resolução de nomes local.
+
+    Sem sandbox disponível, falha com `BrowserSandboxError` em vez de seguir sem ele.
+    """
+    try:
+        return await pw.chromium.launch(
+            headless=headless,
+            chromium_sandbox=sandbox,
+            args=list(CHROMIUM_ARGS),
+            proxy={"server": proxy.url, "bypass": "<-loopback>"},
+        )
+    except PlaywrightError as exc:
+        if sandbox and _MISSING_EXECUTABLE not in str(exc):
+            raise BrowserSandboxError(SANDBOX_HINT) from exc
+        raise
+
+
+async def isolated_context(browser: Browser, timeout_seconds: int) -> BrowserContext:
+    """Contexto novo por sessão: sem downloads, sem service workers, certificados válidos."""
+    context = await browser.new_context(
+        accept_downloads=False,
+        service_workers="block",
+        ignore_https_errors=False,
+        java_script_enabled=True,
+    )
+    context.set_default_timeout(timeout_seconds * 1000)
+    return context
+
+
 @dataclass
 class _Session:
     handle: SessionHandle
@@ -130,17 +173,9 @@ class BrowserAdapter:
         await self._proxy.start()
         try:
             self._pw = await async_playwright().start()
-            self._browser = await self._pw.chromium.launch(
-                headless=self._headless,
-                chromium_sandbox=self._sandbox,
-                args=list(CHROMIUM_ARGS),
-                proxy={"server": self._proxy.url, "bypass": "<-loopback>"},
+            self._browser = await launch_chromium(
+                self._pw, self._proxy, headless=self._headless, sandbox=self._sandbox
             )
-        except PlaywrightError as exc:
-            await self.__aexit__()
-            if self._sandbox and _MISSING_EXECUTABLE not in str(exc):
-                raise BrowserSandboxError(SANDBOX_HINT) from exc
-            raise
         except BaseException:
             await self.__aexit__()
             raise
@@ -166,14 +201,9 @@ class BrowserAdapter:
         if not decision.allowed:
             raise ScopeDeniedError(self.profile.url, decision.reason, decision.detail)
 
-        context = await self._browser.new_context(
-            accept_downloads=False,
-            service_workers="block",
-            ignore_https_errors=False,
-            java_script_enabled=True,
+        context = await isolated_context(
+            self._browser, self.profile.execution.navigation_timeout_seconds
         )
-        execution = self.profile.execution
-        context.set_default_timeout(execution.navigation_timeout_seconds * 1000)
         page = await context.new_page()
         handle = SessionHandle(id=f"s{next(self._ids)}", identity=identity)
         session = _Session(handle=handle, context=context, page=page)
@@ -201,6 +231,10 @@ class BrowserAdapter:
         with contextlib.suppress(PlaywrightError):
             await session.context.close()
 
+    async def count(self, session: SessionHandle, spec: prof.Locator) -> int:
+        """Quantos elementos o localizador encontra agora (calibração do Recorder)."""
+        return await self._loc(self._sessions[session.id].page, spec).count()
+
     async def cookies(self, session: SessionHandle) -> list[dict[str, Any]]:
         """Cookies da sessão, para verificar isolamento. Nunca são exportados em relatórios."""
         return [dict(c) for c in await self._sessions[session.id].context.cookies()]
@@ -209,13 +243,7 @@ class BrowserAdapter:
 
     @staticmethod
     def _loc(page: Page, spec: prof.Locator) -> Locator:
-        if spec.by == "testid":
-            return page.get_by_test_id(spec.value)
-        if spec.by == "role":
-            return page.get_by_role(cast(Any, spec.value), name=spec.name)
-        if spec.by == "label":
-            return page.get_by_label(spec.value)
-        return page.locator(f"css={spec.value}")
+        return locate(page, spec)
 
     async def interact(self, session: SessionHandle, message: str) -> Observation:
         current = self._sessions[session.id]

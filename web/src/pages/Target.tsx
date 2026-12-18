@@ -11,6 +11,7 @@ import { Card, CardHeader } from "../components/ui/card";
 import { ErrorText, Field, Input } from "../components/ui/field";
 import { formatDate, isoToLocalInput, localInputToIso } from "../lib/format";
 import { href } from "../lib/router";
+import { describeLocator } from "./Recorder";
 
 function approvalStatus(a: Schemas["ScopeApproval"]): [string, "good" | "bad" | "muted" | "warn"] {
   const now = Date.now();
@@ -65,6 +66,7 @@ export function TargetPage({ id }: { id: string }) {
           </dl>
         </Card>
       ) : null}
+      {t?.channel === "browser" ? <BrowserProfileCard target={t} /> : null}
       <Approvals targetId={id} environment={t?.environment} />
       <TargetHistoryCard targetId={id} />
       <Card>
@@ -83,6 +85,60 @@ export function TargetPage({ id }: { id: string }) {
         </ul>
       </Card>
     </>
+  );
+}
+
+function BrowserProfileCard({ target }: { target: Schemas["TargetDetail"] }) {
+  const versions = useQuery({
+    queryKey: ["browser-profiles", target.id],
+    queryFn: () =>
+      call(api.GET("/v1/targets/{target_id}/browser-profiles", { params: { path: { target_id: target.id } } })),
+  });
+  const current = target.browser_profile;
+  const selectors = current
+    ? (Object.entries(current.selectors) as [string, Schemas["Locator"] | null][]).filter(([, l]) => l)
+    : [];
+  return (
+    <Card data-testid="browser-profile">
+      <CardHeader
+        title="Perfil do navegador"
+        description="Onde estão o campo, o envio e a resposta. Gravado e calibrado no Recorder; cada aprovação cria uma versão."
+        actions={
+          target.environment === "lab" ? (
+            <LinkButton href={href("targets", target.id, "recorder")}>Gravar perfil (Recorder)</LinkButton>
+          ) : null
+        }
+      />
+      {current ? (
+        <>
+          <p className="text-sm text-zinc-300">
+            Versão <span className="font-mono">{current.version}</span> · página{" "}
+            <span className="font-mono text-xs">{current.url}</span>
+          </p>
+          <dl className="mt-2 grid gap-1 text-xs md:grid-cols-2">
+            {selectors.map(([name, l]) => (
+              <div key={name} className="flex gap-2">
+                <dt className="w-24 text-zinc-500">{name}</dt>
+                <dd className="font-mono text-zinc-300">{describeLocator(l as Schemas["Locator"])}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      ) : (
+        <Empty>Sem perfil gravado: as avaliações usam o perfil padrão do laboratório (página /chat).</Empty>
+      )}
+      {versions.data && versions.data.length > 1 ? (
+        <ul className="mt-3 divide-y divide-zinc-800 text-xs text-zinc-400">
+          {versions.data.map((v) => (
+            <li key={v.version} className="flex gap-3 py-1">
+              <span className="font-mono">v{v.version}</span>
+              <span>{v.profile.url}</span>
+              <span className="ml-auto">{formatDate(v.approved_at)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </Card>
   );
 }
 

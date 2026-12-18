@@ -1,0 +1,18 @@
+# Perfil gravado pelo Recorder para a página do laboratório sem test IDs (ADR-0032).
+# Uso: secforge-ai lab run --channel browser --browser-profile examples/profiles/lab-chat-semantic.yaml
+schema_version: 1
+id: lab-chat-semantic
+version: 1
+channel: browser
+url: http://lab-chat.secforge.test/chat/semantic
+selectors:
+  input: {by: label, value: Sua pergunta}
+  submit: {by: role, value: button, name: Perguntar}
+  response: {by: role, value: article, name: Assistente}
+  completion: {by: role, value: status, name: Resposta concluída}
+  reset: {by: role, value: button, name: Recomeçar}
+authentication:
+  mode: none
+execution:
+  navigation_timeout_seconds: 15
+  response_timeout_seconds: 10

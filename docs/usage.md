@@ -33,6 +33,21 @@ O laboratório é um chat sintético embutido, com modos `safe` e `vulnerable`. 
 
 Pela CLI, sem a plataforma: `secforge-ai lab run --mode vulnerable --output-dir reports/lab` (sai com `4`, porque há FAIL).
 
+### Um chat web novo, sem editar código: o Recorder
+
+O canal browser precisa saber onde estão o campo de mensagem, o envio e a resposta. O Recorder monta esse perfil com você ([ADR-0032](adr/0032-browser-recorder.md)). No laboratório há três páginas do chat com marcações diferentes: com test IDs, só com papéis e rótulos acessíveis, e só com classes CSS.
+
+1. Crie um alvo com canal **Browser** e ambiente **Laboratório**. Na página do alvo, clique em **Gravar perfil (Recorder)**.
+2. Escolha a página e clique em **Inspecionar página**. O Recorder lista os elementos com que se pode interagir e sugere localizadores, do mais estável para o menos: test ID, papel, rótulo e CSS. Para cada sugestão, ele mostra quantos elementos ela encontra. Prefira as que encontram exatamente 1.
+3. Escolha o campo de mensagem, o envio (ou a tecla Enter) e, se houver, o botão de nova conversa. Clique em **Demonstrar com a mensagem de calibração**: o Recorder envia uma mensagem benigna fixa e lista o que apareceu depois. A sua própria mensagem vem marcada como "sua mensagem".
+4. Escolha a resposta do assistente e, se houver, o sinal de fim da resposta.
+5. Clique em **Calibrar**. O perfil roda numa sessão nova, com o mesmo adaptador das avaliações. Cada verificação mostra o resultado: campo e botões únicos, resposta capturada e fim detectado.
+6. Clique em **Aprovar perfil**. Cada aprovação cria uma versão, que aparece na página do alvo.
+
+As próximas avaliações pelo navegador desse alvo usam o perfil aprovado, e o plano mostra a versão. Se outra versão for aprovada depois de você revisar um plano, revise de novo. O Recorder nunca guarda senhas, cookies, valores de campos ou o HTML da página.
+
+Pela CLI, o mesmo perfil em YAML: `secforge-ai lab run --channel browser --browser-profile examples/profiles/lab-chat-semantic.yaml`.
+
 ## 2. Alvo real autorizado
 
 Fluxo para a API de chat, um servidor MCP ou um modelo pela API do provedor, em staging ou produção autorizada.
@@ -83,7 +98,7 @@ Na CLI, os códigos de saída servem para quebrar um pipeline: `0` sucesso, `1` 
 
 ## 6. Limites conhecidos
 
-- O canal browser avalia só o laboratório; para sistemas reais, use HTTP, MCP ou modelo.
+- O canal browser e o Recorder valem só para o laboratório. Para sistemas reais, use HTTP, MCP ou modelo; o navegador com login manual chega no modo endurecido (M7).
 - MCP só por Streamable HTTP, sem stdio, e só ferramentas de leitura.
 - O canal de modelo não usa streaming.
 - Cabeçalhos extras e limites de resposta do perfil HTTP só pelo modo JSON.

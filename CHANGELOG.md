@@ -4,6 +4,24 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado (M5e: Browser Recorder)
+
+- Browser Recorder com aprovação do operador (ADR-0032), em quatro passos:
+  - inspecionar: elementos interativos da página, com localizadores sugeridos (test ID, papel, rótulo, CSS) e quantos elementos cada um encontra;
+  - demonstrar: envia uma mensagem benigna fixa e lista o que apareceu depois, com a mensagem enviada marcada como eco;
+  - calibrar: roda o perfil com o próprio adaptador de browser e confere campo e botões únicos, resposta capturada e fim detectado;
+  - aprovar: só com o hash de uma calibração que passou; grava uma nova versão, auditada.
+- Endpoints `GET /v1/recorder/pages`, `POST /v1/targets/{id}/recorder/inspect|demonstrate|calibrate`, `POST` e `GET /v1/targets/{id}/browser-profiles`.
+- Tela **Recorder** e cartão **Perfil do navegador** na página do alvo, com o histórico de versões.
+- Laboratório com mais duas páginas do chat: `/chat/semantic` (papéis e rótulos, sem test IDs) e `/chat/plain` (só classes CSS).
+- `secforge-ai lab run --channel browser --browser-profile ARQUIVO`, com o exemplo `examples/profiles/lab-chat-semantic.yaml`.
+- Tabela `browser_profile_versions` (migração `0003`) e evento de auditoria `browser_profile.approved`.
+
+### Mudado
+
+- Avaliações browser do laboratório usam o perfil aprovado do alvo. O hash do perfil (`browser_profile_sha256`) entra no plano: aprovar outra versão exige revisar o plano, e uma avaliação na fila falha sem executar se o perfil mudar.
+- O cadastro de alvo não aceita `browser_profile`: o perfil só entra pela aprovação no Recorder.
+
 ## [0.1.0] - 2026-12-18
 
 Primeira release. Plataforma local de avaliação de segurança de aplicações de IA, deny-by-default, com:

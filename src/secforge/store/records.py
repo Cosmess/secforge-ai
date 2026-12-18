@@ -7,7 +7,9 @@ from typing import Annotated, Any
 from pydantic import Field, StringConstraints
 
 from secforge.domain import AssessmentState, AuditEventType, FindingState
-from secforge.domain.base import AwareDatetime, Identifier, ShortText, StrictModel
+from secforge.domain.base import AwareDatetime, Identifier, Sha256Hex, ShortText, StrictModel
+from secforge.domain.profile import BrowserProfile
+from secforge.domain.recorder import CalibrationCheck
 
 Actor = Annotated[str, StringConstraints(min_length=1, max_length=128)]
 Justification = Annotated[str, StringConstraints(min_length=1, max_length=2000)]
@@ -56,6 +58,18 @@ class AuditEvent(StrictModel):
     actor: Actor
     subject_id: Identifier | None
     data: dict[str, Any]
+
+
+class BrowserProfileVersion(StrictModel):
+    """Perfil de browser aprovado pelo operador depois de uma calibração bem-sucedida."""
+
+    target_id: Identifier
+    version: Annotated[int, Field(ge=1)]
+    profile: BrowserProfile
+    profile_sha256: Sha256Hex
+    approved_at: AwareDatetime
+    approved_by: Actor
+    calibration: tuple[CalibrationCheck, ...]
 
 
 class SecretInfo(StrictModel):

@@ -23,12 +23,14 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
 
 import typer
+import yaml
 from pydantic import ValidationError
 
 from secforge import __version__
 from secforge.adapters.base import BrowserSandboxError
 from secforge.catalog import Catalog, CatalogError, load_catalog
 from secforge.domain import AssessmentReport, Environment, TestStatus
+from secforge.domain.profile import BrowserProfile
 from secforge.evidence import UnsafePathError, write_evidence
 from secforge.lab import LabChat, LabMode
 from secforge.lab.checks import run_lab_checks
@@ -217,6 +219,22 @@ def _parse_not_applicable(items: list[str], catalog: Catalog) -> dict[str, str]:
     return na
 
 
+def _load_browser_profile(path: Path, channel: LabChannel) -> BrowserProfile:
+    from secforge.lab.recorder import lab_page_path  # noqa: PLC0415
+
+    if channel is not LabChannel.BROWSER:
+        raise _fail("--browser-profile só vale com --channel browser", ExitCode.USAGE)
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        profile = BrowserProfile.model_validate(data)
+        lab_page_path(profile.url)
+    except OSError as exc:
+        raise _fail(f"não foi possível ler {path}: {exc.strerror}", ExitCode.INVALID_INPUT) from exc
+    except (yaml.YAMLError, ValueError) as exc:
+        raise _fail(f"perfil de browser inválido: {exc}", ExitCode.INVALID_INPUT) from exc
+    return profile
+
+
 @lab_app.command("run")
 def lab_run(
     mode: Annotated[LabMode, typer.Option(help="Modo do chat sintético.")] = LabMode.SAFE,
@@ -255,6 +273,14 @@ def lab_run(
             help="TESTE=justificativa: marca um testcase como não aplicável (repetível).",
         ),
     ] = None,
+    browser_profile: Annotated[
+        Path | None,
+        typer.Option(
+            "--browser-profile",
+            help="Perfil de browser (YAML ou JSON) para --channel browser, como o que o "
+            "Recorder aprova; precisa apontar para uma página do chat do laboratório.",
+        ),
+    ] = None,
 ) -> None:
     """Executa o catálogo de laboratório e grava relatório JSON, Markdown e evidências.
 
@@ -268,6 +294,7 @@ def lab_run(
         raise _fail(str(exc), ExitCode.INVALID_INPUT) from exc
 
     na = _parse_not_applicable(not_applicable or [], catalog)
+    profile = _load_browser_profile(browser_profile, channel) if browser_profile else None
 
     if channel is LabChannel.BROWSER and not browser_sandbox:
         typer.echo("aviso: Chromium sem sandbox; isso fica registrado no relatório", err=True)
@@ -280,6 +307,7 @@ def lab_run(
             browser_sandbox=browser_sandbox,
             not_applicable=na,
             promptfoo_bin=promptfoo_bin,
+            browser_profile=profile,
         )
     except ModuleNotFoundError as exc:
         missing = MCP_MISSING if channel is LabChannel.MCP else BROWSER_MISSING
