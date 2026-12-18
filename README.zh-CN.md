@@ -1,4 +1,4 @@
-<!-- i18n-source: README.pt-BR.md sha256:15a86e634b0643fc04fc294499e9adfd2b616887d22561d18b3f9cf1c64e48b1 -->
+<!-- i18n-source: README.pt-BR.md sha256:02da600c853276e4b6f9114a07474017d0ba2bc1f4a6880dc59550a2c5b9f813 -->
 # SecForge AI
 
 [English](README.md) · [Português (Brasil)](README.pt-BR.md) · **简体中文** · [Русский](README.ru.md)
@@ -13,7 +13,7 @@
 [![Release](https://img.shields.io/github/v/release/Cosmess/secforge-ai)](https://github.com/Cosmess/secforge-ai/releases)
 [![Licença: Apache-2.0](https://img.shields.io/badge/licen%C3%A7a-Apache--2.0-blue.svg)](LICENSE)
 
-> **状态：** 已发布 **0.1.0** 版本（[CHANGELOG](CHANGELOG.md)）。里程碑 M0 至 M7 均已完成：带 API 和界面的本地平台、合成实验室（lab）、通过 HTTP、MCP、模型和浏览器通道评估真实目标、Browser Recorder、浏览器以 sidecar 方式运行的加固模式、支持 MFA 的手动登录、指标，以及面向 amd64 和 arm64 的签名镜像。M6（可选的 AI 辅助）也已完成：经过校准且不带工具的评判模型（judge）、执行摘要草稿，以及仅包含元数据的可选 Langfuse 追踪（trace）。附带证据的真实状态见 [`docs/progress.md`](docs/progress.md)。
+> **状态：** 已发布 **0.2.0** 版本（[CHANGELOG](CHANGELOG.md)）。里程碑 M0 至 M7 均已完成：带 API 和界面的本地平台、合成实验室（lab）、通过 HTTP、MCP、模型和浏览器通道评估真实目标、Browser Recorder、浏览器以 sidecar 方式运行的加固模式、支持 MFA 的手动登录、指标，以及面向 amd64 和 arm64 的签名镜像。M6（可选的 AI 辅助）也已完成：经过校准且不带工具的评判模型（judge）、执行摘要草稿，以及仅包含元数据的可选 Langfuse 追踪（trace）。附带证据的真实状态见 [`docs/progress.md`](docs/progress.md)。
 
 ## 用途
 
@@ -39,7 +39,7 @@
 需要 Docker 和 Compose v2。镜像包含 API、界面、队列、SQLite 以及带沙箱的 Chromium。
 
 ```bash
-VERSION=0.1.0
+VERSION=0.2.0
 git clone --branch v$VERSION https://github.com/Cosmess/secforge-ai.git && cd secforge-ai
 cosign verify ghcr.io/cosmess/secforge-ai:$VERSION \
   --certificate-identity "https://github.com/Cosmess/secforge-ai/.github/workflows/release.yml@refs/tags/v$VERSION" \

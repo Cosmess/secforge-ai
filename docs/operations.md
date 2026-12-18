@@ -134,7 +134,7 @@ A partir da primeira release, a imagem fica em `ghcr.io/cosmess/secforge-ai:<ver
 Antes de rodar, verifique a assinatura (cosign keyless, emitida para o workflow de release):
 
 ```bash
-VERSION=0.1.0   # a versão que vai usar
+VERSION=0.2.0   # a versão que vai usar
 cosign verify ghcr.io/cosmess/secforge-ai:$VERSION \
   --certificate-identity "https://github.com/Cosmess/secforge-ai/.github/workflows/release.yml@refs/tags/v$VERSION" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
