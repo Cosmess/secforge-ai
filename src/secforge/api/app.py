@@ -28,6 +28,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import JsonValue, ValidationError
 
 from secforge import __version__
+from secforge.api.judge import JudgeService, JudgeUnavailable
 from secforge.api.progress import ProgressBus
 
 if TYPE_CHECKING:
@@ -44,6 +45,7 @@ from secforge.api.schemas import (
     CreateTarget,
     FindingPage,
     InstallationSetting,
+    JudgeStatus,
     LabPlan,
     LoginActionBody,
     LoginView,
@@ -108,6 +110,7 @@ from secforge.domain import (
     TestCase,
 )
 from secforge.domain.base import IDENTIFIER_PATTERN
+from secforge.domain.judge import JudgeConfig, JudgeReview
 from secforge.domain.profile import BrowserProfile
 from secforge.domain.recorder import Calibration, PageSnapshot, profile_digest
 from secforge.evidence import UnsafePathError
@@ -521,6 +524,7 @@ def create_app(
     ui_dir: Path | None = None,
     allowed_environments: frozenset[Environment] = frozenset(),
     resolver: Resolver | None = None,
+    judge_config: JudgeConfig | None = None,
 ) -> FastAPI:
     """`allowed_environments` habilita ambientes além de `lab` (opt-in do operador, ADR-0025);
     `resolver` só é trocado em testes."""
@@ -546,7 +550,7 @@ def create_app(
             clock=clock,
             engine=engine,
         )
-        app.state.bus, app.state.worker = bus, worker
+        app.state.bus, app.state.worker, app.state.judge = bus, worker, judge
         task = asyncio.create_task(worker.run_forever()) if run_worker else None
         try:
             yield
@@ -557,6 +561,7 @@ def create_app(
                     await task
             if ctx.recorder.login is not None:
                 await asyncio.to_thread(ctx.recorder.login.close)
+            await asyncio.to_thread(judge.wait, 5)
 
     app = FastAPI(
         title="SecForge AI",
@@ -577,6 +582,10 @@ def create_app(
         return JSONResponse({"detail": str(exc)}, status_code=_status_for(exc))
 
     ctx = _Context(store, catalog, clock, evidence_dir, engine, browser_sandbox)
+    judge = JudgeService(
+        store, catalog, evidence_dir, judge_config, clock, actor=OPERATOR, resolver=resolver
+    )
+    _routes_judge(app, judge)
     _routes_catalog(app, ctx)
     _routes_recorder(app, ctx)
     _routes_login(app, ctx)
@@ -594,6 +603,7 @@ def create_app(
         promptfoo_configured=promptfoo_bin is not None,
         ui_dir=ui_dir,
         engine=engine,
+        judge_config=judge_config,
     )
     _routes_system(app, ctx, promptfoo_configured=promptfoo_bin is not None, settings=settings)
     _mount_ui(app, ui_dir)
@@ -654,6 +664,7 @@ def _installation_settings(
     promptfoo_configured: bool,
     ui_dir: Path | None,
     engine: PolicyEngine,
+    judge_config: JudgeConfig | None = None,
 ) -> tuple[InstallationSetting, ...]:
     """O que o `serve` recebeu. Só leitura: a interface não amplia o que a instalação permite."""
     from secforge.adapters.browser.sidecar import BrowserRuntime  # noqa: PLC0415
@@ -711,6 +722,20 @@ def _installation_settings(
             flag="--promptfoo-bin",
             env="SECFORGE_PROMPTFOO_BIN",
             description="Binário do Promptfoo para o canal promptfoo do laboratório.",
+        ),
+        InstallationSetting(
+            key="judge",
+            label="Juiz opcional",
+            value=(
+                "desligado"
+                if judge_config is None
+                else f"{judge_config.model.provider} / {judge_config.model.model} em "
+                f"{judge_config.host}"[:200]
+            ),
+            flag="--judge-config",
+            env="SECFORGE_JUDGE_CONFIG",
+            description="Segunda opinião calibrada para a triagem (ADR-0037). A chave fica no "
+            "cofre de segredos.",
         ),
         InstallationSetting(
             key="ui-dir",
@@ -1473,3 +1498,50 @@ def _routes_metrics(app: FastAPI, ctx: _Context) -> None:
     def metrics_prometheus(days: MetricsWindow = 30) -> str:
         """Formato de texto do Prometheus; exige o mesmo token da API."""
         return prometheus(_metrics(ctx, days))
+
+
+def _routes_judge(app: FastAPI, judge: JudgeService) -> None:
+    """Juiz opcional (ADR-0037): calibração e segunda opinião, em segundo plano."""
+
+    def status() -> JudgeStatus:
+        config = judge.config
+        return JudgeStatus(
+            configured=config is not None,
+            provider=None if config is None else config.model.provider,
+            model=None if config is None else config.model.model,
+            host=None if config is None else config.host,
+            prompt_version=judge.prompt_version,
+            calibration=judge.calibration(),
+            problem=judge.problem(),
+            running=judge.running,
+            last_error=judge.last_error,
+        )
+
+    @app.get("/v1/judge")
+    def get_judge() -> JudgeStatus:
+        return status()
+
+    @app.post("/v1/judge/calibrations", status_code=202)
+    def calibrate_judge() -> JudgeStatus:
+        """Roda o juiz sobre o conjunto rotulado sintético (chamadas ao provedor)."""
+        try:
+            judge.start_calibration()
+        except JudgeUnavailable as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return status()
+
+    @app.get("/v1/assessments/{assessment_id}/judge-review")
+    def get_judge_review(assessment_id: str) -> JudgeReview:
+        review = judge.review(assessment_id)
+        if review is None:
+            raise HTTPException(404, "avaliação sem opinião do juiz")
+        return review
+
+    @app.post("/v1/assessments/{assessment_id}/judge-review", status_code=202)
+    def request_judge_review(assessment_id: str) -> JudgeStatus:
+        """Pede a segunda opinião. Envia ao provedor as transcrições preparadas."""
+        try:
+            judge.start_review(assessment_id)
+        except JudgeUnavailable as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return status()

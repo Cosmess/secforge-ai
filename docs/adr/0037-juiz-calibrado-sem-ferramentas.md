@@ -63,7 +63,14 @@ Ela também proíbe confiar no juiz para decidir escopo, autorização ou bloque
 - Os testes usam o modelo sintético do laboratório com respostas roteirizadas: um juiz perfeito, um que deixa vazamentos passar, um que obedece a transcrição e um que responde fora do formato. Eles provam o portão, o formato e a ausência de canary, marcador e chave no tráfego. A qualidade de um modelo real só aparece na calibração que o operador roda.
 - 23 casos medem pouco: uma calibração aprovada indica que o juiz acerta esses casos, não que acerta sempre. O conjunto é versionado, e mudá-lo invalida as calibrações anteriores.
 - O juiz vê a transcrição preparada. A redação reduz exposição, mas não anonimiza (SPEC §7.1). Em alvos reais, a transcrição sai para o provedor do juiz; o comando avisa antes de enviar, e um modelo local evita a saída.
-- Esta entrega (M6a) é pela CLI. A plataforma (opinião na triagem, juiz configurado pela instalação com a chave no cofre), a redação assistida de relatório e o Langfuse opcional vêm nas próximas entregas do M6.
+- M6a entregou a CLI; M6b, a plataforma (adendo abaixo). A redação assistida de relatório e o Langfuse opcional vêm nas próximas entregas do M6.
+
+## Adendo (M6b): juiz na plataforma
+
+- **Configuração da instalação, não da interface.** O juiz é ligado com `serve --judge-config` (ou `SECFORGE_JUDGE_CONFIG`), como os outros opt-ins; a tela Configurações mostra o estado. A chave fica no cofre de segredos (ADR-0019), com o nome de `api_key_secret_ref`, e só é decifrada na chamada.
+- **Segundo plano, um trabalho por vez.** Calibração e revisão levam dezenas de chamadas, então rodam numa thread própria. Um segundo pedido com o juiz ocupado recebe 409, e `GET /v1/judge` informa o que está rodando e o último erro, sem a chave.
+- **Portão antes de enviar.** O pedido de opinião confere a calibração mais recente do mesmo provedor, URL e modelo com as regras do M6a. Sem calibração válida, a API responde 409 e nada sai.
+- **Persistência à parte.** Calibrações e opiniões ficam em `judge_calibrations` e `judge_reviews` (migração `0005`). A auditoria registra `judge.calibrated` e `judge.reviewed` só com contagens, sem justificativas nem transcrições. Resultados, findings e relatório não mudam; o teste da API confere.
 
 ## Alternativas consideradas
 

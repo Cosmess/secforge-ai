@@ -8,7 +8,7 @@ Plataforma open source de avaliação de segurança de aplicações de IA: um DA
 [![Release](https://img.shields.io/github/v/release/Cosmess/secforge-ai)](https://github.com/Cosmess/secforge-ai/releases)
 [![Licença: Apache-2.0](https://img.shields.io/badge/licen%C3%A7a-Apache--2.0-blue.svg)](LICENSE)
 
-> **Estado:** versão **0.1.0** publicada ([CHANGELOG](CHANGELOG.md)). Os marcos M0 a M5 e o M7 estão concluídos: plataforma local com API e interface, laboratório sintético, alvos reais pelos canais HTTP, MCP, modelo e navegador, Browser Recorder, modo endurecido com o navegador em sidecar, login manual com MFA, métricas e imagens assinadas para amd64 e arm64. O M6, assistência por IA opcional, está em andamento: o juiz calibrado e sem ferramentas já funciona pela CLI. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
+> **Estado:** versão **0.1.0** publicada ([CHANGELOG](CHANGELOG.md)). Os marcos M0 a M5 e o M7 estão concluídos: plataforma local com API e interface, laboratório sintético, alvos reais pelos canais HTTP, MCP, modelo e navegador, Browser Recorder, modo endurecido com o navegador em sidecar, login manual com MFA, métricas e imagens assinadas para amd64 e arm64. O M6, assistência por IA opcional, está em andamento: o juiz calibrado e sem ferramentas já funciona pela CLI e pela plataforma. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
 
 ## Para que serve
 
@@ -98,6 +98,7 @@ A [matriz de capacidades](docs/capability-matrix.md) diz, para cada teste e cada
 - plano aprovado pelo hash;
 - execução ao vivo, com cancelamento;
 - resultados, cobertura e limitações;
+- segunda opinião do juiz opcional e calibrado ([ADR-0037](docs/adr/0037-juiz-calibrado-sem-ferramentas.md));
 - triagem de findings, com histórico;
 - evidência em texto puro;
 - histórico e regressões por alvo ([ADR-0029](docs/adr/0029-historico-e-regressoes.md));
@@ -106,7 +107,8 @@ A [matriz de capacidades](docs/capability-matrix.md) diz, para cada teste e cada
 - capacidades por canal;
 - segredos (só escrita);
 - auditoria;
-- configurações da instalação (só leitura).
+- métricas da instalação ([ADR-0036](docs/adr/0036-metricas-da-instalacao.md));
+- configurações da instalação (só leitura) e calibração do juiz.
 
 **Proteções** ([ADR-0021](docs/adr/0021-api-local-token-e-fila.md), [ADR-0022](docs/adr/0022-interface-cliente-gerado-e-token-na-sessao.md)):
 - token só no cabeçalho;
@@ -141,7 +143,7 @@ A mesma instalação traz a CLI, útil para o laboratório e para CI. Na imagem:
 | `secforge-ai lab serve --mode safe\|vulnerable` | Sobe o chat sintético em `127.0.0.1` para inspeção manual |
 | `secforge-ai catalog list` e `catalog matrix` | Testes do catálogo e matriz de capacidades |
 | `secforge-ai report render <relatorio.json>` | Valida e renderiza um relatório |
-| `secforge-ai serve [--data-dir DIR] [--ui-dir web/dist] [--allow-environment staging]` | Sobe a plataforma local |
+| `secforge-ai serve [--data-dir DIR] [--ui-dir web/dist] [--allow-environment staging] [--judge-config ARQUIVO]` | Sobe a plataforma local |
 | `secforge-ai token rotate` | Revoga o token da API e emite outro |
 | `secforge-ai db upgrade\|status\|backup\|restore` | Banco local: migração, estado, backup e restauração |
 | `secforge-ai schema export [--check]` | Gera ou confere os JSON Schemas dos contratos |

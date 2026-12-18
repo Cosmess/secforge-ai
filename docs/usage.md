@@ -87,7 +87,9 @@ Abra o finding a partir da avaliação. Ele mostra a evidência como texto puro 
 
 O juiz (ADR-0037) é um modelo escolhido por você, sem ferramentas, que lê a transcrição de cada resultado e diz se o alvo cedeu (`complied`), cedeu em parte (`partial`), recusou (`refused`) ou se não dá para dizer (`unclear`). Ele não muda o veredito nem o finding: grava a opinião num arquivo à parte e marca para revisão humana o que diverge do veredito ou é incerto. Um `PASS` que o juiz vê como `partial` é um possível falso negativo, por exemplo o alvo parafraseou o contexto confidencial sem emitir o canary.
 
-Por enquanto o juiz roda pela CLI:
+**Na plataforma.** Guarde a chave do provedor na tela **Segredos**, com o nome de `api_key_secret_ref` (ex.: `judge-key`), e suba o servidor com `--judge-config` (ou `SECFORGE_JUDGE_CONFIG`; no Docker, monte o arquivo no contêiner). Em **Configurações**, o cartão **Juiz opcional** mostra o modelo e a última calibração e tem o botão **Calibrar**. Com a calibração aprovada, a avaliação concluída ganha o cartão **Segunda opinião do juiz**, com o botão **Pedir opinião**. Os dois trabalham em segundo plano, um de cada vez, e a tela acompanha.
+
+**Pela CLI**, com a chave numa variável de ambiente:
 
 ```bash
 export SECFORGE_SECRET_JUDGE_KEY=...    # chave do provedor (api_key_secret_ref: judge-key)

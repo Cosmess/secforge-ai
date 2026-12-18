@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, call, download, type Schemas } from "../api/client";
+import { JudgeReviewCard } from "../components/Judge";
 import {
   AssessmentStateBadge,
   FINAL_ASSESSMENT_STATES,
@@ -103,6 +104,7 @@ export function AssessmentPage({ id }: { id: string }) {
         </Card>
       ) : null}
       {report.data ? <ReportView report={report.data} assessmentId={id} /> : null}
+      {report.data ? <JudgeReviewCard assessmentId={id} /> : null}
       {final && !report.data && state !== "completed" && state !== "partial" ? (
         <Empty>Esta avaliação não produziu relatório ({state}).</Empty>
       ) : null}

@@ -31,6 +31,7 @@ from secforge.adapters.base import BrowserSandboxError
 from secforge.catalog import Catalog, CatalogError, load_catalog
 from secforge.cli.common import ExitCode, fail
 from secforge.cli.judge import judge_app
+from secforge.cli.judge import load_config as load_judge_config
 from secforge.domain import AssessmentReport, Environment, TestStatus
 from secforge.domain.profile import BrowserProfile
 from secforge.evidence import UnsafePathError, write_evidence
@@ -630,6 +631,15 @@ def serve(
             "laboratório roda. Cada avaliação ainda exige autorização de escopo vigente.",
         ),
     ] = None,
+    judge_config: Annotated[
+        Path | None,
+        typer.Option(
+            "--judge-config",
+            envvar="SECFORGE_JUDGE_CONFIG",
+            help="Liga o juiz opcional (ADR-0037). A chave do provedor fica no cofre de "
+            "segredos, com o nome de api_key_secret_ref.",
+        ),
+    ] = None,
 ) -> None:
     """Sobe a API local e a fila de avaliações (ADR-0021)."""
     from secforge.adapters.browser.sidecar import BrowserRuntime  # noqa: PLC0415
@@ -662,6 +672,13 @@ def serve(
             "por escrito para testar; cada avaliação exige autorização de escopo vigente.",
             err=True,
         )
+    judge = load_judge_config(judge_config) if judge_config is not None else None
+    if judge is not None:
+        typer.echo(
+            f"aviso: juiz ligado ({judge.model.provider} / {judge.model.model} em {judge.host}). "
+            "Calibrar e pedir opinião enviam transcrições preparadas a esse provedor.",
+            err=True,
+        )
     if not store.has_api_token():
         if print_token:
             _print_token(store.rotate_api_token(at=datetime.now(UTC), actor="serve"))
@@ -680,6 +697,7 @@ def serve(
         browser_sandbox=browser_sandbox,
         ui_dir=ui_dir,
         allowed_environments=extra,
+        judge_config=judge,
     )
     typer.echo(f"Chromium: {runtime.label}", err=True)
     typer.echo(f"SecForge AI em http://{host}:{port} (docs: /v1/docs)", err=True)

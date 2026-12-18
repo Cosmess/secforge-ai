@@ -64,7 +64,8 @@ Prioridade inicial: **M0, M1 e M2** (CLI, chat local e relatório) antes da UI c
 ## M6 — Assistência IA (opcional)
 
 - [x] Juiz calibrado e sem ferramentas: segunda opinião para a triagem, pela CLI (ADR-0037)
-- [ ] Opinião do juiz na plataforma (triagem) e redação de relatório assistida
+- [x] Juiz na plataforma: calibração em Configurações e segunda opinião na avaliação (adendo ao ADR-0037)
+- [ ] Redação de relatório assistida
 - [ ] Langfuse opcional, sem payloads sensíveis por padrão
 
 ## M7 — Hardening
