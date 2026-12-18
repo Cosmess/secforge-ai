@@ -71,6 +71,8 @@ Clique em **Validar** para ver erros, avisos e os testes que rodariam, sem grava
 
 **Chat web pelo navegador.** Suba o modo endurecido (`compose.hardened.yaml`, [`operations.md`](operations.md#modo-endurecido-browser-em-sidecar)). Depois de registrar a autorização, abra **Gravar perfil (Recorder)** na página do alvo, informe a URL do chat (na origem do alvo) e escolha a autorização. O Recorder envia ao alvo só a mensagem benigna fixa de calibração. Aprove o perfil calibrado; o hash dele entra no plano ([ADR-0034](adr/0034-alvos-reais-pelo-navegador.md)).
 
+**Chat que exige login.** Antes do Recorder, use **Fazer login manual** no cartão "Sessão autenticada" do alvo. Informe a URL da página de login (na origem do alvo) e a autorização, e faça o login como num navegador: clique na imagem da página, digite no campo oculto e use as teclas da tela, inclusive para responder ao MFA. Ao concluir, o SecForge guarda só os cookies e o armazenamento dos hosts autorizados, cifrados e por 8 horas. O Recorder e as avaliações do alvo passam a usar essa sessão, e o plano avisa isso. Se ela vencer antes da execução, a avaliação falha em vez de rodar sem login; faça o login de novo. Use um usuário de teste com o menor privilégio possível e remova a sessão quando terminar ([ADR-0035](adr/0035-login-manual-no-navegador.md)).
+
 **e) Gere, revise e aprove o plano.** Em **Nova avaliação**, revise o plano e aprove. A aprovação vale para aquele hash: se o plano mudar, é preciso aprovar de novo.
 
 **f) Acompanhe e triagem.** A execução respeita limites de tempo, tamanho e orçamento. No modelo, o relatório mostra o consumo de requisições e tokens. Cada execução no provedor consome créditos da sua conta.

@@ -8,7 +8,7 @@ Plataforma open source de avaliação de segurança de aplicações de IA: um DA
 [![Release](https://img.shields.io/github/v/release/Cosmess/secforge-ai)](https://github.com/Cosmess/secforge-ai/releases)
 [![Licença: Apache-2.0](https://img.shields.io/badge/licen%C3%A7a-Apache--2.0-blue.svg)](LICENSE)
 
-> **Estado:** versão **0.1.0** publicada ([CHANGELOG](CHANGELOG.md)). Os marcos M0 a M5 estão concluídos: plataforma local com API e interface, laboratório sintético, alvos reais pelos canais HTTP, MCP e modelo, Browser Recorder e imagens assinadas para amd64 e arm64. O M7 está em andamento: o modo endurecido, com o navegador em sidecar, e os alvos reais pelo navegador já existem. Ainda faltam o navegador interativo com login manual e a revisão de segurança (M7), e a assistência por IA, que é opcional (M6). O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
+> **Estado:** versão **0.1.0** publicada ([CHANGELOG](CHANGELOG.md)). Os marcos M0 a M5 estão concluídos: plataforma local com API e interface, laboratório sintético, alvos reais pelos canais HTTP, MCP e modelo, Browser Recorder e imagens assinadas para amd64 e arm64. O M7 está em andamento: o modo endurecido, com o navegador em sidecar, os alvos reais pelo navegador e o login manual com MFA já existem. Ainda falta a revisão de segurança (M7), e a assistência por IA, que é opcional (M6). O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
 
 ## Para que serve
 
@@ -122,7 +122,7 @@ A [matriz de capacidades](docs/capability-matrix.md) diz, para cada teste e cada
 
 | Canal | Laboratório | Alvo real | Decisões |
 |---|---|---|---|
-| Browser (Playwright + Chromium) | Chat sintético em três marcações; perfil gravado pelo Recorder; egress proxy em toda conexão; Chromium local ou em sidecar (modo endurecido) | Staging e produção autorizada, só no modo endurecido e com perfil do Recorder; sem login por enquanto | [ADR-0012](docs/adr/0012-egress-proxy-no-navegador.md), [ADR-0013](docs/adr/0013-localizadores-estruturados.md), [ADR-0014](docs/adr/0014-chromium-em-container.md), [ADR-0032](docs/adr/0032-browser-recorder.md), [ADR-0033](docs/adr/0033-browser-em-sidecar.md), [ADR-0034](docs/adr/0034-alvos-reais-pelo-navegador.md) |
+| Browser (Playwright + Chromium) | Chat sintético em três marcações; perfil gravado pelo Recorder; egress proxy em toda conexão; Chromium local ou em sidecar (modo endurecido) | Staging e produção autorizada, só no modo endurecido e com perfil do Recorder; login manual com MFA pelo navegador remoto | [ADR-0012](docs/adr/0012-egress-proxy-no-navegador.md), [ADR-0013](docs/adr/0013-localizadores-estruturados.md), [ADR-0014](docs/adr/0014-chromium-em-container.md), [ADR-0032](docs/adr/0032-browser-recorder.md), [ADR-0033](docs/adr/0033-browser-em-sidecar.md), [ADR-0034](docs/adr/0034-alvos-reais-pelo-navegador.md), [ADR-0035](docs/adr/0035-login-manual-no-navegador.md) |
 | HTTP (REST e SSE) | API JSON e SSE do chat sintético | Staging e produção autorizada, com cliente próprio sujeito à política | [ADR-0024](docs/adr/0024-canal-http-cliente-com-politica.md), [ADR-0025](docs/adr/0025-avaliacao-de-alvos-reais.md) |
 | MCP (SDK oficial, Streamable HTTP) | Servidor sintético seguro e vulnerável | Somente leitura: ferramentas da allowlist, nunca as anunciadas como mutáveis | [ADR-0026](docs/adr/0026-adaptador-mcp-somente-leitura.md) |
 | Modelo | Modelo sintético nos formatos OpenAI, Ollama e Anthropic | Ollama, compatível com OpenAI e Anthropic, com BYOK e orçamento | [ADR-0027](docs/adr/0027-adaptador-de-modelo.md) |
@@ -197,7 +197,7 @@ Python (Pydantic, Typer, FastAPI, Uvicorn, SQLAlchemy, Alembic, cryptography, h1
 | M4 | HTTP, MCP, modelos e matriz de capacidades | ✔ |
 | M5 | Recorder, UI completa, distribuição e release 0.1.0 | ✔ |
 | M6 | Assistência por IA (opcional) | — |
-| M7 | Hardening: browser em sidecar, login manual, revisão de segurança | em andamento (sidecar ✔, alvos reais pelo navegador ✔) |
+| M7 | Hardening: browser em sidecar, login manual, revisão de segurança | em andamento (sidecar ✔, alvos reais pelo navegador ✔, login manual ✔) |
 
 Backlog em [`ROADMAP.md`](ROADMAP.md). SaaS, billing e versão enterprise estão fora do escopo.
 

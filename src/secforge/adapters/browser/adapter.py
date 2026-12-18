@@ -33,6 +33,7 @@ from playwright.async_api import (
     Page,
     Playwright,
     ProxySettings,
+    ViewportSize,
     async_playwright,
 )
 from playwright.async_api import Error as PlaywrightError
@@ -152,15 +153,25 @@ async def start_browser(
 
 
 async def isolated_context(
-    browser: Browser, timeout_seconds: int, proxy: ProxySettings | None = None
+    browser: Browser,
+    timeout_seconds: int,
+    proxy: ProxySettings | None = None,
+    *,
+    storage_state: dict[str, Any] | None = None,
+    viewport: ViewportSize | None = None,
 ) -> BrowserContext:
-    """Contexto novo por sessão: sem downloads, sem service workers, certificados válidos."""
+    """Contexto novo por sessão: sem downloads, sem service workers, certificados válidos.
+
+    `storage_state` só vem de uma sessão autenticada pelo operador (ADR-0035).
+    """
     context = await browser.new_context(
         accept_downloads=False,
         service_workers="block",
         ignore_https_errors=False,
         java_script_enabled=True,
         proxy=proxy,
+        storage_state=storage_state,  # type: ignore[arg-type]
+        viewport=viewport,
     )
     context.set_default_timeout(timeout_seconds * 1000)
     return context
@@ -186,8 +197,11 @@ class BrowserAdapter:
         headless: bool = True,
         sandbox: bool = True,
         runtime: BrowserRuntime | None = None,
+        storage_state: dict[str, Any] | None = None,
     ) -> None:
         self.profile = profile
+        # Sessão autenticada pelo operador (ADR-0035): copiada em cada contexto novo.
+        self._storage_state = storage_state
         self._engine = engine
         self._approval = approval
         self.runtime = runtime if runtime is not None else BrowserRuntime.from_env()
@@ -258,6 +272,7 @@ class BrowserAdapter:
             self._browser,
             self.profile.execution.navigation_timeout_seconds,
             self.runtime.context_proxy(self._proxy),
+            storage_state=self._storage_state,
         )
         page = await context.new_page()
         handle = SessionHandle(id=f"s{next(self._ids)}", identity=identity)

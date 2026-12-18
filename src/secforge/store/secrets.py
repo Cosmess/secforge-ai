@@ -70,13 +70,15 @@ class SecretBox:
         self._aead = AESGCM(key)
         self.key_id = _key_id(key)
 
-    def seal(self, ref: str, value: str) -> tuple[bytes, bytes]:
+    def seal(
+        self, ref: str, value: str, *, max_bytes: int = MAX_SECRET_BYTES
+    ) -> tuple[bytes, bytes]:
         """Devolve `(nonce, ciphertext)`; nonce aleatório e novo a cada chamada."""
         plaintext = value.encode("utf-8")
         if not plaintext:
             raise ValueError("segredo vazio")
-        if len(plaintext) > MAX_SECRET_BYTES:
-            raise ValueError(f"segredo maior que {MAX_SECRET_BYTES} bytes")
+        if len(plaintext) > max_bytes:
+            raise ValueError(f"segredo maior que {max_bytes} bytes")
         nonce = secrets.token_bytes(NONCE_BYTES)
         return nonce, self._aead.encrypt(nonce, plaintext, _AAD_PREFIX + ref.encode())
 

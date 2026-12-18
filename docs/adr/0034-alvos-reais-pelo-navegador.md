@@ -30,7 +30,7 @@ Muitos chats de IA não têm API pública; o navegador é a única forma de aval
 
 - Chats web sem API podem ser avaliados com o mesmo catálogo, a mesma política e as mesmas regras de autorização dos outros canais.
 - A página do alvo roda JavaScript no Chromium do sidecar. Um navegador comprometido continua sem rota para fora e sem os dados da aplicação (ADR-0033).
-- Este ADR não trata de login. Chats que exigem autenticação precisam do navegador interativo, com login e MFA manuais, que é a próxima entrega do M7. Sem ela, só páginas de chat acessíveis sem login são avaliáveis.
+- Este ADR não trata de login (resolvido depois pelo ADR-0035). Chats que exigem autenticação precisam do navegador interativo, com login e MFA manuais, que é a próxima entrega do M7. Sem ela, só páginas de chat acessíveis sem login são avaliáveis.
 - Inspecionar um alvo real devolve só a lista de elementos, limpa e redigida, como no laboratório. A página nunca volta como HTML nem como captura de tela.
 
 ## Alternativas consideradas

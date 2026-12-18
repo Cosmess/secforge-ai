@@ -220,6 +220,26 @@ class SecretRow(Base):
     updated_at: Mapped[datetime]
 
 
+class BrowserSessionRow(Base):
+    """Sessão autenticada de um alvo browser, criada por login manual (ADR-0035).
+
+    O storage state (cookies e localStorage) fica cifrado como um segredo; só o executor o
+    decifra, e só dentro do prazo.
+    """
+
+    __tablename__ = "browser_sessions"
+
+    target_id: Mapped[str] = mapped_column(ForeignKey("targets.id"), primary_key=True)
+    approval_id: Mapped[str] = mapped_column(ID)
+    key_id: Mapped[str] = mapped_column(String(16))
+    nonce: Mapped[bytes] = mapped_column(LargeBinary(12))
+    ciphertext: Mapped[bytes] = mapped_column(LargeBinary)
+    cookies: Mapped[int] = mapped_column(Integer)
+    origins: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime]
+    expires_at: Mapped[datetime]
+
+
 class ApiTokenRow(Base):
     """Token de acesso à API local. Só o SHA-256 fica no banco (ADR-0021)."""
 

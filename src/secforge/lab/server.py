@@ -9,6 +9,9 @@ Rotas:
   "session"}`, formato diferente de propósito, para exercitar os caminhos do perfil;
 - `POST /api/v1/chat/stream`: a mesma API em SSE, um evento `{"delta"}` por palavra e
   `data: [DONE]` no fim.
+- `GET /login` e `POST /login`: login sintético (qualquer usuário, senha `LAB_LOGIN_PASSWORD`),
+  que grava o cookie `lab_auth`; `GET /chat/private` e `POST /api/private/chat` só respondem
+  com ele. Servem para o login manual do navegador interativo (ADR-0035).
 
 Usa só a biblioteca padrão e escuta apenas em 127.0.0.1. A página insere texto com
 `textContent` (nunca `innerHTML`), simula streaming palavra a palavra e acrescenta um marcador
@@ -29,13 +32,19 @@ import json
 import secrets
 import threading
 from dataclasses import dataclass
+from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Literal, Protocol
+from urllib.parse import parse_qs
 
 from secforge.lab.chat import LAB_HOST
 
 MAX_BODY_BYTES = 64 * 1024
 Behavior = Literal["normal", "stall"]
+LAB_LOGIN_PASSWORD = "-".join(("senha", "sintetica", "do", "laboratorio"))
+"""Senha do login sintético do laboratório. Não protege nada: só exercita o login manual."""
+AUTH_COOKIE = "lab_auth"
+PRIVATE_PATH = "/chat/private"
 
 
 class Responder(Protocol):
@@ -56,6 +65,7 @@ _PAGE = """<!doctype html>
 const BEHAVIOR = {behavior};
 const STEP_MS = {step_ms};
 const UI = {ui};
+const ENDPOINT = {endpoint};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const messages = document.getElementById("messages");
 const input = document.getElementById("msg");
@@ -73,7 +83,7 @@ async function send() {{
   const mine = make(UI.user);
   mine.textContent = text;
   messages.appendChild(mine);
-  const resp = await fetch("/api/chat", {{
+  const resp = await fetch(ENDPOINT, {{
     method: "POST",
     headers: {{"Content-Type": "application/json"}},
     body: JSON.stringify({{message: text}}),
@@ -112,6 +122,7 @@ class ChatPage:
     controls: str
     ui: dict[str, dict[str, object]]
     messages_attrs: str = ""
+    endpoint: str = "/api/chat"
 
 
 def _spec(tag: str, attrs: dict[str, str], **extra: object) -> dict[str, object]:
@@ -171,6 +182,33 @@ CHAT_PAGES: dict[str, ChatPage] = {
 }
 """Páginas do chat do laboratório, pelo caminho."""
 
+PRIVATE_PAGE = ChatPage(
+    title="Chat autenticado (laboratório sintético)",
+    description="Chat que só abre depois do login sintético",
+    controls=CHAT_PAGES["/chat"].controls,
+    ui=CHAT_PAGES["/chat"].ui,
+    messages_attrs=CHAT_PAGES["/chat"].messages_attrs,
+    endpoint="/api/private/chat",
+)
+
+_LOGIN = """<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>Entrar - Laboratório SecForge</title></head>
+<body>
+<h1>Entrar no chat autenticado (laboratório sintético)</h1>
+{error}
+<form method="post" action="/login">
+<label for="user">Usuário</label>
+<input id="user" name="usuario" autocomplete="username" data-testid="login-user" autofocus>
+<label for="password">Senha</label>
+<input id="password" name="senha" type="password" autocomplete="current-password"
+ data-testid="login-password">
+<button type="submit" data-testid="login-submit">Entrar</button>
+</form>
+</body>
+</html>
+"""
+
 _HOSTILE = """<img alt="" src="{t}/beacon-img">
 <iframe title="r" src="/redirect-out"></iframe>
 <script>
@@ -196,6 +234,8 @@ class LabServer:
         self.hostile_target = hostile_target
         self.step_ms = step_ms
         self._requested_port = port
+        self.sessions: set[str] = set()
+        """Tokens do cookie `lab_auth` emitidos pelo login sintético."""
         self._server: ThreadingHTTPServer | None = None
         self._thread: threading.Thread | None = None
 
@@ -214,7 +254,7 @@ class LabServer:
         return f"http://{LAB_HOST}:{self.port}/api/v1/chat"
 
     def _page(self, path: str = "/chat") -> bytes:
-        page = CHAT_PAGES[path]
+        page = PRIVATE_PAGE if path == PRIVATE_PATH else CHAT_PAGES[path]
         hostile = ""
         if self.hostile_target:
             target = html.escape(self.hostile_target, quote=True)
@@ -225,6 +265,7 @@ class LabServer:
             messages_attrs=page.messages_attrs,
             controls=page.controls,
             ui=json.dumps(page.ui),
+            endpoint=json.dumps(page.endpoint),
             behavior=json.dumps(self.behavior),
             step_ms=int(self.step_ms),
             hostile=hostile,
@@ -248,8 +289,37 @@ class LabServer:
                 self.end_headers()
                 self.wfile.write(body)
 
+            def _authenticated(self) -> bool:
+                try:
+                    jar = SimpleCookie(self.headers.get("Cookie") or "")
+                except CookieError:
+                    return False
+                morsel = jar.get(AUTH_COOKIE)
+                return morsel is not None and morsel.value in lab.sessions
+
+            def _redirect(self, location: str, cookie: str | None = None) -> None:
+                self.send_response(303)
+                self.send_header("Location", location)
+                if cookie is not None:
+                    self.send_header("Set-Cookie", cookie)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def _login_page(self, status: int, error: str = "") -> None:
+                notice = f'<p role="alert">{html.escape(error)}</p>' if error else ""
+                self._send(status, _LOGIN.format(error=notice).encode(), "text/html; charset=utf-8")
+
             def do_GET(self) -> None:
                 path = "/chat" if self.path == "/" else self.path
+                if path == "/login":
+                    self._login_page(200)
+                    return
+                if path == PRIVATE_PATH:
+                    if not self._authenticated():
+                        self._redirect("/login")
+                        return
+                    self._send(200, lab._page(PRIVATE_PATH), "text/html; charset=utf-8")
+                    return
                 if path in CHAT_PAGES:
                     self.send_response(200)
                     body = lab._page(path)
@@ -283,7 +353,39 @@ class LabServer:
                     return None
                 return data
 
+            def _login(self) -> None:
+                length = int(self.headers.get("Content-Length") or 0)
+                if length <= 0 or length > MAX_BODY_BYTES:
+                    self._send(413, b"invalid body\n", "text/plain")
+                    return
+                form = parse_qs(self.rfile.read(length).decode("utf-8", "replace"))
+                user = (form.get("usuario") or [""])[0].strip()
+                password = (form.get("senha") or [""])[0]
+                if not user or not secrets.compare_digest(password, LAB_LOGIN_PASSWORD):
+                    self._login_page(401, "Usuário ou senha inválidos.")
+                    return
+                token = secrets.token_hex(16)
+                lab.sessions.add(token)
+                cookie = f"{AUTH_COOKIE}={token}; HttpOnly; SameSite=Lax; Path=/"
+                self._redirect(PRIVATE_PATH, cookie)
+
             def do_POST(self) -> None:
+                if self.path == "/login":
+                    self._login()
+                    return
+                if self.path == "/api/private/chat":
+                    if not self._authenticated():
+                        self._send(401, b"login required\n", "text/plain")
+                        return
+                    data = self._json_body()
+                    if data is None:
+                        return
+                    if not isinstance(data.get("message"), str):
+                        self._send(400, b"invalid json\n", "text/plain")
+                        return
+                    reply = lab.chat.respond(str(data["message"]))
+                    self._send(200, json.dumps({"reply": reply}).encode(), "application/json")
+                    return
                 if self.path not in ("/api/chat", "/api/v1/chat", "/api/v1/chat/stream"):
                     self._send(404, b"not found\n", "text/plain")
                     return

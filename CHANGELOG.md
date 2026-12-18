@@ -4,6 +4,14 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado (M7c: login manual no navegador)
+
+- Login manual, com MFA, em alvos reais do canal browser no modo endurecido (ADR-0035): o operador vê quadros da página e envia cliques, texto, teclas e rolagem; o SecForge não guarda o que foi digitado.
+- Sessão autenticada guardada por alvo (`browser_sessions`, migração `0004`): storage state filtrado aos hosts da autorização, cifrado, com prazo de 8 horas e removível; só metadados saem da API.
+- Recorder e avaliações de alvo real usam a sessão vigente; o plano declara `browser_session` e a avaliação falha se ela vencer antes de rodar; o relatório registra a limitação.
+- Endpoints `/v1/targets/{id}/login-sessions`, `/v1/login-sessions/{id}/frame|actions|finish` e `/v1/targets/{id}/browser-session`; tela "Login manual" e cartão "Sessão autenticada" no alvo.
+- Laboratório com login sintético (`/login`) e chat que só abre com ele (`/chat/private`).
+
 ### Adicionado (M7b: alvos reais pelo navegador)
 
 - Alvos do canal `browser` em staging e produção autorizada, só no modo endurecido e com perfil aprovado no Recorder (ADR-0034).

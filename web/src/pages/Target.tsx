@@ -67,6 +67,7 @@ export function TargetPage({ id }: { id: string }) {
         </Card>
       ) : null}
       {t?.channel === "browser" ? <BrowserProfileCard target={t} /> : null}
+      {t?.channel === "browser" && t.environment !== "lab" ? <BrowserSessionCard targetId={t.id} /> : null}
       <Approvals targetId={id} environment={t?.environment} />
       <TargetHistoryCard targetId={id} />
       <Card>
@@ -138,6 +139,47 @@ function BrowserProfileCard({ target }: { target: Schemas["TargetDetail"] }) {
           ))}
         </ul>
       ) : null}
+    </Card>
+  );
+}
+
+function BrowserSessionCard({ targetId }: { targetId: string }) {
+  const queryClient = useQueryClient();
+  const path = { params: { path: { target_id: targetId } } };
+  const session = useQuery({
+    queryKey: ["browser-session", targetId],
+    queryFn: () => call(api.GET("/v1/targets/{target_id}/browser-session", path)),
+  });
+  const remove = useMutation({
+    mutationFn: () => call(api.DELETE("/v1/targets/{target_id}/browser-session", path)),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["browser-session", targetId] }),
+  });
+  const s = session.data;
+  const expired = s ? Date.parse(s.expires_at) <= Date.now() : false;
+  return (
+    <Card data-testid="browser-session">
+      <CardHeader
+        title="Sessão autenticada"
+        description="Login manual (inclusive MFA) feito por você no navegador do modo endurecido. Só cookies e armazenamento dos hosts autorizados, cifrados e com prazo; nunca entram em relatórios."
+        actions={<LinkButton href={href("targets", targetId, "login")}>Fazer login manual</LinkButton>}
+      />
+      {s ? (
+        <div className="flex flex-wrap items-center gap-3 text-sm text-zinc-300">
+          <Badge tone={expired ? "bad" : "good"}>{expired ? "vencida" : "válida"}</Badge>
+          <span>
+            {s.cookies} cookie(s) · {s.origins} origem(ns) · autorização <span className="font-mono">{s.approval_id}</span>
+          </span>
+          <span className="text-xs text-zinc-500">
+            criada {formatDate(s.created_at)} · vence {formatDate(s.expires_at)}
+          </span>
+          <Button variant="danger" className="ml-auto" disabled={remove.isPending} onClick={() => remove.mutate()}>
+            Remover sessão
+          </Button>
+        </div>
+      ) : (
+        <Empty>Sem sessão: as avaliações abrem o alvo sem login.</Empty>
+      )}
+      <ErrorText error={session.error ?? remove.error} />
     </Card>
   );
 }
