@@ -3,7 +3,14 @@
 Exige o extra `server`. A CLI básica não importa este pacote na inicialização.
 """
 
-from secforge.store.records import Assessment, AuditEvent, FindingTransition, Project, SecretInfo
+from secforge.store.records import (
+    Assessment,
+    AuditEvent,
+    BrowserProfileVersion,
+    FindingTransition,
+    Project,
+    SecretInfo,
+)
 from secforge.store.repository import (
     ConflictError,
     NotFoundError,
@@ -16,6 +23,7 @@ from secforge.store.repository import (
 __all__ = [
     "Assessment",
     "AuditEvent",
+    "BrowserProfileVersion",
     "ConflictError",
     "FindingTransition",
     "NotFoundError",

@@ -116,6 +116,7 @@ class AuditEventType(StrEnum):
     SECRET_DELETED = "secret.deleted"  # noqa: S105 - nome de evento
     POLICY_VIOLATION = "policy.violation"
     API_TOKEN_ISSUED = "api_token.issued"  # noqa: S105 - nome de evento
+    BROWSER_PROFILE_APPROVED = "browser_profile.approved"
 
 
 class VerificationType(StrEnum):

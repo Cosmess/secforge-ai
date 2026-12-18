@@ -40,12 +40,15 @@ from secforge.domain import (
     TargetDefinition,
     TestResult,
 )
+from secforge.domain.profile import BrowserProfile
+from secforge.domain.recorder import Calibration, profile_digest
 from secforge.store import migrate
 from secforge.store.db import create_db_engine, prepare_data_dir
 from secforge.store.models import (
     ApiTokenRow,
     AssessmentRow,
     AuditEventRow,
+    BrowserProfileVersionRow,
     EvidenceRow,
     FindingRow,
     FindingTransitionRow,
@@ -58,6 +61,7 @@ from secforge.store.models import (
 from secforge.store.records import (
     Assessment,
     AuditEvent,
+    BrowserProfileVersion,
     FindingTransition,
     Project,
     SecretInfo,
@@ -221,6 +225,78 @@ class Store:
         except IntegrityError as exc:
             raise ConflictError(f"alvo já existe: {target.id}") from exc
         return target
+
+    def approve_browser_profile(
+        self,
+        target_id: str,
+        profile: BrowserProfile,
+        calibration: Calibration,
+        *,
+        at: datetime,
+        actor: str,
+    ) -> BrowserProfileVersion:
+        """Grava uma nova versão do perfil de browser e a torna o perfil do alvo (ADR-0032).
+
+        Só aceita o perfil cuja calibração passou e cujo hash é o do perfil enviado.
+        """
+        digest = profile_digest(profile)
+        if not calibration.ok or calibration.profile_sha256 != digest:
+            raise ConflictError("o perfil precisa de uma calibração bem-sucedida deste conteúdo")
+        try:
+            with self._session() as s:
+                row = self._get(s, TargetRow, target_id, "alvo")
+                target = TargetDefinition.model_validate(row.data)
+                if target.channel.value != "browser":
+                    raise ConflictError("só alvos do canal browser têm perfil de browser")
+                last = s.scalar(
+                    select(func.max(BrowserProfileVersionRow.version)).where(
+                        BrowserProfileVersionRow.target_id == target_id
+                    )
+                )
+                version = BrowserProfileVersion(
+                    target_id=target_id,
+                    version=(last or 0) + 1,
+                    profile=profile.model_copy(update={"version": (last or 0) + 1}),
+                    profile_sha256=digest,
+                    approved_at=at,
+                    approved_by=actor,
+                    calibration=calibration.checks,
+                )
+                updated = target.model_copy(update={"browser_profile": version.profile})
+                row.data = _dump(TargetDefinition.model_validate(_dump(updated)))
+                s.add(
+                    BrowserProfileVersionRow(
+                        target_id=target_id,
+                        version=version.version,
+                        profile_sha256=digest,
+                        approved_at=at,
+                        data=_dump(version),
+                    )
+                )
+                s.flush()
+                self._audit(
+                    s,
+                    AuditEventType.BROWSER_PROFILE_APPROVED,
+                    at=at,
+                    actor=actor,
+                    subject_id=target_id,
+                    version=version.version,
+                    profile_sha256=digest,
+                )
+        except IntegrityError as exc:
+            raise ConflictError("outra versão do perfil foi aprovada ao mesmo tempo") from exc
+        return version
+
+    def list_browser_profiles(self, target_id: str) -> list[BrowserProfileVersion]:
+        """Versões aprovadas do perfil de browser, da mais recente para a mais antiga."""
+        with self._session() as s:
+            self._get(s, TargetRow, target_id, "alvo")
+            rows = s.scalars(
+                select(BrowserProfileVersionRow)
+                .where(BrowserProfileVersionRow.target_id == target_id)
+                .order_by(BrowserProfileVersionRow.version.desc())
+            )
+            return [BrowserProfileVersion.model_validate(r.data) for r in rows]
 
     def get_target(self, target_id: str) -> TargetDefinition:
         with self._session() as s:

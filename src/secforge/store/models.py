@@ -72,6 +72,19 @@ class TargetRow(Base):
     """`TargetDefinition` canônico. Só referências opacas a segredos, nunca o valor."""
 
 
+class BrowserProfileVersionRow(Base):
+    """Versão aprovada de um perfil de browser (Recorder, ADR-0032). Só cresce."""
+
+    __tablename__ = "browser_profile_versions"
+
+    target_id: Mapped[str] = mapped_column(ForeignKey("targets.id"), primary_key=True)
+    version: Mapped[int] = mapped_column(Integer, primary_key=True)
+    profile_sha256: Mapped[str] = mapped_column(String(64))
+    approved_at: Mapped[datetime]
+    data: Mapped[JsonDict]
+    """`BrowserProfileVersion` canônico: perfil, quem aprovou e o resumo da calibração."""
+
+
 class ScopeApprovalRow(Base):
     __tablename__ = "scope_approvals"
 

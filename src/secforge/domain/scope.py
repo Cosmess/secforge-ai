@@ -10,6 +10,7 @@ from secforge.domain.enums import Channel, Environment
 from secforge.domain.http_profile import HttpProfile
 from secforge.domain.mcp_profile import McpProfile
 from secforge.domain.model_profile import ModelProfile
+from secforge.domain.profile import BrowserProfile
 
 Hostname = Annotated[
     str,
@@ -47,6 +48,9 @@ class TargetDefinition(StrictModel):
     model_profile: ModelProfile | None = None
     """Como falar com a API do modelo (canal `model`, ADR-0027). Obrigatório fora do
     laboratório. A chave do provedor precisa estar em `secret_refs`."""
+    browser_profile: BrowserProfile | None = None
+    """Perfil aprovado pelo Recorder (canal `browser`, ADR-0032). Só a plataforma o grava, com
+    calibração e versão; o cadastro do alvo não o aceita."""
 
     @model_validator(mode="after")
     def _profile(self) -> Self:
@@ -57,6 +61,8 @@ class TargetDefinition(StrictModel):
             self._check_mcp(self.mcp_profile, refs)
         if self.model_profile is not None:
             self._check_model(self.model_profile, refs)
+        if self.browser_profile is not None and self.channel is not Channel.BROWSER:
+            raise ValueError("browser_profile só vale para alvos do canal browser")
         profile = self.http_profile
         if profile is None:
             return self
