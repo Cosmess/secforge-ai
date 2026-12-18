@@ -6,6 +6,7 @@ import { Empty, PageTitle } from "../components/Layout";
 import { NewTargetForm } from "../components/NewTargetForm";
 import { Card, CardHeader } from "../components/ui/card";
 import { ErrorText } from "../components/ui/field";
+import { t } from "../i18n";
 import { href } from "../lib/router";
 
 export function ProjectPage({ id }: { id: string }) {
@@ -16,23 +17,23 @@ export function ProjectPage({ id }: { id: string }) {
 
   return (
     <>
-      <PageTitle kicker={<a href={href()}>Início</a>} title={`Projeto ${id}`} />
+      <PageTitle kicker={<a href={href()}>{t("common.nav.home")}</a>} title={t("target.project.title", { id })} />
       <Card>
         <CardHeader
-          title="Alvos"
-          description="Cada alvo mostra o ambiente. Fora do laboratório, nada é executado sem autorização válida."
+          title={t("target.project.targets")}
+          description={t("target.project.targetsHint")}
         />
         <ErrorText error={targets.error} />
-        {targets.data?.length === 0 ? <Empty>Nenhum alvo neste projeto.</Empty> : null}
+        {targets.data?.length === 0 ? <Empty>{t("target.project.empty")}</Empty> : null}
         <ul className="divide-y divide-zinc-800 text-sm">
-          {targets.data?.map((t) => (
-            <li key={t.id} className="flex flex-wrap items-center gap-3 py-2">
-              <a className="text-emerald-400 hover:underline" href={href("targets", t.id)}>
-                {t.name}
+          {targets.data?.map((tg) => (
+            <li key={tg.id} className="flex flex-wrap items-center gap-3 py-2">
+              <a className="text-emerald-400 hover:underline" href={href("targets", tg.id)}>
+                {tg.name}
               </a>
-              <EnvironmentBadge environment={t.environment} />
-              <span className="font-mono text-xs text-zinc-500">{t.channel}</span>
-              <span className="truncate font-mono text-xs text-zinc-500">{t.base_url}</span>
+              <EnvironmentBadge environment={tg.environment} />
+              <span className="font-mono text-xs text-zinc-500">{tg.channel}</span>
+              <span className="truncate font-mono text-xs text-zinc-500">{tg.base_url}</span>
             </li>
           ))}
         </ul>

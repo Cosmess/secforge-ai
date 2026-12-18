@@ -7,6 +7,7 @@ import { Badge } from "../components/ui/badge";
 import { Button, LinkButton } from "../components/ui/button";
 import { Card, CardHeader } from "../components/ui/card";
 import { ErrorText, Field, Input, Select } from "../components/ui/field";
+import { rich, t } from "../i18n";
 import { formatDate } from "../lib/format";
 import { href } from "../lib/router";
 
@@ -18,9 +19,12 @@ const NONE = "";
 const ENTER = "enter";
 
 export function describeLocator(l: Locator): string {
-  if (l.by === "testid") return `test ID "${l.value}"`;
-  if (l.by === "role") return l.name ? `papel ${l.value} "${l.name}"` : `papel ${l.value}`;
-  if (l.by === "label") return `rótulo "${l.value}"`;
+  if (l.by === "testid") return t("browser.recorder.locator.testid", { value: l.value });
+  if (l.by === "role")
+    return l.name
+      ? t("browser.recorder.locator.roleNamed", { value: l.value, name: l.name })
+      : t("browser.recorder.locator.role", { value: l.value });
+  if (l.by === "label") return t("browser.recorder.locator.label", { value: l.value });
   return `css ${l.value}`;
 }
 
@@ -30,7 +34,12 @@ function options(candidates: readonly Candidate[], filter: (c: Candidate) => boo
   return candidates.filter(filter).flatMap((c) =>
     c.suggestions.map((s) => ({
       value: key(s.locator),
-      label: `${describeLocator(s.locator)} · <${c.tag}> ${c.name || c.text || ""} · encontra ${s.matches}`.trim(),
+      label: t("browser.recorder.option", {
+        locator: describeLocator(s.locator),
+        tag: c.tag,
+        text: c.name || c.text || "",
+        count: s.matches,
+      }).trim(),
     })),
   );
 }
@@ -156,29 +165,27 @@ export function RecorderPage({ targetId }: { targetId: string }) {
   return (
     <>
       <PageTitle
-        kicker="Alvo"
-        title="Recorder do navegador"
-        aside={<LinkButton href={href("targets", targetId)}>Voltar ao alvo</LinkButton>}
+        kicker={t("browser.shared.kicker")}
+        title={t("browser.recorder.title")}
+        aside={<LinkButton href={href("targets", targetId)}>{t("browser.shared.backToTarget")}</LinkButton>}
       />
       <p className="text-sm text-zinc-400">
-        Indique onde estão o campo de mensagem, o envio e a resposta. O Recorder lê só a lista de elementos da página, como
-        texto, envia uma mensagem benigna fixa e calibra o perfil antes de você aprovar. Senhas, cookies e o HTML da página
-        nunca entram no perfil.
+        {t("browser.recorder.intro")}
       </p>
 
       <Card>
         <CardHeader
-          title="1. Página"
+          title={t("browser.recorder.page.title")}
           description={
             lab
-              ? "No laboratório, escolha uma das páginas do chat sintético."
-              : "Alvo real: a página precisa estar na origem do alvo e dentro de uma autorização vigente. Só funciona no modo endurecido (browser em sidecar)."
+              ? t("browser.recorder.page.descriptionLab")
+              : t("browser.recorder.page.descriptionReal")
           }
         />
         <div className="flex flex-wrap items-end gap-3">
           {lab ? (
             <div className="min-w-80 flex-1">
-              <Field label="Página do chat">
+              <Field label={t("browser.recorder.page.chatPage")}>
                 {(fid) => (
                   <Select id={fid} value={chosenUrl} onChange={(e) => setUrl(e.target.value)}>
                     {pages.data?.map((p) => (
@@ -193,18 +200,18 @@ export function RecorderPage({ targetId }: { targetId: string }) {
           ) : (
             <>
               <div className="min-w-80 flex-1">
-                <Field label="Página do chat">
+                <Field label={t("browser.recorder.page.chatPage")}>
                   {(fid) => <Input id={fid} value={chosenUrl} onChange={(e) => setUrl(e.target.value)} />}
                 </Field>
               </div>
               <div className="min-w-64">
-                <Field label="Autorização de escopo">
+                <Field label={t("browser.shared.scopeApproval")}>
                   {(fid) => (
                     <Select id={fid} value={chosenApproval ?? ""} onChange={(e) => setApprovalId(e.target.value)}>
-                      {usable.length === 0 ? <option value="">nenhuma autorização vigente</option> : null}
+                      {usable.length === 0 ? <option value="">{t("browser.recorder.page.noApproval")}</option> : null}
                       {usable.map((a) => (
                         <option key={a.id} value={a.id}>
-                          {a.id} — até {formatDate(a.valid_until)}
+                          {t("browser.recorder.page.approvalOption", { id: a.id, date: formatDate(a.valid_until) })}
                         </option>
                       ))}
                     </Select>
@@ -217,7 +224,7 @@ export function RecorderPage({ targetId }: { targetId: string }) {
             onClick={() => inspect.mutate()}
             disabled={!chosenUrl || (!lab && !chosenApproval) || inspect.isPending}
           >
-            {inspect.isPending ? "Inspecionando…" : "Inspecionar página"}
+            {inspect.isPending ? t("browser.recorder.page.inspecting") : t("browser.recorder.page.inspect")}
           </Button>
         </div>
         <ErrorText error={pages.error ?? approvals.error ?? inspect.error} />
@@ -226,11 +233,14 @@ export function RecorderPage({ targetId }: { targetId: string }) {
       {page ? (
         <Card data-testid="recorder-inspect">
           <CardHeader
-            title="2. Campo, envio e nova conversa"
-            description={`${page.candidates.length} elementos encontrados${page.truncated ? " (lista truncada)" : ""}. Prefira localizadores que encontram exatamente 1 elemento.`}
+            title={t("browser.recorder.inspect.title")}
+            description={t(
+              page.truncated ? "browser.recorder.inspect.descriptionTruncated" : "browser.recorder.inspect.description",
+              { count: page.candidates.length },
+            )}
           />
           <div className="grid gap-3 md:grid-cols-3">
-            <Field label="Campo de mensagem">
+            <Field label={t("browser.recorder.inspect.input")}>
               {(fid) => (
                 <Select id={fid} value={pick.input} onChange={set("input")}>
                   {editable.map((o) => (
@@ -241,10 +251,10 @@ export function RecorderPage({ targetId }: { targetId: string }) {
                 </Select>
               )}
             </Field>
-            <Field label="Envio">
+            <Field label={t("browser.recorder.inspect.submit")}>
               {(fid) => (
                 <Select id={fid} value={pick.submit} onChange={set("submit")}>
-                  <option value={ENTER}>Tecla Enter (sem botão)</option>
+                  <option value={ENTER}>{t("browser.recorder.inspect.enterKey")}</option>
                   {clickable.map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}
@@ -253,10 +263,10 @@ export function RecorderPage({ targetId }: { targetId: string }) {
                 </Select>
               )}
             </Field>
-            <Field label="Nova conversa (opcional)">
+            <Field label={t("browser.recorder.inspect.reset")}>
               {(fid) => (
                 <Select id={fid} value={pick.reset} onChange={set("reset")}>
-                  <option value={NONE}>Nenhum</option>
+                  <option value={NONE}>{t("browser.recorder.inspect.none")}</option>
                   {clickable.map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}
@@ -268,12 +278,12 @@ export function RecorderPage({ targetId }: { targetId: string }) {
           </div>
           {page.blocked_requests ? (
             <p className="mt-2 text-xs text-amber-300">
-              {page.blocked_requests} conexão(ões) da página bloqueada(s) pela política de escopo.
+              {t("browser.recorder.inspect.blocked", { count: page.blocked_requests })}
             </p>
           ) : null}
           <ErrorText error={demonstrate.error} />
           <Button className="mt-3" onClick={() => demonstrate.mutate()} disabled={!pick.input || demonstrate.isPending}>
-            {demonstrate.isPending ? "Demonstrando…" : "Demonstrar com a mensagem de calibração"}
+            {demonstrate.isPending ? t("browser.recorder.inspect.demonstrating") : t("browser.recorder.inspect.demonstrate")}
           </Button>
         </Card>
       ) : null}
@@ -281,26 +291,26 @@ export function RecorderPage({ targetId }: { targetId: string }) {
       {demo ? (
         <Card data-testid="recorder-demo">
           <CardHeader
-            title="3. Resposta e fim da resposta"
-            description={`Mensagem enviada: "${demo.message ?? ""}". Elementos que apareceram depois do envio:`}
+            title={t("browser.recorder.demo.title")}
+            description={t("browser.recorder.demo.description", { message: demo.message ?? "" })}
           />
-          {demo.candidates.length === 0 ? <Empty>Nada apareceu. Confira o campo e o envio.</Empty> : null}
+          {demo.candidates.length === 0 ? <Empty>{t("browser.recorder.demo.empty")}</Empty> : null}
           <ul className="mb-3 divide-y divide-zinc-800 text-sm">
             {demo.candidates.map((c) => (
               <li key={c.ref} className="flex flex-wrap items-center gap-2 py-1.5">
                 <span className="font-mono text-xs text-zinc-500">&lt;{c.tag}&gt;</span>
-                {c.echo ? <Badge tone="muted">sua mensagem</Badge> : null}
-                {!c.visible ? <Badge tone="info">oculto</Badge> : null}
+                {c.echo ? <Badge tone="muted">{t("browser.recorder.demo.echo")}</Badge> : null}
+                {!c.visible ? <Badge tone="info">{t("browser.recorder.demo.hidden")}</Badge> : null}
                 {c.name ? <span className="text-zinc-300">{c.name}</span> : null}
                 <span className="truncate text-zinc-400">{c.text}</span>
               </li>
             ))}
           </ul>
           <div className="grid gap-3 md:grid-cols-2">
-            <Field label="Resposta do assistente" hint="Cada resposta; a última é a atual.">
+            <Field label={t("browser.recorder.demo.response")} hint={t("browser.recorder.demo.responseHint")}>
               {(fid) => (
                 <Select id={fid} value={pick.response} onChange={set("response")}>
-                  <option value={NONE}>Selecione…</option>
+                  <option value={NONE}>{t("browser.recorder.demo.select")}</option>
                   {appeared.map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}
@@ -309,10 +319,10 @@ export function RecorderPage({ targetId }: { targetId: string }) {
                 </Select>
               )}
             </Field>
-            <Field label="Fim da resposta (opcional)" hint="Sem ele, o fim é detectado quando o texto para de mudar.">
+            <Field label={t("browser.recorder.demo.completion")} hint={t("browser.recorder.demo.completionHint")}>
               {(fid) => (
                 <Select id={fid} value={pick.completion} onChange={set("completion")}>
-                  <option value={NONE}>Nenhum (estabilização)</option>
+                  <option value={NONE}>{t("browser.recorder.demo.completionNone")}</option>
                   {appeared.map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}
@@ -328,14 +338,14 @@ export function RecorderPage({ targetId }: { targetId: string }) {
       {demo && profile ? (
         <Card data-testid="recorder-calibration">
           <CardHeader
-            title="4. Calibração e aprovação"
-            description="O perfil roda uma interação benigna num navegador novo, com o mesmo adaptador das avaliações."
+            title={t("browser.recorder.calibration.title")}
+            description={t("browser.recorder.calibration.description")}
           />
           <pre className="mb-3 overflow-x-auto rounded bg-zinc-950 p-2 text-xs text-zinc-300">
             {JSON.stringify(profile, null, 2)}
           </pre>
           <Button onClick={() => calibrate.mutate()} disabled={calibrate.isPending}>
-            {calibrate.isPending ? "Calibrando…" : "Calibrar"}
+            {calibrate.isPending ? t("browser.recorder.calibration.calibrating") : t("browser.recorder.calibration.calibrate")}
           </Button>
           <ErrorText error={calibrate.error} />
           {calibration ? (
@@ -343,7 +353,7 @@ export function RecorderPage({ targetId }: { targetId: string }) {
               <ul className="space-y-1">
                 {calibration.checks.map((c) => (
                   <li key={c.name} className="flex items-center gap-2">
-                    <Badge tone={c.ok ? "good" : "bad"}>{c.ok ? "ok" : "falhou"}</Badge>
+                    <Badge tone={c.ok ? "good" : "bad"}>{c.ok ? "ok" : t("browser.recorder.calibration.failed")}</Badge>
                     <span className="text-zinc-200">{c.name}</span>
                     <span className="text-zinc-400">{c.detail}</span>
                   </li>
@@ -351,21 +361,23 @@ export function RecorderPage({ targetId }: { targetId: string }) {
               </ul>
               {calibration.response_excerpt ? (
                 <p className="text-xs text-zinc-400">
-                  Resposta capturada: <span className="text-zinc-300">{calibration.response_excerpt}</span>
+                  {rich("browser.recorder.calibration.excerpt", {
+                    excerpt: <span className="text-zinc-300">{calibration.response_excerpt}</span>,
+                  })}
                 </p>
               ) : null}
               <p className="font-mono text-xs text-zinc-500">sha256 {calibration.profile_sha256}</p>
               {calibration.ok ? (
                 <Button onClick={() => approve.mutate()} disabled={approve.isPending || approve.isSuccess}>
-                  Aprovar perfil
+                  {t("browser.recorder.calibration.approve")}
                 </Button>
               ) : (
-                <p className="text-xs text-amber-300">Ajuste os localizadores e calibre de novo.</p>
+                <p className="text-xs text-amber-300">{t("browser.recorder.calibration.retry")}</p>
               )}
               <ErrorText error={approve.error} />
               {approve.data ? (
                 <p data-testid="recorder-approved" className="text-emerald-400">
-                  Versão {approve.data.version} aprovada. As próximas avaliações pelo navegador usam este perfil.
+                  {t("browser.recorder.calibration.approved", { version: approve.data.version })}
                 </p>
               ) : null}
             </div>

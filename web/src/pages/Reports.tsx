@@ -7,6 +7,7 @@ import { Empty, PageTitle } from "../components/Layout";
 import { Button } from "../components/ui/button";
 import { Card, CardHeader } from "../components/ui/card";
 import { ErrorText } from "../components/ui/field";
+import { t } from "../i18n";
 import { formatDate } from "../lib/format";
 import { href } from "../lib/router";
 
@@ -29,22 +30,22 @@ export function ReportsPage() {
 
   return (
     <>
-      <PageTitle kicker="Relatórios" title="Relatórios de avaliação" />
+      <PageTitle kicker={t("assessment.reports.kicker")} title={t("assessment.reports.title")} />
       <ErrorText error={assessments.error ?? error} />
       <Card>
         <CardHeader
-          title="Avaliações com relatório"
-          description="JSON é o relatório canônico; Markdown é a renderização dele. Segredos nunca aparecem em nenhum dos dois."
+          title={t("assessment.reports.cardTitle")}
+          description={t("assessment.reports.cardDescription")}
         />
-        {assessments.data && rows.length === 0 ? <Empty>Nenhuma avaliação concluída ainda.</Empty> : null}
+        {assessments.data && rows.length === 0 ? <Empty>{t("assessment.reports.empty")}</Empty> : null}
         <table className="w-full text-left text-sm" data-testid="reports">
           <thead className="text-xs text-zinc-500">
             <tr>
-              <th className="py-1 pr-3 font-medium">Avaliação</th>
-              <th className="py-1 pr-3 font-medium">Alvo</th>
-              <th className="py-1 pr-3 font-medium">Estado</th>
-              <th className="py-1 pr-3 font-medium">Concluída</th>
-              <th className="py-1 font-medium">Exportar</th>
+              <th className="py-1 pr-3 font-medium">{t("assessment.reports.col.assessment")}</th>
+              <th className="py-1 pr-3 font-medium">{t("assessment.reports.col.target")}</th>
+              <th className="py-1 pr-3 font-medium">{t("assessment.reports.col.state")}</th>
+              <th className="py-1 pr-3 font-medium">{t("assessment.reports.col.finished")}</th>
+              <th className="py-1 font-medium">{t("assessment.reports.col.export")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-800">

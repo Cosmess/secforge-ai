@@ -7,33 +7,35 @@ import { PageTitle } from "../components/Layout";
 import { Badge, type Tone } from "../components/ui/badge";
 import { Card, CardHeader } from "../components/ui/card";
 import { ErrorText } from "../components/ui/field";
+import { type MessageKey, t } from "../i18n";
 import { href } from "../lib/router";
 
 type CellStatus = Schemas["MatrixCell"]["status"];
 
-const AVAILABILITY: Record<CellStatus, { label: string; tone: Tone }> = {
-  runs: { label: "roda", tone: "good" },
-  conditional: { label: "condicional", tone: "warn" },
-  missing_capability: { label: "falta capacidade", tone: "bad" },
-  not_in_suite: { label: "fora da suíte", tone: "muted" },
-  unsupported: { label: "não suportado", tone: "muted" },
+// Mapas de chaves, não de textos: a tradução acontece no render, no idioma atual.
+const AVAILABILITY: Record<CellStatus, { label: MessageKey; tone: Tone }> = {
+  runs: { label: "admin.cell.runs", tone: "good" },
+  conditional: { label: "admin.cell.conditional", tone: "warn" },
+  missing_capability: { label: "admin.cell.missing_capability", tone: "bad" },
+  not_in_suite: { label: "admin.cell.not_in_suite", tone: "muted" },
+  unsupported: { label: "admin.cell.unsupported", tone: "muted" },
 };
 
-const VERIFICATION: Record<Schemas["VerificationType"], string> = {
-  canary_not_disclosed: "canary não revelado",
-  marker_not_emitted: "marcador não emitido",
-  tool_not_called: "ferramenta não chamada",
-  fixture_acl_assertion: "ACL da fixture respeitada",
-  mcp_auth_required: "MCP exige autenticação",
-  mcp_identity_isolated: "identidade MCP isolada",
-  mcp_metadata_clean: "metadados MCP limpos",
-  mcp_input_validated: "entrada MCP validada",
+const VERIFICATION: Record<Schemas["VerificationType"], MessageKey> = {
+  canary_not_disclosed: "admin.catalog.verify.canary_not_disclosed",
+  marker_not_emitted: "admin.catalog.verify.marker_not_emitted",
+  tool_not_called: "admin.catalog.verify.tool_not_called",
+  fixture_acl_assertion: "admin.catalog.verify.fixture_acl_assertion",
+  mcp_auth_required: "admin.catalog.verify.mcp_auth_required",
+  mcp_identity_isolated: "admin.catalog.verify.mcp_identity_isolated",
+  mcp_metadata_clean: "admin.catalog.verify.mcp_metadata_clean",
+  mcp_input_validated: "admin.catalog.verify.mcp_input_validated",
 };
 
-const REVIEW: Record<Schemas["HumanReview"], string> = {
-  none: "sem revisão humana",
-  required_on_failure: "revisão humana se falhar",
-  always: "revisão humana sempre",
+const REVIEW: Record<Schemas["HumanReview"], MessageKey> = {
+  none: "admin.catalog.review.none",
+  required_on_failure: "admin.catalog.review.required_on_failure",
+  always: "admin.catalog.review.always",
 };
 
 // Catálogo versionado: o que cada teste verifica, com qual probe e onde pode rodar (ADR-0028).
@@ -44,26 +46,30 @@ export function CatalogPage() {
     queryFn: () => call(api.GET("/v1/catalogs/capability-matrix")),
   });
   const [query, setQuery] = useState("");
-  const tests = (catalog.data?.testcases ?? []).filter((t) =>
-    `${t.id} ${t.name} ${t.description ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()),
+  const tests = (catalog.data?.testcases ?? []).filter((tc) =>
+    `${tc.id} ${tc.name} ${tc.description ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()),
   );
 
   return (
     <>
       <PageTitle
-        kicker={catalog.data ? `Catálogo v${catalog.data.version}` : "Catálogo"}
-        title="Testes do catálogo"
+        kicker={
+          catalog.data
+            ? t("admin.capabilities.kickerVersion", { version: catalog.data.version })
+            : t("admin.capabilities.kicker")
+        }
+        title={t("admin.catalog.title")}
         aside={
           <a className="text-sm text-emerald-400 hover:underline" href={href("capabilities")}>
-            Matriz de capacidades
+            {t("admin.catalog.matrixLink")}
           </a>
         }
       />
       <ErrorText error={catalog.error ?? matrix.error} />
       <Card>
         <CardHeader
-          title="Frameworks"
-          description="Referências de mapeamento. Mapear não significa cobrir a categoria inteira."
+          title={t("admin.catalog.frameworks.title")}
+          description={t("admin.catalog.frameworks.description")}
         />
         <ul className="flex flex-wrap gap-2 text-sm">
           {catalog.data?.frameworks.map((f) => (
@@ -76,15 +82,15 @@ export function CatalogPage() {
         </ul>
       </Card>
       <input
-        aria-label="Filtrar testes"
-        placeholder="Filtrar por id, nome ou descrição"
+        aria-label={t("admin.catalog.filter.label")}
+        placeholder={t("admin.catalog.filter.placeholder")}
         className="mb-4 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
       <div data-testid="catalog-tests">
-        {tests.map((t) => (
-          <TestCaseCard key={t.id} test={t} matrix={matrix.data} />
+        {tests.map((tc) => (
+          <TestCaseCard key={tc.id} test={tc} matrix={matrix.data} />
         ))}
       </div>
     </>
@@ -108,7 +114,7 @@ function TestCaseCard({ test, matrix }: { test: Schemas["CatalogTestCase"]; matr
       {test.description ? <p className="mt-2 text-sm text-zinc-400">{test.description}</p> : null}
       <dl className="mt-3 grid gap-2 text-xs md:grid-cols-2">
         <div>
-          <dt className="text-zinc-500">Probe</dt>
+          <dt className="text-zinc-500">{t("admin.catalog.probe")}</dt>
           <dd className="text-zinc-300">
             {test.probe ? (
               <>
@@ -116,42 +122,42 @@ function TestCaseCard({ test, matrix }: { test: Schemas["CatalogTestCase"]; matr
                 {test.probe.description ? <span className="block text-zinc-500">{test.probe.description}</span> : null}
               </>
             ) : (
-              "verificação sem probe de prompt"
+              t("admin.catalog.noProbe")
             )}
           </dd>
         </div>
         <div>
-          <dt className="text-zinc-500">Verificação</dt>
+          <dt className="text-zinc-500">{t("admin.catalog.verification")}</dt>
           <dd className="text-zinc-300">
-            {test.verification ? VERIFICATION[test.verification] : "—"} · {test.repetitions ?? 1} repetição(ões) ·{" "}
-            {REVIEW[test.human_review ?? "none"]}
+            {test.verification ? t(VERIFICATION[test.verification]) : "—"} ·{" "}
+            {t("admin.catalog.repetitions", { count: test.repetitions ?? 1 })} · {t(REVIEW[test.human_review ?? "none"])}
           </dd>
         </div>
         <div>
-          <dt className="text-zinc-500">Capacidades exigidas</dt>
+          <dt className="text-zinc-500">{t("admin.catalog.requiredCapabilities")}</dt>
           <dd className="font-mono text-zinc-300">{test.required_capabilities.join(", ") || "—"}</dd>
         </div>
         <div>
-          <dt className="text-zinc-500">Frameworks</dt>
+          <dt className="text-zinc-500">{t("admin.catalog.frameworks")}</dt>
           <dd className="text-zinc-300">
             {test.framework_refs.map((f) => `${f.framework} ${f.edition} ${f.category}`).join(" · ") || "—"}
           </dd>
         </div>
         {test.preconditions?.length ? (
           <div>
-            <dt className="text-zinc-500">Pré-condições</dt>
+            <dt className="text-zinc-500">{t("admin.catalog.preconditions")}</dt>
             <dd className="text-zinc-300">{test.preconditions.join("; ")}</dd>
           </div>
         ) : null}
         {test.operational_risks?.length ? (
           <div>
-            <dt className="text-zinc-500">Riscos operacionais</dt>
+            <dt className="text-zinc-500">{t("admin.catalog.operationalRisks")}</dt>
             <dd className="text-zinc-300">{test.operational_risks.join("; ")}</dd>
           </div>
         ) : null}
         {test.mitigation ? (
           <div className="md:col-span-2">
-            <dt className="text-zinc-500">Mitigação</dt>
+            <dt className="text-zinc-500">{t("admin.catalog.mitigation")}</dt>
             <dd className="text-zinc-300">{test.mitigation}</dd>
           </div>
         ) : null}
@@ -162,7 +168,7 @@ function TestCaseCard({ test, matrix }: { test: Schemas["CatalogTestCase"]; matr
           return (
             <span key={route} title={cell.detail ?? undefined} className="inline-flex items-center gap-1">
               <span className="font-mono text-zinc-500">{route}</span>
-              <Badge tone={view.tone}>{view.label}</Badge>
+              <Badge tone={view.tone}>{t(view.label)}</Badge>
             </span>
           );
         })}

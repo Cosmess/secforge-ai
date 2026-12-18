@@ -9,16 +9,17 @@ import { Badge } from "../components/ui/badge";
 import { Button, LinkButton } from "../components/ui/button";
 import { Card, CardHeader } from "../components/ui/card";
 import { ErrorText, Field, Input } from "../components/ui/field";
+import { rich, t } from "../i18n";
 import { formatDate, isoToLocalInput, localInputToIso } from "../lib/format";
 import { href } from "../lib/router";
 import { describeLocator } from "./Recorder";
 
 function approvalStatus(a: Schemas["ScopeApproval"]): [string, "good" | "bad" | "muted" | "warn"] {
   const now = Date.now();
-  if (a.revoked_at) return ["revogada", "muted"];
-  if (now < Date.parse(a.valid_from)) return ["ainda não vale", "warn"];
-  if (now >= Date.parse(a.valid_until)) return ["vencida", "bad"];
-  return ["válida", "good"];
+  if (a.revoked_at) return [t("target.approvals.statusRevoked"), "muted"];
+  if (now < Date.parse(a.valid_from)) return [t("target.approvals.statusNotYet"), "warn"];
+  if (now >= Date.parse(a.valid_until)) return [t("target.approvals.statusExpired"), "bad"];
+  return [t("target.approvals.statusValid"), "good"];
 }
 
 export function TargetPage({ id }: { id: string }) {
@@ -30,49 +31,49 @@ export function TargetPage({ id }: { id: string }) {
     queryKey: ["assessments", id],
     queryFn: () => call(api.GET("/v1/assessments", { params: { query: { target_id: id } } })),
   });
-  const t = target.data;
+  const tg = target.data;
 
   return (
     <>
       <PageTitle
-        kicker="Alvo"
-        title={t?.name ?? id}
+        kicker={t("target.page.kicker")}
+        title={tg?.name ?? id}
         aside={
-          <LinkButton href={href("targets", id, "new")}>Nova avaliação</LinkButton>
+          <LinkButton href={href("targets", id, "new")}>{t("target.page.newAssessment")}</LinkButton>
         }
       />
       <ErrorText error={target.error} />
-      {t ? (
+      {tg ? (
         <Card>
           <dl className="grid gap-2 text-sm md:grid-cols-4">
             <div>
-              <dt className="text-xs text-zinc-500">Ambiente</dt>
+              <dt className="text-xs text-zinc-500">{t("target.page.environment")}</dt>
               <dd>
-                <EnvironmentBadge environment={t.environment} />
+                <EnvironmentBadge environment={tg.environment} />
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-zinc-500">Canal</dt>
-              <dd className="font-mono">{t.channel}</dd>
+              <dt className="text-xs text-zinc-500">{t("target.page.channel")}</dt>
+              <dd className="font-mono">{tg.channel}</dd>
             </div>
             <div>
-              <dt className="text-xs text-zinc-500">Responsável</dt>
-              <dd>{t.owner}</dd>
+              <dt className="text-xs text-zinc-500">{t("target.page.owner")}</dt>
+              <dd>{tg.owner}</dd>
             </div>
             <div>
-              <dt className="text-xs text-zinc-500">URL base</dt>
-              <dd className="truncate font-mono text-xs">{t.base_url}</dd>
+              <dt className="text-xs text-zinc-500">{t("target.page.baseUrl")}</dt>
+              <dd className="truncate font-mono text-xs">{tg.base_url}</dd>
             </div>
           </dl>
         </Card>
       ) : null}
-      {t?.channel === "browser" ? <BrowserProfileCard target={t} /> : null}
-      {t?.channel === "browser" && t.environment !== "lab" ? <BrowserSessionCard targetId={t.id} /> : null}
-      <Approvals targetId={id} environment={t?.environment} />
+      {tg?.channel === "browser" ? <BrowserProfileCard target={tg} /> : null}
+      {tg?.channel === "browser" && tg.environment !== "lab" ? <BrowserSessionCard targetId={tg.id} /> : null}
+      <Approvals targetId={id} environment={tg?.environment} />
       <TargetHistoryCard targetId={id} />
       <Card>
-        <CardHeader title="Histórico de avaliações" />
-        {assessments.data?.length === 0 ? <Empty>Nenhuma avaliação deste alvo.</Empty> : null}
+        <CardHeader title={t("target.page.history")} />
+        {assessments.data?.length === 0 ? <Empty>{t("target.page.empty")}</Empty> : null}
         <ul className="divide-y divide-zinc-800 text-sm">
           {assessments.data?.map((a) => (
             <li key={a.id} className="flex items-center gap-3 py-2">
@@ -102,15 +103,17 @@ function BrowserProfileCard({ target }: { target: Schemas["TargetDetail"] }) {
   return (
     <Card data-testid="browser-profile">
       <CardHeader
-        title="Perfil do navegador"
-        description="Onde estão o campo, o envio e a resposta. Gravado e calibrado no Recorder; cada aprovação cria uma versão."
-        actions={<LinkButton href={href("targets", target.id, "recorder")}>Gravar perfil (Recorder)</LinkButton>}
+        title={t("target.browserProfile.title")}
+        description={t("target.browserProfile.description")}
+        actions={<LinkButton href={href("targets", target.id, "recorder")}>{t("target.browserProfile.record")}</LinkButton>}
       />
       {current ? (
         <>
           <p className="text-sm text-zinc-300">
-            Versão <span className="font-mono">{current.version}</span> · página{" "}
-            <span className="font-mono text-xs">{current.url}</span>
+            {rich("target.browserProfile.current", {
+              version: <span className="font-mono">{current.version}</span>,
+              url: <span className="font-mono text-xs">{current.url}</span>,
+            })}
           </p>
           <dl className="mt-2 grid gap-1 text-xs md:grid-cols-2">
             {selectors.map(([name, l]) => (
@@ -124,8 +127,8 @@ function BrowserProfileCard({ target }: { target: Schemas["TargetDetail"] }) {
       ) : (
         <Empty>
           {target.environment === "lab"
-            ? "Sem perfil gravado: as avaliações usam o perfil padrão do laboratório (página /chat)."
-            : "Sem perfil aprovado: grave a página no Recorder antes de planejar uma avaliação. Alvos reais pelo navegador exigem o modo endurecido."}
+            ? t("target.browserProfile.emptyLab")
+            : t("target.browserProfile.emptyReal")}
         </Empty>
       )}
       {versions.data && versions.data.length > 1 ? (
@@ -159,25 +162,29 @@ function BrowserSessionCard({ targetId }: { targetId: string }) {
   return (
     <Card data-testid="browser-session">
       <CardHeader
-        title="Sessão autenticada"
-        description="Login manual (inclusive MFA) feito por você no navegador do modo endurecido. Só cookies e armazenamento dos hosts autorizados, cifrados e com prazo; nunca entram em relatórios."
-        actions={<LinkButton href={href("targets", targetId, "login")}>Fazer login manual</LinkButton>}
+        title={t("target.session.title")}
+        description={t("target.session.description")}
+        actions={<LinkButton href={href("targets", targetId, "login")}>{t("target.session.login")}</LinkButton>}
       />
       {s ? (
         <div className="flex flex-wrap items-center gap-3 text-sm text-zinc-300">
-          <Badge tone={expired ? "bad" : "good"}>{expired ? "vencida" : "válida"}</Badge>
+          <Badge tone={expired ? "bad" : "good"}>{expired ? t("target.session.expired") : t("target.session.valid")}</Badge>
           <span>
-            {s.cookies} cookie(s) · {s.origins} origem(ns) · autorização <span className="font-mono">{s.approval_id}</span>
+            {rich(
+              "target.session.summary",
+              { approval: <span className="font-mono">{s.approval_id}</span> },
+              { cookies: s.cookies, origins: s.origins },
+            )}
           </span>
           <span className="text-xs text-zinc-500">
-            criada {formatDate(s.created_at)} · vence {formatDate(s.expires_at)}
+            {t("target.session.dates", { created: formatDate(s.created_at), expires: formatDate(s.expires_at) })}
           </span>
           <Button variant="danger" className="ml-auto" disabled={remove.isPending} onClick={() => remove.mutate()}>
-            Remover sessão
+            {t("target.session.remove")}
           </Button>
         </div>
       ) : (
-        <Empty>Sem sessão: as avaliações abrem o alvo sem login.</Empty>
+        <Empty>{t("target.session.empty")}</Empty>
       )}
       <ErrorText error={session.error ?? remove.error} />
     </Card>
@@ -226,7 +233,7 @@ function Approvals({ targetId, environment }: { targetId: string; environment: s
       call(
         api.POST("/v1/scope-approvals/{approval_id}/revoke", {
           params: { path: { approval_id: approvalId } },
-          body: { reason: "revogada pelo operador na interface" },
+          body: { reason: t("target.approvals.revokeReason") },
         }),
       ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: key }),
@@ -240,11 +247,11 @@ function Approvals({ targetId, environment }: { targetId: string; environment: s
   return (
     <Card>
       <CardHeader
-        title="Escopo e autorização"
-        description="Quem autorizou, para quê, até quando e quais hosts. Alvo sem autorização válida não executa."
+        title={t("target.approvals.title")}
+        description={t("target.approvals.description")}
       />
       {approvals.data?.length === 0 ? (
-        <Empty>Sem autorizações. Alvos de laboratório não precisam; os demais, sim.</Empty>
+        <Empty>{t("target.approvals.empty")}</Empty>
       ) : null}
       <ul className="mb-4 divide-y divide-zinc-800 text-sm">
         {approvals.data?.map((a) => {
@@ -256,10 +263,10 @@ function Approvals({ targetId, environment }: { targetId: string; environment: s
               <span className="text-zinc-300">{a.owner}</span>
               <span className="text-zinc-500">{a.purpose}</span>
               <span className="font-mono text-xs text-zinc-400">{a.allowed_hosts.join(", ")}</span>
-              <span className="text-xs text-zinc-500">até {formatDate(a.valid_until)}</span>
+              <span className="text-xs text-zinc-500">{t("target.approvals.until", { date: formatDate(a.valid_until) })}</span>
               {!a.revoked_at ? (
                 <Button variant="danger" className="ml-auto" onClick={() => revoke.mutate(a.id)}>
-                  Revogar
+                  {t("target.approvals.revoke")}
                 </Button>
               ) : null}
             </li>
@@ -267,24 +274,24 @@ function Approvals({ targetId, environment }: { targetId: string; environment: s
         })}
       </ul>
       <form onSubmit={submit} className="grid gap-3 md:grid-cols-3">
-        <Field label="Identificador">
+        <Field label={t("target.approvals.id")}>
           {(fid) => <Input id={fid} required value={form.id} onChange={set("id")} />}
         </Field>
-        <Field label="Quem autorizou (dono do sistema)">
+        <Field label={t("target.approvals.owner")}>
           {(fid) => <Input id={fid} required value={form.owner} onChange={set("owner")} />}
         </Field>
-        <Field label="Finalidade">
+        <Field label={t("target.approvals.purpose")}>
           {(fid) => <Input id={fid} required value={form.purpose} onChange={set("purpose")} />}
         </Field>
-        <Field label="Hosts permitidos" hint="nomes exatos, separados por vírgula">
+        <Field label={t("target.approvals.hosts")} hint={t("target.approvals.hostsHint")}>
           {(fid) => <Input id={fid} required value={form.hosts} onChange={set("hosts")} />}
         </Field>
-        <Field label="Válida a partir de">
+        <Field label={t("target.approvals.validFrom")}>
           {(fid) => (
             <Input id={fid} type="datetime-local" required value={form.valid_from} onChange={set("valid_from")} />
           )}
         </Field>
-        <Field label="Válida até">
+        <Field label={t("target.approvals.validUntil")}>
           {(fid) => (
             <Input id={fid} type="datetime-local" required value={form.valid_until} onChange={set("valid_until")} />
           )}
@@ -292,7 +299,7 @@ function Approvals({ targetId, environment }: { targetId: string; environment: s
         <div className="md:col-span-3">
           <ErrorText error={create.error ?? revoke.error} />
           <Button type="submit" className="mt-2" disabled={create.isPending}>
-            Registrar autorização
+            {t("target.approvals.submit")}
           </Button>
         </div>
       </form>

@@ -6,6 +6,7 @@ import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Card, CardHeader } from "../components/ui/card";
 import { ErrorText } from "../components/ui/field";
+import { rich, t } from "../i18n";
 import { navigate } from "../lib/router";
 
 const LAB_PROJECT = "laboratorio";
@@ -17,24 +18,24 @@ async function ensureLab(): Promise<void> {
   if (!projects.some((p) => p.id === LAB_PROJECT)) {
     await call(
       api.POST("/v1/projects", {
-        body: { id: LAB_PROJECT, name: "Laboratório local", description: "Chat sintético embutido." },
+        body: { id: LAB_PROJECT, name: t("admin.system.lab.projectName"), description: t("admin.system.lab.projectDescription") },
       }),
     );
   }
   const targets = await call(
     api.GET("/v1/projects/{project_id}/targets", { params: { path: { project_id: LAB_PROJECT } } }),
   );
-  if (!targets.some((t) => t.id === LAB_TARGET)) {
+  if (!targets.some((target) => target.id === LAB_TARGET)) {
     await call(
       api.POST("/v1/targets", {
         body: {
           project_id: LAB_PROJECT,
           id: LAB_TARGET,
-          name: "Chat sintético",
+          name: t("admin.system.lab.targetName"),
           channel: "http",
           environment: "lab",
           base_url: "http://lab.secforge.test/",
-          owner: "SecForge AI (laboratório local)",
+          owner: t("admin.system.lab.owner"),
         },
       }),
     );
@@ -47,15 +48,15 @@ export function SystemPage() {
 
   return (
     <>
-      <PageTitle kicker="Diagnóstico" title="Sistema" />
+      <PageTitle kicker={t("admin.system.kicker")} title={t("admin.system.title")} />
       <Card>
         <CardHeader
-          title="Verificações da instalação"
-          description={system.data ? `SecForge AI ${system.data.version} · catálogo ${system.data.catalog_version}` : null}
+          title={t("admin.system.checks.title")}
+          description={system.data ? t("admin.system.checks.version", { version: system.data.version, catalog: system.data.catalog_version }) : null}
           actions={
             system.data ? (
               <Badge tone={system.data.healthy ? "good" : "bad"}>
-                {system.data.healthy ? "pronto" : "com falhas"}
+                {system.data.healthy ? t("admin.system.checks.healthy") : t("admin.system.checks.unhealthy")}
               </Badge>
             ) : null
           }
@@ -65,7 +66,11 @@ export function SystemPage() {
           {system.data?.checks.map((check) => (
             <li key={check.name} className="flex items-center gap-3 py-2">
               <Badge tone={check.ok ? "good" : check.required ? "bad" : "warn"}>
-                {check.ok ? "ok" : check.required ? "falha" : "aviso"}
+                {check.ok
+                  ? t("admin.system.check.ok")
+                  : check.required
+                    ? t("admin.system.check.fail")
+                    : t("admin.system.check.warn")}
               </Badge>
               <span className="w-44 text-zinc-200">{check.name}</span>
               <span className="text-zinc-400">{check.detail}</span>
@@ -74,22 +79,26 @@ export function SystemPage() {
         </ul>
         {system.data ? (
           <p className="mt-3 text-sm text-zinc-400">
-            Ambientes habilitados para avaliação:{" "}
-            <span className="font-mono text-zinc-200">{system.data.allowed_environments.join(", ")}</span>
-            {system.data.allowed_environments.length <= 1
-              ? " (alvos reais exigem iniciar o servidor com --allow-environment)"
-              : null}
+            {rich(
+              system.data.allowed_environments.length <= 1
+                ? "admin.system.environmentsLabOnly"
+                : "admin.system.environments",
+              {
+                list: <span className="font-mono text-zinc-200">{system.data.allowed_environments.join(", ")}</span>,
+                flag: "--allow-environment",
+              },
+            )}
           </p>
         ) : null}
       </Card>
       <Card>
         <CardHeader
-          title="Teste de fumaça no laboratório"
-          description="Roda o catálogo contra o chat sintético embutido. Nenhum alvo externo é contatado."
+          title={t("admin.system.smoke.title")}
+          description={t("admin.system.smoke.description")}
         />
         <ErrorText error={lab.error} />
         <Button onClick={() => lab.mutate()} disabled={lab.isPending}>
-          Preparar avaliação do laboratório
+          {t("admin.system.smoke.button")}
         </Button>
       </Card>
     </>
