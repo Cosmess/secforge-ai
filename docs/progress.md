@@ -101,7 +101,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
   - `secforge.assessment.drafting`: rascunho de resumo executivo só com dados estruturados, JSON validado, `unverified_numbers`; `judge draft`, `GET|POST /v1/assessments/{id}/report-draft` (só em memória), auditoria `report.drafted`;
   - `secforge.observability.langfuse`: OTLP/HTTP JSON para `/api/public/otel/v1/traces` a partir de `CallRecord` (sem campo de texto), pelo `PolicyHttpClient`; falha vira `trace_warning`.
 
-**Próximo passo:** decidir com o usuário a próxima release (pedir confirmação antes da tag). Opcionais: revisão das traduções em chinês e russo por falante nativo, tradução do relatório (fora do escopo do ADR-0041) e o ruleset de tags recomendado na auditoria (o usuário adiou). Todos os marcos do roadmap estão entregues. O teste integrado com a chave do usuário foi feito (ver Registro).
+**Próximo passo:** `0.2.0` preparada na PR de release (versão, artefatos e CHANGELOG); a tag `v0.2.0` só com confirmação explícita do usuário, seguindo `docs/releasing.md`. Opcionais: revisão das traduções em chinês e russo por falante nativo, tradução do relatório (fora do escopo do ADR-0041) e o ruleset de tags recomendado na auditoria (o usuário adiou). Todos os marcos do roadmap estão entregues. O teste integrado com a chave do usuário foi feito (ver Registro).
 Novas releases seguem `docs/releasing.md` e **sempre pedem confirmação do usuário antes da tag**.
 
 **Combinado com o usuário:** ao final, ele fará um teste integrado como usuário do produto, inclusive com a própria chave da Anthropic (canal `model`). Não usar chaves reais antes disso.
