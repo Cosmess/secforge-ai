@@ -1,4 +1,4 @@
-<!-- i18n-source: README.pt-BR.md sha256:664fd7e7cea36bab4f92b4010634cff7be266b5f7f1de2dcfa87a97bf31ded98 -->
+<!-- i18n-source: README.pt-BR.md sha256:15a86e634b0643fc04fc294499e9adfd2b616887d22561d18b3f9cf1c64e48b1 -->
 # SecForge AI
 
 **English** · [Português (Brasil)](README.pt-BR.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md)
@@ -92,7 +92,7 @@ The [capability matrix](docs/capability-matrix.md) states, for each test and eac
 
 `secforge-ai serve` starts the REST API (`/v1`, OpenAPI documentation at `/v1/docs`), the web interface and the assessment queue in a single process, with SQLite in WAL mode. It listens only on `127.0.0.1`.
 
-The interface is available in Portuguese, English, Simplified Chinese and Russian. It follows the browser's language and can be switched in the selector at the top or on the sign-in screen ([ADR-0040](docs/adr/0040-interface-em-varios-idiomas.md)). For now, the CLI and the API error messages remain in Portuguese.
+The interface is available in Portuguese, English, Simplified Chinese and Russian. It follows the browser's language and can be switched in the selector at the top or on the sign-in screen ([ADR-0040](docs/adr/0040-interface-em-varios-idiomas.md)). The CLI follows `SECFORGE_LANG` or the system locale (`LANG`), and the API returns errors in the language of `Accept-Language` ([ADR-0041](docs/adr/0041-mensagens-da-cli-e-da-api-em-varios-idiomas.md)). Reports, evidence and the audit log stay as they were recorded.
 
 **Screens:**
 - first access and diagnostics;
@@ -227,7 +227,7 @@ Use it **only** on systems you own or have written authorization to test. In bug
 | [`docs/architecture.md`](docs/architecture.md) | Architecture |
 | [`docs/en/threat-model.md`](docs/en/threat-model.md) | Threat model of the tool itself |
 | [`docs/security-review.md`](docs/security-review.md) | Security review of isolation and egress (M7) |
-| [`docs/adr/`](docs/adr/README.md) | Architecture decisions (ADR-0001 to ADR-0040) |
+| [`docs/adr/`](docs/adr/README.md) | Architecture decisions (ADR-0001 to ADR-0041) |
 | [`docs/releasing.md`](docs/releasing.md) | Release process |
 | [`docs/progress.md`](docs/progress.md) | Actual status, evidence and resume point |
 | [`ROADMAP.md`](ROADMAP.md) and [`CHANGELOG.md`](CHANGELOG.md) | Backlog and changes |

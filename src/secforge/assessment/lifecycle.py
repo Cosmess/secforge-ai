@@ -12,6 +12,7 @@ e o banco nunca guarda um estado alcançado por um caminho não previsto aqui.
 from __future__ import annotations
 
 from secforge.domain import AssessmentState, AssessmentStatus
+from secforge.i18n import tr
 
 A = AssessmentState
 ALLOWED_TRANSITIONS: dict[AssessmentState, frozenset[AssessmentState]] = {
@@ -38,7 +39,7 @@ class LifecycleError(ValueError):
 def check_transition(current: AssessmentState, to: AssessmentState) -> None:
     """Levanta `LifecycleError` se `current → to` não for uma transição prevista."""
     if to not in ALLOWED_TRANSITIONS[current]:
-        raise LifecycleError(f"transição de avaliação {current} → {to} não é permitida")
+        raise LifecycleError(tr("store.transition_not_allowed", current=current, to=to))
 
 
 def state_for_report(status: AssessmentStatus) -> AssessmentState:

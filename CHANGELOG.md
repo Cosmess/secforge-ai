@@ -4,6 +4,17 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado (CLI e API em vários idiomas)
+
+- A ajuda e a saída da CLI, o `doctor` e as mensagens de erro da API estão em português, inglês, chinês simplificado e russo (ADR-0041).
+- A CLI segue `SECFORGE_LANG` e, sem ela, `LC_ALL`, `LC_MESSAGES` e `LANG`; sem idioma suportado, português.
+- A API responde no idioma do `Accept-Language` (a interface manda o escolhido nela) e devolve `Content-Language` e `Vary: Accept-Language`.
+- `secforge.i18n`: catálogos por área, sem biblioteca externa, com teste de chaves, parâmetros e plurais nos quatro idiomas.
+
+### Mudado
+
+- Quem tem o sistema em outro idioma suportado (por exemplo, `LANG=en_US.UTF-8`) passa a ver a CLI nesse idioma. Scripts que leem a saída devem fixar `SECFORGE_LANG=pt-BR`.
+
 ### Adicionado (interface em vários idiomas)
 
 - A interface web está em português, inglês, chinês simplificado e russo, com seletor de idioma no topo e na tela de entrada. O idioma segue o do navegador e fica salvo no `localStorage` (ADR-0040).

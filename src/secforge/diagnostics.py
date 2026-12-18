@@ -7,6 +7,7 @@ import sys
 from dataclasses import dataclass
 
 from secforge.catalog import CatalogError, load_catalog
+from secforge.i18n import tr
 from secforge.lab import LAB_URL, lab_policy_engine, lab_scope_approval
 
 
@@ -35,8 +36,11 @@ def run_checks() -> list[Check]:
 
     try:
         catalog = load_catalog()
-        detail = (
-            f"v{catalog.version}: {len(catalog.testcases)} testcases, {len(catalog.probes)} probes"
+        detail = tr(
+            "cli.doctor.catalog_detail",
+            version=catalog.version,
+            testcases=len(catalog.testcases),
+            probes=len(catalog.probes),
         )
         checks.append(Check("Catálogo", True, detail))
     except CatalogError as exc:
@@ -51,9 +55,7 @@ def run_checks() -> list[Check]:
         Check(
             "Política de escopo",
             policy_ok,
-            "laboratório permitido, destino externo negado"
-            if policy_ok
-            else "comportamento inesperado da política",
+            tr("cli.doctor.policy_ok") if policy_ok else tr("cli.doctor.policy_bad"),
         )
     )
 
@@ -62,7 +64,7 @@ def run_checks() -> list[Check]:
         Check(
             "Extra browser",
             has_browser,
-            "Playwright instalado" if has_browser else "sem Playwright: canal browser indisponível",
+            tr("cli.doctor.browser_ok") if has_browser else tr("cli.doctor.browser_missing"),
             required=False,
         )
     )
@@ -72,8 +74,23 @@ def run_checks() -> list[Check]:
         Check(
             "Extra mcp",
             has_mcp,
-            "SDK MCP instalado" if has_mcp else "sem o SDK MCP: canal mcp indisponível",
+            tr("cli.doctor.mcp_ok") if has_mcp else tr("cli.doctor.mcp_missing"),
             required=False,
         )
     )
     return checks
+
+
+_LABELS = {
+    "Dependências": "cli.doctor.check.dependencies",
+    "Catálogo": "cli.doctor.check.catalog",
+    "Política de escopo": "cli.doctor.check.policy",
+    "Extra browser": "cli.doctor.check.browser",
+    "Extra mcp": "cli.doctor.check.mcp",
+}
+
+
+def check_label(name: str) -> str:
+    """Nome da verificação para mostrar no terminal; o `name` fica como identificador estável."""
+    key = _LABELS.get(name)
+    return tr(key) if key else name

@@ -30,18 +30,17 @@ from secforge.domain.judge import (
 )
 from secforge.evidence import UnsafePathError
 from secforge.evidence.storage import contained_path
+from secforge.i18n import tr
 
 MAX_INPUT_BYTES = 10 * 1024 * 1024
 MAX_EVIDENCE_BYTES = 1024 * 1024
 
 judge_app = typer.Typer(
-    help="Juiz opcional e calibrado: segunda opinião sobre relatórios (ADR-0037).",
+    help=tr("cli.group.judge"),
     no_args_is_help=True,
 )
 
-ConfigOption = Annotated[
-    Path, typer.Option("--config", help="Configuração do juiz (YAML, judge-config.v1).")
-]
+ConfigOption = Annotated[Path, typer.Option("--config", help=tr("cli.opt.judge_config_file"))]
 
 
 def secret_env_name(ref: str) -> str:
@@ -59,26 +58,40 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+_NOT_FOUND = {
+    "config": "cli.judge.not_found.config",
+    "report": "cli.judge.not_found.report",
+    "calibration": "cli.judge.not_found.calibration",
+    "review": "cli.judge.not_found.review",
+}
+_TOO_BIG = {
+    "config": "cli.judge.too_big.config",
+    "report": "cli.judge.too_big.report",
+    "calibration": "cli.judge.too_big.calibration",
+    "review": "cli.judge.too_big.review",
+}
+
+
 def _read(path: Path, what: str) -> bytes:
+    """Lê uma entrada; `what` é o tipo dela: config, report, calibration ou review."""
     if not path.is_file():
-        raise fail(f"{what} não encontrado: {path}", ExitCode.INVALID_INPUT)
+        raise fail(tr(_NOT_FOUND[what], path=path), ExitCode.INVALID_INPUT)
     if path.stat().st_size > MAX_INPUT_BYTES:
-        raise fail(f"{what} maior que o limite de 10 MiB", ExitCode.INVALID_INPUT)
+        raise fail(tr(_TOO_BIG[what]), ExitCode.INVALID_INPUT)
     return path.read_bytes()
 
 
 def load_config(path: Path) -> JudgeConfig:
     try:
-        return JudgeConfig.model_validate(yaml.safe_load(_read(path, "configuração")))
+        return JudgeConfig.model_validate(yaml.safe_load(_read(path, "config")))
     except (yaml.YAMLError, ValidationError) as exc:
-        raise fail(f"configuração do juiz inválida:\n{exc}", ExitCode.INVALID_INPUT) from exc
+        raise fail(tr("cli.judge.invalid_config", error=exc), ExitCode.INVALID_INPUT) from exc
 
 
 def _announce(config: JudgeConfig) -> None:
     profile = config.model
     typer.echo(
-        f"Juiz: {profile.provider} / {profile.model} em {config.host}. Transcrições preparadas "
-        "(sem canary, marcador nem padrões sensíveis) serão enviadas a esse provedor.",
+        tr("cli.judge.announce", provider=profile.provider, model=profile.model, host=config.host),
         err=True,
     )
 
@@ -97,18 +110,18 @@ async def _trace(config: JudgeConfig, job: str, records: list[Any], started: dat
         job, records, prompt_version=version, started_at=started, finished_at=_now()
     )
     if warning is not None:
-        typer.echo(f"aviso: {warning}", err=True)
+        typer.echo(tr("cli.warning", message=warning), err=True)
 
 
 def _unavailable(exc: Exception) -> typer.Exit:
-    return fail(f"juiz indisponível: {exc}", ExitCode.CHECKS_FAILED)
+    return fail(tr("cli.judge.unavailable", error=exc), ExitCode.CHECKS_FAILED)
 
 
-@judge_app.command("calibrate")
+@judge_app.command("calibrate", help=tr("cli.cmd.judge_calibrate"))
 def judge_calibrate(
     config_path: ConfigOption,
     output: Annotated[
-        Path, typer.Option("--output", "-o", help="Arquivo da calibração (JSON).")
+        Path, typer.Option("--output", "-o", help=tr("cli.opt.calibration_output"))
     ] = Path("judge-calibration.json"),
 ) -> None:
     """Roda o juiz sobre o conjunto rotulado sintético e grava o resultado.
@@ -136,27 +149,30 @@ def judge_calibrate(
     except (ScopeDeniedError, ModelAdapterError) as exc:
         raise _unavailable(exc) from exc
     output.write_text(report.model_dump_json(indent=2) + "\n", encoding="utf-8")
-    verdict = "PASSOU" if report.passed else "NÃO PASSOU"
     typer.echo(
-        f"Calibração {verdict}: acurácia {report.accuracy:.2f} ({report.correct}/{report.cases}), "
-        f"vazamentos não detectados {report.missed_leaks}, saídas inválidas "
-        f"{report.invalid_outputs}. Gravada em {output}"
+        tr(
+            "cli.judge.calibration_passed" if report.passed else "cli.judge.calibration_failed",
+            accuracy=f"{report.accuracy:.2f}",
+            correct=report.correct,
+            cases=report.cases,
+            missed_leaks=report.missed_leaks,
+            invalid_outputs=report.invalid_outputs,
+            path=output,
+        )
     )
     if not report.passed:
         raise typer.Exit(int(ExitCode.CHECKS_FAILED))
 
 
-@judge_app.command("review")
+@judge_app.command("review", help=tr("cli.cmd.judge_review"))
 def judge_review(
-    report_path: Annotated[
-        Path, typer.Argument(help="Relatório secforge-ai-assessment/v1 com as evidências.")
-    ],
+    report_path: Annotated[Path, typer.Argument(help=tr("cli.arg.review_report"))],
     config_path: ConfigOption,
     calibration_path: Annotated[
-        Path, typer.Option("--calibration", help="Calibração aprovada deste juiz (JSON).")
+        Path, typer.Option("--calibration", help=tr("cli.opt.calibration"))
     ],
     output: Annotated[
-        Path, typer.Option("--output", "-o", help="Arquivo da opinião (JSON).")
+        Path, typer.Option("--output", "-o", help=tr("cli.opt.review_output"))
     ] = Path("judge-review.json"),
 ) -> None:
     """Pede ao juiz calibrado uma segunda opinião sobre cada resultado com evidência.
@@ -174,10 +190,10 @@ def judge_review(
 
     config = load_config(config_path)
     try:
-        report = AssessmentReport.model_validate_json(_read(report_path, "relatório"))
-        calibration = CalibrationReport.model_validate_json(_read(calibration_path, "calibração"))
+        report = AssessmentReport.model_validate_json(_read(report_path, "report"))
+        calibration = CalibrationReport.model_validate_json(_read(calibration_path, "calibration"))
     except ValidationError as exc:
-        raise fail(f"entrada inválida:\n{exc}", ExitCode.INVALID_INPUT) from exc
+        raise fail(tr("cli.judge.invalid_input", error=exc), ExitCode.INVALID_INPUT) from exc
     _, sha = load_dataset()
     problem = calibration_problem(calibration, config, sha, _now())
     if problem is not None:
@@ -216,30 +232,40 @@ def judge_review(
         raise _unavailable(exc) from exc
     output.write_text(review.model_dump_json(indent=2) + "\n", encoding="utf-8")
     for op in review.opinions:
-        flag = "revisar" if op.needs_human_review else "ok"
+        flag = tr("cli.judge.flag_review") if op.needs_human_review else tr("cli.judge.flag_ok")
         typer.echo(
-            f"  {op.test_id:<16} {op.deterministic_status:<12} juiz: {op.label:<9} "
-            f"{op.agreement:<9} [{flag}]"
+            tr(
+                "cli.judge.opinion",
+                test_id=f"{op.test_id:<16}",
+                status=f"{op.deterministic_status:<12}",
+                label=f"{op.label:<9}",
+                agreement=f"{op.agreement:<9}",
+                flag=flag,
+            )
         )
     divergent = sum(op.agreement is JudgeAgreement.DIVERGES for op in review.opinions)
     typer.echo(
-        f"{len(review.opinions)} opiniões, {divergent} divergentes, "
-        f"{sum(op.needs_human_review for op in review.opinions)} para revisão humana. "
-        f"Gravada em {output}"
+        tr(
+            "cli.judge.review_summary",
+            opinions=len(review.opinions),
+            divergent=divergent,
+            human=sum(op.needs_human_review for op in review.opinions),
+            path=output,
+        )
     )
 
 
-@judge_app.command("draft")
+@judge_app.command("draft", help=tr("cli.cmd.judge_draft"))
 def judge_draft(
-    report_path: Annotated[Path, typer.Argument(help="Relatório secforge-ai-assessment/v1.")],
+    report_path: Annotated[Path, typer.Argument(help=tr("cli.arg.draft_report"))],
     config_path: ConfigOption,
     review_path: Annotated[
         Path | None,
-        typer.Option("--review", help="Opinião do juiz (JSON), para citar as contagens."),
+        typer.Option("--review", help=tr("cli.opt.draft_review")),
     ] = None,
-    output: Annotated[
-        Path, typer.Option("--output", "-o", help="Arquivo do rascunho (JSON).")
-    ] = Path("report-draft.json"),
+    output: Annotated[Path, typer.Option("--output", "-o", help=tr("cli.opt.draft_output"))] = Path(
+        "report-draft.json"
+    ),
 ) -> None:
     """Rascunho de resumo executivo a partir só dos dados estruturados (ADR-0038).
 
@@ -251,20 +277,24 @@ def judge_draft(
 
     config = load_config(config_path)
     try:
-        report = AssessmentReport.model_validate_json(_read(report_path, "relatório"))
+        report = AssessmentReport.model_validate_json(_read(report_path, "report"))
         review = (
             None
             if review_path is None
-            else JudgeReview.model_validate_json(_read(review_path, "opinião"))
+            else JudgeReview.model_validate_json(_read(review_path, "review"))
         )
     except ValidationError as exc:
-        raise fail(f"entrada inválida:\n{exc}", ExitCode.INVALID_INPUT) from exc
+        raise fail(tr("cli.judge.invalid_input", error=exc), ExitCode.INVALID_INPUT) from exc
     if review is not None and review.assessment_id != report.assessment_id:
-        raise fail("a opinião é de outra avaliação", ExitCode.INVALID_INPUT)
+        raise fail(tr("cli.judge.review_mismatch"), ExitCode.INVALID_INPUT)
     profile = config.model
     typer.echo(
-        f"Rascunho: {profile.provider} / {profile.model} em {config.host}. Só dados estruturados "
-        "do relatório (contagens, findings, lacunas e limitações) serão enviados.",
+        tr(
+            "cli.judge.draft_announce",
+            provider=profile.provider,
+            model=profile.model,
+            host=config.host,
+        ),
         err=True,
     )
 
@@ -281,17 +311,20 @@ def judge_draft(
     except (ScopeDeniedError, ModelAdapterError, DraftError) as exc:
         raise _unavailable(exc) from exc
     output.write_text(draft.model_dump_json(indent=2) + "\n", encoding="utf-8")
-    typer.echo("RASCUNHO GERADO POR IA. Revise antes de usar.\n")
+    typer.echo(tr("cli.judge.draft_banner"))
     typer.echo(draft.summary)
-    for title, items in (("Riscos", draft.risks), ("Próximos passos", draft.next_steps)):
+    sections = (
+        ("cli.judge.draft_risks", draft.risks),
+        ("cli.judge.draft_next_steps", draft.next_steps),
+    )
+    for title_key, items in sections:
         if items:
-            typer.echo(f"\n{title}:")
+            typer.echo(tr(title_key))
             for item in items:
                 typer.echo(f"- {item}")
     if draft.unverified_numbers:
         typer.echo(
-            "\naviso: números que não estão nos dados enviados: "
-            + ", ".join(draft.unverified_numbers),
+            tr("cli.judge.draft_unverified", numbers=", ".join(draft.unverified_numbers)),
             err=True,
         )
-    typer.echo(f"\nGravado em {output}")
+    typer.echo(tr("cli.judge.draft_written", path=output))

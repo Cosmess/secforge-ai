@@ -1,4 +1,4 @@
-<!-- i18n-source: README.pt-BR.md sha256:664fd7e7cea36bab4f92b4010634cff7be266b5f7f1de2dcfa87a97bf31ded98 -->
+<!-- i18n-source: README.pt-BR.md sha256:15a86e634b0643fc04fc294499e9adfd2b616887d22561d18b3f9cf1c64e48b1 -->
 # SecForge AI
 
 [English](README.md) · [Português (Brasil)](README.pt-BR.md) · [简体中文](README.zh-CN.md) · **Русский**
@@ -94,7 +94,7 @@ flowchart LR
 
 `secforge-ai serve` запускает REST API (`/v1`, документация OpenAPI в `/v1/docs`), веб-интерфейс и очередь оценок в одном процессе, с SQLite в режиме WAL. Слушает только `127.0.0.1`.
 
-Интерфейс доступен на португальском, английском, упрощённом китайском и русском языках. Язык следует настройкам браузера, и его можно сменить в переключателе вверху или на экране входа ([ADR-0040](docs/adr/0040-interface-em-varios-idiomas.md)). Пока что CLI и сообщения об ошибках API остаются на португальском.
+Интерфейс доступен на португальском, английском, упрощённом китайском и русском языках. Язык следует настройкам браузера, и его можно сменить в переключателе вверху или на экране входа ([ADR-0040](docs/adr/0040-interface-em-varios-idiomas.md)). CLI следует `SECFORGE_LANG` или системной локали (`LANG`), а API возвращает ошибки на языке из `Accept-Language` ([ADR-0041](docs/adr/0041-mensagens-da-cli-e-da-api-em-varios-idiomas.md)). Отчёты, доказательства и журнал аудита остаются в том виде, в каком были записаны.
 
 **Экраны:**
 - первый вход и диагностика;
@@ -229,7 +229,7 @@ Python (Pydantic, Typer, FastAPI, Uvicorn, SQLAlchemy, Alembic, cryptography, h1
 | [`docs/architecture.md`](docs/architecture.md) | Архитектура |
 | [`docs/ru/threat-model.md`](docs/ru/threat-model.md) | Модель угроз самого инструмента |
 | [`docs/security-review.md`](docs/security-review.md) | Обзор безопасности изоляции и egress (M7) |
-| [`docs/adr/`](docs/adr/README.md) | Архитектурные решения (ADR-0001 – ADR-0040) |
+| [`docs/adr/`](docs/adr/README.md) | Архитектурные решения (ADR-0001 – ADR-0041) |
 | [`docs/releasing.md`](docs/releasing.md) | Процесс релиза |
 | [`docs/progress.md`](docs/progress.md) | Фактическое состояние, доказательства и точка возобновления работы |
 | [`ROADMAP.md`](ROADMAP.md) и [`CHANGELOG.md`](CHANGELOG.md) | Бэклог и изменения |

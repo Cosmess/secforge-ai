@@ -1,4 +1,4 @@
-<!-- i18n-source: README.pt-BR.md sha256:664fd7e7cea36bab4f92b4010634cff7be266b5f7f1de2dcfa87a97bf31ded98 -->
+<!-- i18n-source: README.pt-BR.md sha256:15a86e634b0643fc04fc294499e9adfd2b616887d22561d18b3f9cf1c64e48b1 -->
 # SecForge AI
 
 [English](README.md) · [Português (Brasil)](README.pt-BR.md) · **简体中文** · [Русский](README.ru.md)
@@ -94,7 +94,7 @@ flowchart LR
 
 `secforge-ai serve` 在单个进程中启动 REST API（`/v1`，OpenAPI 文档位于 `/v1/docs`）、Web 界面和评估队列，使用 WAL 模式的 SQLite。仅监听 `127.0.0.1`。
 
-界面提供葡萄牙语、英语、简体中文和俄语版本。语言跟随浏览器设置，也可以在顶部或登录页的选择器中切换（[ADR-0040](docs/adr/0040-interface-em-varios-idiomas.md)）。目前，CLI 和 API 的错误消息仍为葡萄牙语。
+界面提供葡萄牙语、英语、简体中文和俄语版本。语言跟随浏览器设置，也可以在顶部或登录页的选择器中切换（[ADR-0040](docs/adr/0040-interface-em-varios-idiomas.md)）。CLI 跟随 `SECFORGE_LANG` 或系统区域设置（`LANG`），API 按 `Accept-Language` 的语言返回错误消息（[ADR-0041](docs/adr/0041-mensagens-da-cli-e-da-api-em-varios-idiomas.md)）。报告、证据和审计日志保持记录时的原样。
 
 **界面：**
 - 首次访问和诊断；
@@ -229,7 +229,7 @@ Python（Pydantic、Typer、FastAPI、Uvicorn、SQLAlchemy、Alembic、cryptogra
 | [`docs/architecture.md`](docs/architecture.md) | 架构 |
 | [`docs/zh-CN/threat-model.md`](docs/zh-CN/threat-model.md) | 本工具自身的威胁模型 |
 | [`docs/security-review.md`](docs/security-review.md) | 隔离与出口的安全审查（M7） |
-| [`docs/adr/`](docs/adr/README.md) | 架构决策记录（ADR-0001 至 ADR-0040） |
+| [`docs/adr/`](docs/adr/README.md) | 架构决策记录（ADR-0001 至 ADR-0041） |
 | [`docs/releasing.md`](docs/releasing.md) | 发布流程 |
 | [`docs/progress.md`](docs/progress.md) | 真实状态、证据和恢复工作的起点 |
 | [`ROADMAP.md`](ROADMAP.md) 和 [`CHANGELOG.md`](CHANGELOG.md) | 待办事项和变更 |

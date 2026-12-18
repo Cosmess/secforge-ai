@@ -18,6 +18,7 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.types import ASGIApp
 
+from secforge.i18n import tr
 from secforge.store import Store
 
 MAX_BODY_BYTES = 1024 * 1024
@@ -80,28 +81,28 @@ class SecurityMiddleware(BaseHTTPMiddleware):
 
     def _check(self, request: Request) -> JSONResponse | None:
         if _hostname(request.headers.get("host", "")) not in self.allowed_hosts:
-            return _error(421, "host não permitido")
+            return _error(421, tr("api.host_not_allowed"))
         origin = request.headers.get("origin")
         if (
             request.method in WRITE_METHODS
             and origin
             and _hostname(urlsplit(origin).netloc) not in self.allowed_hosts
         ):
-            return _error(403, "origem não permitida")
+            return _error(403, tr("api.origin_not_allowed"))
         if request.method in WRITE_METHODS:
             length = request.headers.get("content-length")
             if length is None and request.headers.get("transfer-encoding"):
-                return _error(411, "envie Content-Length")
+                return _error(411, tr("api.content_length_required"))
             if length is not None and (not length.isdigit() or int(length) > MAX_BODY_BYTES):
-                return _error(413, f"corpo acima de {MAX_BODY_BYTES} bytes")
+                return _error(413, tr("api.body_too_large", max_bytes=MAX_BODY_BYTES))
         path = request.url.path
         if path.startswith("/v1") and path not in PUBLIC_PATHS:
             if "token" in request.query_params or "access_token" in request.query_params:
-                return _error(400, "credenciais não são aceitas na URL; use Authorization")
+                return _error(400, tr("api.credentials_in_url"))
             token = bearer_token(request)
             if token is None or not self.store.verify_api_token(token):
                 return JSONResponse(
-                    {"detail": "token ausente ou inválido"},
+                    {"detail": tr("api.token_invalid")},
                     status_code=401,
                     headers={**SECURITY_HEADERS, "WWW-Authenticate": "Bearer"},
                 )

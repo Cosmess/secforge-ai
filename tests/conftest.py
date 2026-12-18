@@ -1,5 +1,11 @@
 from __future__ import annotations
 
+import os
+
+# A suíte confere textos em português: fixa o idioma das mensagens antes de importar o secforge,
+# para não depender do LANG da máquina (ADR-0041). Os testes de i18n trocam o idioma por contexto.
+os.environ["SECFORGE_LANG"] = "pt-BR"
+
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path

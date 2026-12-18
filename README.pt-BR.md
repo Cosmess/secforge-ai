@@ -91,7 +91,7 @@ A [matriz de capacidades](docs/capability-matrix.md) diz, para cada teste e cada
 
 `secforge-ai serve` sobe a API REST (`/v1`, documentação OpenAPI em `/v1/docs`), a interface web e a fila de avaliações num único processo, com SQLite em WAL. Escuta só em `127.0.0.1`.
 
-A interface está em português, inglês, chinês simplificado e russo. O idioma segue o do navegador e pode ser trocado no seletor do topo ou da tela de entrada ([ADR-0040](docs/adr/0040-interface-em-varios-idiomas.md)). Por enquanto, a CLI e as mensagens de erro da API seguem em português.
+A interface está em português, inglês, chinês simplificado e russo. O idioma segue o do navegador e pode ser trocado no seletor do topo ou da tela de entrada ([ADR-0040](docs/adr/0040-interface-em-varios-idiomas.md)). A CLI segue `SECFORGE_LANG` ou o locale do sistema (`LANG`), e a API responde os erros no idioma do `Accept-Language` ([ADR-0041](docs/adr/0041-mensagens-da-cli-e-da-api-em-varios-idiomas.md)). Relatórios, evidências e auditoria ficam como foram gravados.
 
 **Telas:**
 - primeiro acesso e diagnóstico;
@@ -226,7 +226,7 @@ Use **apenas** em sistemas que você possui ou para os quais tem autorização p
 | [`docs/architecture.md`](docs/architecture.md) | Arquitetura |
 | [`docs/threat-model.md`](docs/threat-model.md) | Modelo de ameaças da própria ferramenta |
 | [`docs/security-review.md`](docs/security-review.md) | Revisão de segurança do isolamento e do egress (M7) |
-| [`docs/adr/`](docs/adr/README.md) | Decisões de arquitetura (ADR-0001 a ADR-0040) |
+| [`docs/adr/`](docs/adr/README.md) | Decisões de arquitetura (ADR-0001 a ADR-0041) |
 | [`docs/releasing.md`](docs/releasing.md) | Processo de release |
 | [`docs/progress.md`](docs/progress.md) | Estado real, evidências e ponto de retomada |
 | [`ROADMAP.md`](ROADMAP.md) e [`CHANGELOG.md`](CHANGELOG.md) | Backlog e mudanças |
