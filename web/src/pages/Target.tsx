@@ -103,11 +103,7 @@ function BrowserProfileCard({ target }: { target: Schemas["TargetDetail"] }) {
       <CardHeader
         title="Perfil do navegador"
         description="Onde estão o campo, o envio e a resposta. Gravado e calibrado no Recorder; cada aprovação cria uma versão."
-        actions={
-          target.environment === "lab" ? (
-            <LinkButton href={href("targets", target.id, "recorder")}>Gravar perfil (Recorder)</LinkButton>
-          ) : null
-        }
+        actions={<LinkButton href={href("targets", target.id, "recorder")}>Gravar perfil (Recorder)</LinkButton>}
       />
       {current ? (
         <>
@@ -125,7 +121,11 @@ function BrowserProfileCard({ target }: { target: Schemas["TargetDetail"] }) {
           </dl>
         </>
       ) : (
-        <Empty>Sem perfil gravado: as avaliações usam o perfil padrão do laboratório (página /chat).</Empty>
+        <Empty>
+          {target.environment === "lab"
+            ? "Sem perfil gravado: as avaliações usam o perfil padrão do laboratório (página /chat)."
+            : "Sem perfil aprovado: grave a página no Recorder antes de planejar uma avaliação. Alvos reais pelo navegador exigem o modo endurecido."}
+        </Empty>
       )}
       {versions.data && versions.data.length > 1 ? (
         <ul className="mt-3 divide-y divide-zinc-800 text-xs text-zinc-400">

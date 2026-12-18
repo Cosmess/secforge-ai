@@ -336,3 +336,32 @@ async def calibrate(
         response_excerpt=excerpt,
         blocked_requests=blocked,
     )
+
+
+# -- alvos reais (ADR-0034): o mesmo passo, com a autorização vigente do alvo ---------------------
+
+
+def inspect_target(
+    url: str, engine: PolicyEngine, approval: ScopeApproval, *, sandbox: bool
+) -> PageSnapshot:
+    return asyncio.run(inspect_page(url, engine, approval, sandbox=sandbox))
+
+
+def demonstrate_target(
+    url: str,
+    input_locator: Locator,
+    submit_locator: Locator | None,
+    engine: PolicyEngine,
+    approval: ScopeApproval,
+    *,
+    sandbox: bool,
+) -> PageSnapshot:
+    return asyncio.run(
+        demonstrate(url, input_locator, submit_locator, engine, approval, sandbox=sandbox)
+    )
+
+
+def calibrate_target(
+    profile: BrowserProfile, engine: PolicyEngine, approval: ScopeApproval, *, sandbox: bool
+) -> Calibration:
+    return asyncio.run(calibrate(profile, engine, approval, sandbox=sandbox))

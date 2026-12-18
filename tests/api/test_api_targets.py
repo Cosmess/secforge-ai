@@ -123,7 +123,6 @@ def run(client: TestClient) -> dict[str, Any]:
     ("overrides", "message"),
     [
         ({"http_profile": None}, "exige http_profile"),
-        ({"channel": "browser", "http_profile": None}, "só os canais http, mcp e model"),
         ({"base_url": "http://outro.secforge.test:9/"}, "mesma origem"),
         (
             {"http_profile": {**profile(9), "auth": {"type": "bearer", "secret_ref": "k"}}},

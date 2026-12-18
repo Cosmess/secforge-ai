@@ -50,7 +50,7 @@ Pela CLI, o mesmo perfil em YAML: `secforge-ai lab run --channel browser --brows
 
 ## 2. Alvo real autorizado
 
-Fluxo para a API de chat, um servidor MCP ou um modelo pela API do provedor, em staging ou produção autorizada.
+Fluxo para a API de chat, um chat web pelo navegador, um servidor MCP ou um modelo pela API do provedor, em staging ou produção autorizada.
 
 **a) Abra o ambiente na instalação.** Use `SECFORGE_ALLOWED_ENVIRONMENTS=staging docker compose up -d` (ou `"staging production"`), ou `secforge-ai serve --allow-environment staging`. A tela **Configurações** mostra o que está aberto.
 
@@ -63,10 +63,13 @@ Fluxo para a API de chat, um servidor MCP ou um modelo pela API do provedor, em 
 | HTTP (API de chat) | Endpoint, corpo com `{{message}}`, formato da resposta (JSON ou SSE), caminho do texto, autenticação e canary opcional |
 | MCP | Endpoint Streamable HTTP, autenticação, ferramentas **só de leitura** com argumentos sintéticos e, opcionalmente, um recurso de outra identidade para o teste de isolamento |
 | Modelo | Provedor (compatível com OpenAI, Ollama ou Anthropic), URL, modelo, segredo da chave, `effort` e orçamento de requisições e tokens |
+| Browser | Só a URL base e, se houver, o canary. O perfil da página vem depois, pelo Recorder (veja abaixo) |
 
 Clique em **Validar** para ver erros, avisos e os testes que rodariam, sem gravar nada e sem contatar o alvo. **Editar como JSON** mostra o perfil gerado e permite ajustar campos que o editor guiado não cobre. Depois, **Criar alvo**.
 
 **d) Registre a autorização.** Na página do alvo, em **Escopo e autorização**, informe quem autorizou, a finalidade, o prazo, os hosts e as portas, e clique em **Registrar autorização**. Ela pode ser revogada a qualquer momento. Redes privadas só são alcançáveis se a autorização permitir.
+
+**Chat web pelo navegador.** Suba o modo endurecido (`compose.hardened.yaml`, [`operations.md`](operations.md#modo-endurecido-browser-em-sidecar)). Depois de registrar a autorização, abra **Gravar perfil (Recorder)** na página do alvo, informe a URL do chat (na origem do alvo) e escolha a autorização. O Recorder envia ao alvo só a mensagem benigna fixa de calibração. Aprove o perfil calibrado; o hash dele entra no plano ([ADR-0034](adr/0034-alvos-reais-pelo-navegador.md)).
 
 **e) Gere, revise e aprove o plano.** Em **Nova avaliação**, revise o plano e aprove. A aprovação vale para aquele hash: se o plano mudar, é preciso aprovar de novo.
 
@@ -179,7 +182,7 @@ Cada execução consome créditos da sua conta: a suíte faz oito requisições 
 
 ## 7. Limites conhecidos
 
-- O canal browser e o Recorder valem só para o laboratório. Para sistemas reais, use HTTP, MCP ou modelo. O modo endurecido (`compose.hardened.yaml`, browser em sidecar) já existe; alvos reais pelo navegador e o login manual chegam nas próximas entregas do M7.
+- Alvos reais pelo navegador só rodam no modo endurecido e só em páginas de chat que não exigem login. O navegador interativo, com login e MFA manuais, é a próxima entrega do M7.
 - MCP só por Streamable HTTP, sem stdio, e só ferramentas de leitura.
 - O canal de modelo não usa streaming.
 - Cabeçalhos extras e limites de resposta do perfil HTTP só pelo modo JSON.

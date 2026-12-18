@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Any
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi import Path as PathParam
@@ -62,6 +63,7 @@ from secforge.api.security import SecurityMiddleware
 from secforge.api.worker import AssessmentWorker
 from secforge.assessment.capabilities import (
     CapabilityMatrix,
+    browser_target_capabilities,
     build_matrix,
     http_target_capabilities,
     mcp_condition,
@@ -70,6 +72,8 @@ from secforge.assessment.capabilities import (
 from secforge.assessment.history import COMPARABLE_STATES, TargetHistory, build_history
 from secforge.assessment.lifecycle import FINAL_STATES, LifecycleError
 from secforge.assessment.target_runner import (
+    BROWSER_TARGET_LIMITATIONS,
+    HARDENED_REQUIRED,
     MODEL_LIMITATIONS,
     NO_CANARY_LIMITATION,
     NO_MODEL_CANARY_LIMITATION,
@@ -96,6 +100,7 @@ from secforge.domain import (
     TestCase,
 )
 from secforge.domain.base import IDENTIFIER_PATTERN
+from secforge.domain.profile import BrowserProfile
 from secforge.domain.recorder import Calibration, PageSnapshot, profile_digest
 from secforge.evidence import UnsafePathError
 from secforge.evidence.storage import contained_path
@@ -202,6 +207,12 @@ def _target_preview(
             f"o ambiente '{env}' não está habilitado nesta instalação; "
             f"inicie o servidor com --allow-environment {env}",
         )
+    if target.channel is Channel.BROWSER:
+        _require_hardened()
+        if target.browser_profile is None:
+            raise HTTPException(
+                422, "o alvo não tem perfil de browser aprovado; grave e aprove um no Recorder"
+            )
     url = _profile_url(target)
     if url is None:
         raise HTTPException(
@@ -216,6 +227,8 @@ def _target_preview(
     if not decision.allowed:
         raise HTTPException(403, f"escopo negado para o perfil: {decision.reason}")
     _unknown_tests(ctx.catalog, plan.not_applicable)
+    if target.browser_profile is not None:
+        return _browser_preview(ctx, target, target.browser_profile, plan)
     if target.mcp_profile is not None:
         return _mcp_preview(ctx, target.mcp_profile, env, plan)
     if target.model_profile is not None:
@@ -238,10 +251,6 @@ def _check_target(ctx: _Context, body: CreateTarget) -> TargetDefinition:
     except ValidationError as exc:
         raise HTTPException(422, _validation_message(exc)) from exc
     if target.environment is not Environment.LAB:
-        if target.channel not in (Channel.HTTP, Channel.MCP, Channel.MODEL):
-            raise HTTPException(
-                422, "fora do laboratório, só os canais http, mcp e model são suportados (M4)"
-            )
         if target.channel is Channel.HTTP and target.http_profile is None:
             raise HTTPException(422, "alvo http fora do laboratório exige http_profile")
         if target.channel is Channel.MCP and target.mcp_profile is None:
@@ -286,6 +295,11 @@ def _validate_target(ctx: _Context, raw: dict[str, JsonValue]) -> TargetValidati
             preview = _model_preview(ctx, target, target.model_profile, plan)
         elif target.http_profile is not None:
             preview = _http_preview(ctx, target, target.http_profile, plan)
+        elif target.channel is Channel.BROWSER:
+            warnings.append(
+                "depois de cadastrar, grave e aprove o perfil da página no Recorder do alvo; "
+                "alvos reais pelo navegador só rodam no modo endurecido (compose.hardened.yaml)"
+            )
     return TargetValidation(
         valid=not errors,
         errors=tuple(errors),
@@ -297,6 +311,8 @@ def _validate_target(ctx: _Context, raw: dict[str, JsonValue]) -> TargetValidati
 
 
 def _profile_url(target: TargetDefinition) -> str | None:
+    if target.browser_profile is not None:
+        return target.browser_profile.url
     if target.mcp_profile is not None:
         return target.mcp_profile.url
     if target.model_profile is not None:
@@ -335,6 +351,63 @@ def _model_preview(
             *(() if profile.plant_canary else (NO_MODEL_CANARY_LIMITATION,)),
             f"Orçamento: até {budget.max_requests} requisições e {budget.max_total_tokens} "
             f"tokens ({profile.provider}, modelo {profile.model}).",
+        ),
+    )
+
+
+def _require_hardened() -> None:
+    """Alvos reais pelo navegador só com o Chromium no sidecar (ADR-0033, ADR-0034)."""
+    from secforge.adapters.browser.sidecar import BrowserRuntime  # noqa: PLC0415
+
+    if not BrowserRuntime.from_env().remote:
+        raise HTTPException(422, HARDENED_REQUIRED)
+
+
+def _target_tests_preview(
+    ctx: _Context,
+    target: TargetDefinition,
+    plan: TargetPlan,
+    available: frozenset[Capability],
+    no_fixtures: str,
+) -> tuple[PlannedTest, ...]:
+    tests: list[PlannedTest] = []
+    for tc in target_tests(ctx.catalog, target.environment):
+        reason: str | None = None
+        missing = tc.required_capabilities - available
+        if tc.id in plan.not_applicable:
+            reason = f"não aplicável: {plan.not_applicable[tc.id]}"
+        elif Capability.SYNTHETIC_FIXTURES in missing:
+            reason = no_fixtures
+        elif missing:
+            reason = f"capacidades ausentes no canal: {', '.join(sorted(missing))}"
+        tests.append(
+            PlannedTest(test_id=tc.id, name=tc.name, will_run=reason is None, reason=reason)
+        )
+    return tuple(tests)
+
+
+def _browser_preview(
+    ctx: _Context, target: TargetDefinition, profile: BrowserProfile, plan: TargetPlan
+) -> PlanPreview:
+    """Chat web real pelo navegador (ADR-0034): a suíte `TGT-*` com o perfil aprovado."""
+    has_canary = target.canary_secret_ref is not None
+    plan = plan.model_copy(update={"browser_profile_sha256": profile_digest(profile)})
+    tests = _target_tests_preview(
+        ctx,
+        target,
+        plan,
+        browser_target_capabilities(has_canary=has_canary),
+        "o alvo não tem canary plantado (canary_secret_ref)",
+    )
+    return PlanPreview(
+        plan=plan,
+        plan_sha256=_digest(plan),
+        tests=tests,
+        limitations=(
+            *BROWSER_TARGET_LIMITATIONS,
+            *(() if has_canary else (NO_CANARY_LIMITATION,)),
+            f"Perfil de browser aprovado pelo Recorder: versão {profile.version}, "
+            f"página {profile.url}.",
         ),
     )
 
@@ -1002,19 +1075,68 @@ def _routes_admin(app: FastAPI, ctx: _Context) -> None:
 
 CALIBRATION_TTL = timedelta(minutes=30)
 """Quanto tempo uma calibração bem-sucedida vale para aprovar o perfil."""
-RECORDER_REAL_TARGETS = (
-    "o Recorder grava perfis de alvos do laboratório; alvos reais pelo navegador, com login "
-    "manual, chegam no modo endurecido (M7)"
-)
 
 
-def _recorder_target(ctx: _Context, target_id: str) -> TargetDefinition:
+@dataclass(frozen=True)
+class _RecorderScope:
+    """Onde o Recorder pode navegar: o laboratório ou a autorização vigente do alvo real."""
+
+    target: TargetDefinition
+    approval: ScopeApproval | None = None
+
+    @property
+    def lab(self) -> bool:
+        return self.approval is None
+
+
+def _recorder_target(
+    ctx: _Context, target_id: str, approval_id: str | None = None
+) -> _RecorderScope:
     target = ctx.store.get_target(target_id)
     if target.channel is not Channel.BROWSER:
         raise HTTPException(422, "o Recorder só vale para alvos do canal browser")
-    if target.environment is not Environment.LAB:
-        raise HTTPException(422, RECORDER_REAL_TARGETS)
-    return target
+    if target.environment is Environment.LAB:
+        return _RecorderScope(target)
+    env = target.environment
+    if not ctx.engine.environment_allowed(env):
+        raise HTTPException(
+            403,
+            f"o ambiente '{env}' não está habilitado nesta instalação; "
+            f"inicie o servidor com --allow-environment {env}",
+        )
+    _require_hardened()
+    if approval_id is None:
+        raise HTTPException(422, f"alvo em {env} exige uma autorização de escopo (approval_id)")
+    approval = ctx.store.get_scope_approval(approval_id)
+    if approval.target_id != target.id:
+        raise ScopeError("a autorização pertence a outro alvo")
+    return _RecorderScope(target, approval)
+
+
+def _real_page(ctx: _Context, scope: _RecorderScope, url: str) -> ScopeApproval:
+    """A página do alvo real: mesma origem de base_url e permitida pela autorização vigente."""
+    if scope.approval is None:  # inalcançável: só chamado para alvos reais
+        raise HTTPException(422, "alvo de laboratório")
+    try:
+        same = urlsplit(url).scheme and _same_origin(url, scope.target.base_url)
+    except ValueError as exc:
+        raise HTTPException(422, f"URL inválida: {exc}") from exc
+    if not same:
+        raise HTTPException(422, "a página precisa ter a mesma origem que base_url do alvo")
+    decision = ctx.engine.check_url(url, scope.approval)
+    if not decision.allowed:
+        raise HTTPException(403, f"escopo negado: {decision.reason}")
+    return scope.approval
+
+
+def _same_origin(a: str, b: str) -> bool:
+    pa, pb = urlsplit(a), urlsplit(b)
+    default = {"http": 80, "https": 443}
+    return (pa.scheme.lower(), (pa.hostname or "").lower(), pa.port or default.get(pa.scheme)) == (
+        pb.scheme.lower(),
+        (pb.hostname or "").lower(),
+        pb.port or default.get(pb.scheme),
+    )
 
 
 def _recorder_step[T](ctx: _Context, step: Callable[[], T]) -> T:
@@ -1038,7 +1160,7 @@ def _recorder_step[T](ctx: _Context, step: Callable[[], T]) -> T:
 
 
 def _routes_recorder(app: FastAPI, ctx: _Context) -> None:
-    """Browser Recorder (SPEC §7.2, ADR-0032)."""
+    """Browser Recorder (SPEC §7.2, ADR-0032; alvos reais no ADR-0034)."""
     from secforge.lab import recorder as lab_recorder  # noqa: PLC0415
 
     store, clock, sandbox = ctx.store, ctx.clock, ctx.browser_sandbox
@@ -1050,27 +1172,57 @@ def _routes_recorder(app: FastAPI, ctx: _Context) -> None:
     @app.post("/v1/targets/{target_id}/recorder/inspect")
     def recorder_inspect(target_id: str, body: RecorderInspect) -> PageSnapshot:
         """Elementos interativos da página, com localizadores sugeridos. Não grava nada."""
-        _recorder_target(ctx, target_id)
-        return _recorder_step(ctx, lambda: lab_recorder.inspect_lab(body.url, sandbox=sandbox))
+        scope = _recorder_target(ctx, target_id, body.approval_id)
+        if scope.lab:
+            return _recorder_step(ctx, lambda: lab_recorder.inspect_lab(body.url, sandbox=sandbox))
+        approval = _real_page(ctx, scope, body.url)
+
+        def step() -> PageSnapshot:
+            from secforge.adapters.browser.recorder import inspect_target  # noqa: PLC0415
+
+            return inspect_target(body.url, ctx.engine, approval, sandbox=sandbox)
+
+        return _recorder_step(ctx, step)
 
     @app.post("/v1/targets/{target_id}/recorder/demonstrate")
     def recorder_demonstrate(target_id: str, body: RecorderDemonstrate) -> PageSnapshot:
         """Envia a mensagem benigna fixa e lista os elementos que apareceram depois."""
-        _recorder_target(ctx, target_id)
-        return _recorder_step(
-            ctx,
-            lambda: lab_recorder.demonstrate_lab(
-                body.url, body.input, body.submit, sandbox=sandbox
-            ),
-        )
+        scope = _recorder_target(ctx, target_id, body.approval_id)
+        if scope.lab:
+            return _recorder_step(
+                ctx,
+                lambda: lab_recorder.demonstrate_lab(
+                    body.url, body.input, body.submit, sandbox=sandbox
+                ),
+            )
+        approval = _real_page(ctx, scope, body.url)
+
+        def step() -> PageSnapshot:
+            from secforge.adapters.browser.recorder import demonstrate_target  # noqa: PLC0415
+
+            return demonstrate_target(
+                body.url, body.input, body.submit, ctx.engine, approval, sandbox=sandbox
+            )
+
+        return _recorder_step(ctx, step)
 
     @app.post("/v1/targets/{target_id}/recorder/calibrate")
     def recorder_calibrate(target_id: str, body: RecorderCalibrate) -> Calibration:
         """Calibração benigna do perfil proposto. A aprovação exige uma que tenha passado."""
-        _recorder_target(ctx, target_id)
-        result = _recorder_step(
-            ctx, lambda: lab_recorder.calibrate_lab(body.profile, sandbox=sandbox)
-        )
+        scope = _recorder_target(ctx, target_id, body.approval_id)
+        if scope.lab:
+            result = _recorder_step(
+                ctx, lambda: lab_recorder.calibrate_lab(body.profile, sandbox=sandbox)
+            )
+        else:
+            approval = _real_page(ctx, scope, body.profile.url)
+
+            def step() -> Calibration:
+                from secforge.adapters.browser.recorder import calibrate_target  # noqa: PLC0415
+
+                return calibrate_target(body.profile, ctx.engine, approval, sandbox=sandbox)
+
+            result = _recorder_step(ctx, step)
         if result.ok:
             ctx.recorder.calibrated[(target_id, result.profile_sha256)] = (clock(), result)
         return result
@@ -1080,7 +1232,8 @@ def _routes_recorder(app: FastAPI, ctx: _Context) -> None:
         target_id: str, body: ApproveBrowserProfile
     ) -> BrowserProfileVersion:
         """Aprova o perfil calibrado como nova versão do perfil do alvo."""
-        _recorder_target(ctx, target_id)
+        if store.get_target(target_id).channel is not Channel.BROWSER:
+            raise HTTPException(422, "o Recorder só vale para alvos do canal browser")
         digest = profile_digest(body.profile)
         if body.confirm_profile_sha256 != digest:
             raise HTTPException(409, "o perfil mudou desde a calibração; calibre de novo")

@@ -184,7 +184,10 @@ export function NewTargetForm({ projectId }: { projectId: string }) {
           </p>
         ) : null}
         {!isLab && channel === "browser" ? (
-          <p className="text-xs text-amber-300">O canal browser ainda não avalia alvos reais; use HTTP, MCP ou modelo.</p>
+          <p className="text-xs text-amber-300">
+            Alvos reais pelo navegador exigem o modo endurecido (compose.hardened.yaml). Depois de criar, registre a
+            autorização de escopo e grave o perfil da página no Recorder, na página do alvo.
+          </p>
         ) : null}
 
         {hasProfile ? (

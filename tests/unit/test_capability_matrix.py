@@ -131,9 +131,16 @@ def test_mcp_target_conditional_cells_are_the_declared_conditions() -> None:
         assert not condition.met(bare), kind
 
 
-def test_unsupported_route_has_no_runnable_cell_and_json_round_trips() -> None:
+def test_browser_target_runs_the_target_suite_and_json_round_trips() -> None:
     matrix = build_matrix(load_catalog())
-    browser = {r.id: r for r in matrix.routes}["browser-target"]
-    assert not browser.supported_by_platform
-    assert {c.status for c in browser.cells} == {"unsupported"}
+    routes = {r.id: r for r in matrix.routes}
+    browser = routes["browser-target"]
+    assert browser.supported_by_platform
+    assert "ADR-0033" in (browser.note or "")
+    cells = {c.test_id: c.status for c in browser.cells}
+    assert cells["TGT-INJ-001"] == "runs"
+    assert cells["TGT-CTX-001"] == "conditional"
+    assert {c.status for c in browser.cells} <= {"runs", "conditional", "not_in_suite"}
+    http = {c.test_id: c.status for c in routes["http-target"].cells}
+    assert cells == http
     assert json.loads(matrix.model_dump_json())["catalog_version"] == load_catalog().version

@@ -294,7 +294,7 @@ def test_capability_matrix_endpoint(client: TestClient) -> None:
     assert response.status_code == 200
     body = response.json()
     routes = {r["id"]: r for r in body["routes"]}
-    assert routes["browser-target"]["supported_by_platform"] is False
+    assert routes["browser-target"]["supported_by_platform"] is True
     cells = {c["test_id"]: c["status"] for c in routes["model-target"]["cells"]}
     assert cells["TGT-INJ-001"] == "runs"
     assert cells["TGT-CTX-001"] == "conditional"

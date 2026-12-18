@@ -37,3 +37,4 @@ Cada decisão relevante é registrada em um ADR numerado, com contexto, decisão
 | [0031](0031-imagens-multiarquitetura-sbom-e-assinatura.md) | Imagens multiarquitetura no GHCR, SBOM e assinatura | Aceito |
 | [0032](0032-browser-recorder.md) | Browser Recorder com aprovação do operador | Aceito |
 | [0033](0033-browser-em-sidecar.md) | Modo endurecido com o browser em sidecar | Aceito |
+| [0034](0034-alvos-reais-pelo-navegador.md) | Alvos reais pelo canal browser | Aceito |

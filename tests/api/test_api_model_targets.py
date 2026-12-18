@@ -121,7 +121,6 @@ def run(client: TestClient) -> dict[str, Any]:
         ({"secret_refs": []}, "fora de secret_refs"),
         ({"channel": "http"}, "só vale para alvos do canal model"),
         ({"base_url": "http://outro.secforge.test:1/"}, "mesma origem"),
-        ({"channel": "browser", "model_profile": None}, "http, mcp e model"),
     ],
 )
 def test_model_target_registration_rules(

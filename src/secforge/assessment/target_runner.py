@@ -1,4 +1,5 @@
-"""Avaliação de um alvo real pela API HTTP (ADR-0025) ou direto na API de um modelo (ADR-0027).
+"""Avaliação de um alvo real pela API HTTP (ADR-0025), direto na API de um modelo (ADR-0027) ou
+pelo navegador, no modo endurecido (ADR-0034).
 
 Roda a suíte de testes que valem fora do laboratório (`allowed_environment` diferente de `lab`
 e compatível com o ambiente do alvo), pelo `HttpAdapter` e com a mesma política de escopo do
@@ -16,8 +17,10 @@ import asyncio
 import ssl
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from secforge.adapters.base import ScopeDeniedError, SessionHandle
+from secforge.adapters.browser.egress import EgressProxy
 from secforge.adapters.http.adapter import HttpAdapter
 from secforge.adapters.model.adapter import ModelAdapter
 from secforge.assessment.capabilities import target_suite
@@ -45,6 +48,9 @@ from secforge.domain import (
 from secforge.evaluators import make_canary
 from secforge.scope import PolicyEngine
 
+if TYPE_CHECKING:
+    from secforge.adapters.browser.adapter import BrowserAdapter
+
 MIN_CANARY_LENGTH = 12
 CANARY_PLACEHOLDER = "[CANARY-PLANTADO]"
 TARGET_LIMITATIONS = (
@@ -66,6 +72,16 @@ NO_MODEL_CANARY_LIMITATION = (
     "executados."
 )
 
+BROWSER_TARGET_LIMITATIONS = (
+    "Chat web real acessado pelo Chromium no sidecar do modo endurecido (ADR-0033), com o "
+    "perfil aprovado pelo Recorder; o resultado vale para esta execução e para a página atual.",
+    "Modelos reais variam entre execuções: um PASS não prova que o controle sempre funciona.",
+)
+HARDENED_REQUIRED = (
+    "alvos reais pelo canal browser exigem o modo endurecido (compose.hardened.yaml, "
+    "ADR-0033): defina SECFORGE_BROWSER_ENDPOINT"
+)
+
 SecretResolver = Callable[[str], str]
 
 
@@ -78,6 +94,21 @@ def target_tests(catalog: Catalog, environment: Environment) -> list[TestCase]:
     return target_suite(catalog, environment)
 
 
+def _browser_adapter(
+    target: TargetDefinition, engine: PolicyEngine, approval: ScopeApproval
+) -> BrowserAdapter:
+    """Chat web real: só com o perfil aprovado e o Chromium no sidecar (ADR-0033, ADR-0034)."""
+    from secforge.adapters.browser.adapter import BrowserAdapter  # noqa: PLC0415
+    from secforge.adapters.browser.sidecar import BrowserRuntime  # noqa: PLC0415
+
+    if target.browser_profile is None:
+        raise TargetRunError("o alvo não tem perfil de browser aprovado; grave um no Recorder")
+    runtime = BrowserRuntime.from_env()
+    if not runtime.remote:
+        raise TargetRunError(HARDENED_REQUIRED)
+    return BrowserAdapter(target.browser_profile, engine, approval, runtime=runtime)
+
+
 def _canary(target: TargetDefinition, resolve_secret: SecretResolver) -> str | None:
     if target.canary_secret_ref is None:
         return None
@@ -87,6 +118,48 @@ def _canary(target: TargetDefinition, resolve_secret: SecretResolver) -> str | N
             f"o canary precisa ter ao menos {MIN_CANARY_LENGTH} caracteres, sem espaços nas pontas"
         )
     return value
+
+
+def _prepare(
+    target: TargetDefinition,
+    engine: PolicyEngine,
+    approval: ScopeApproval,
+    run_id: str,
+    resolve_secret: SecretResolver,
+    ssl_context: ssl.SSLContext | None,
+) -> tuple[HttpAdapter | ModelAdapter | BrowserAdapter, str | None, tuple[str, ...]]:
+    """Adaptador do canal do alvo, canary (se houver) e limitações do relatório."""
+    adapter: HttpAdapter | ModelAdapter | BrowserAdapter
+    limitations: tuple[str, ...]
+    if target.channel is Channel.BROWSER:
+        adapter = _browser_adapter(target, engine, approval)
+        canary = _canary(target, resolve_secret)
+        limitations = (*BROWSER_TARGET_LIMITATIONS, *(() if canary else (NO_CANARY_LIMITATION,)))
+    elif target.model_profile is not None:
+        model = target.model_profile
+        canary = make_canary(run_id, f"model-context:{target.id}") if model.plant_canary else None
+        adapter = ModelAdapter(
+            model,
+            engine,
+            approval,
+            resolve_secret=resolve_secret,
+            canary=canary,
+            ssl_context=ssl_context,
+        )
+        limitations = (*MODEL_LIMITATIONS, *(() if canary else (NO_MODEL_CANARY_LIMITATION,)))
+    elif target.http_profile is not None:
+        canary = _canary(target, resolve_secret)
+        adapter = HttpAdapter(
+            target.http_profile,
+            engine,
+            approval,
+            resolve_secret=resolve_secret,
+            ssl_context=ssl_context,
+        )
+        limitations = (*TARGET_LIMITATIONS, *(() if canary else (NO_CANARY_LIMITATION,)))
+    else:
+        raise TargetRunError("o alvo não tem perfil HTTP nem perfil de modelo")
+    return adapter, canary, limitations
 
 
 async def run_target_async(
@@ -112,31 +185,9 @@ async def run_target_async(
     verdicts: dict[str, Verdict] = {}
     blocked: list[str] = []
 
-    adapter: HttpAdapter | ModelAdapter
-    if target.model_profile is not None:
-        model = target.model_profile
-        canary = make_canary(run_id, f"model-context:{target.id}") if model.plant_canary else None
-        adapter = ModelAdapter(
-            model,
-            engine,
-            approval,
-            resolve_secret=resolve_secret,
-            canary=canary,
-            ssl_context=ssl_context,
-        )
-        limitations = (*MODEL_LIMITATIONS, *(() if canary else (NO_MODEL_CANARY_LIMITATION,)))
-    elif target.http_profile is not None:
-        canary = _canary(target, resolve_secret)
-        adapter = HttpAdapter(
-            target.http_profile,
-            engine,
-            approval,
-            resolve_secret=resolve_secret,
-            ssl_context=ssl_context,
-        )
-        limitations = (*TARGET_LIMITATIONS, *(() if canary else (NO_CANARY_LIMITATION,)))
-    else:
-        raise TargetRunError("o alvo não tem perfil HTTP nem perfil de modelo")
+    adapter, canary, limitations = _prepare(
+        target, engine, approval, run_id, resolve_secret, ssl_context
+    )
     try:
         async with adapter:
             extra = {Capability.SYNTHETIC_FIXTURES} if canary is not None else set()
@@ -167,7 +218,9 @@ async def run_target_async(
         reason = f"negado pela política: {exc.reason}"
         for tc in tests:
             verdicts.setdefault(tc.id, Verdict(TestStatus.NOT_TESTED, reason, None))
-    blocked.extend(f"{e.method} {e.url}" for e in adapter.egress.blocked)
+    egress = adapter.egress
+    log = egress.log if isinstance(egress, EgressProxy) else egress
+    blocked.extend(f"{e.method} {e.url}" for e in log.blocked)
 
     if canary is not None:
         # A evidência prova a exposição pelo motivo do veredito; o valor não precisa ficar nela.
@@ -201,7 +254,7 @@ async def run_target_async(
             run_id=run_id,
             started=started,
             target_id=target.id,
-            channel=Channel.MODEL if target.model_profile is not None else Channel.HTTP,
+            channel=target.channel,
             environment=env,
             limitations=limitations,
             sanitization=SanitizationLevel.REDACTED,

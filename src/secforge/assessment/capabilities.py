@@ -102,6 +102,11 @@ def http_target_capabilities(profile: HttpProfile, *, has_canary: bool) -> froze
     return frozenset(available)
 
 
+def browser_target_capabilities(*, has_canary: bool) -> frozenset[Capability]:
+    """Capacidades efetivas de um chat web real pelo navegador (ADR-0034)."""
+    return frozenset({TEXT, RESET, *((FIXTURES,) if has_canary else ())})
+
+
 def model_target_capabilities(profile: ModelProfile) -> frozenset[Capability]:
     """Capacidades efetivas de um modelo pela API do provedor."""
     return frozenset({TEXT, RESET, *((FIXTURES,) if profile.plant_canary else ())})
@@ -220,8 +225,11 @@ ROUTES: tuple[Route, ...] = (
         channel=Channel.BROWSER,
         access="target",
         title="Chat web real pelo browser",
-        suite=None,
-        note="A plataforma ainda não aceita alvos browser fora do laboratório.",
+        suite="target",
+        supported=frozenset({TEXT, RESET}),
+        conditional={FIXTURES: CANARY_CONDITION},
+        note="Só no modo endurecido (Chromium em sidecar, ADR-0033), com perfil aprovado pelo "
+        "Recorder (ADR-0034).",
     ),
     Route(
         id="mcp-target",
