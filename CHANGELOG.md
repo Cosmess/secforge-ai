@@ -4,7 +4,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
-## [0.1.0] - 2026-12-17
+## [0.1.0] - 2026-12-18
 
 Primeira release. Plataforma local de avaliação de segurança de aplicações de IA, deny-by-default, com:
 
