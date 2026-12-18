@@ -9,6 +9,7 @@ Como avaliar um sistema de IA com o SecForge AI, do laboratório a um alvo real 
 - Os probes têm efeito inofensivo: marcador gerado por execução, canary plantado e chamada de ferramenta simulada. Nada é escrito, apagado ou comprado no alvo.
 - Um teste que falha gera um finding **candidato**. Só a triagem humana o confirma.
 - A interface segue o idioma do navegador (português, inglês, chinês simplificado ou russo) e tem um seletor no topo. Este guia cita os rótulos em português.
+- A CLI usa o idioma de `SECFORGE_LANG` (`pt-BR`, `en`, `zh-CN` ou `ru`) ou, sem ela, o do sistema (`LANG`); sem nenhum suportado, português. Em scripts que leem a saída, fixe `SECFORGE_LANG=pt-BR` ou prefira as saídas em JSON e os códigos de saída.
 
 ## Conceitos
 

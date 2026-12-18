@@ -40,7 +40,7 @@ Fase atual: M0 a M7 concluídos. O M4 (multicanal) entregou canal HTTP, alvos re
 - Persistência em SQLite (WAL) via SQLAlchemy 2 e Alembic; execução assíncrona em processo (ADR-0004).
 - UI em React + TypeScript + Vite, servida pela API (ADR-0002, ADR-0022). Sem `dangerouslySetInnerHTML`, sem estilo ou script inline (CSP); token só em `sessionStorage` e no cabeçalho.
 - Dependências com versão fixa e lockfile; nada de `latest` em release.
-- Código, identificadores e contratos em inglês; documentação em português, que é a fonte da verdade. O README e os guias de instalação, uso e modelo de ameaças têm traduções em inglês (`README.md`, `docs/en/`), chinês e russo (ADR-0039): ao mudar o original, atualize as traduções e o hash do marcador, ou deixe o aviso de desatualização do `scripts/check_translations.py`.
+- Código, identificadores e contratos em inglês; documentação em português, que é a fonte da verdade. O README e os guias de instalação, uso e modelo de ameaças têm traduções em inglês (`README.md`, `docs/en/`), chinês e russo (ADR-0039): ao mudar o original, atualize as traduções e o hash do marcador, ou deixe o aviso de desatualização do `scripts/check_translations.py`. A interface (ADR-0040, `web/src/i18n/`) e a CLI e os erros da API (ADR-0041, `secforge.i18n`) também: texto novo para o operador entra como chave nos quatro idiomas, e o português do catálogo é idêntico ao que os testes conferem.
 
 ## Comandos
 

@@ -1,4 +1,4 @@
-<!-- i18n-source: docs/usage.md sha256:c4a69e27d9fd0d934ae394d51a98d971aa00836dad21a92d7893ff25a12689b1 -->
+<!-- i18n-source: docs/usage.md sha256:36d8ccd484aa80a9fd88a5d14ce11af6327fc2514d1042186859bd24fc6ebac0 -->
 # Usage guide
 
 *Translated from the [Portuguese original](../usage.md). If they differ, the Portuguese version is authoritative.*
@@ -12,6 +12,7 @@ How to assess an AI system with SecForge AI, from the lab to an authorized real 
 - Probes have harmless effects: a per-run generated marker, a planted canary and a simulated tool call. Nothing is written, deleted or purchased on the target.
 - A failing test produces a **candidate** finding. Only human triage confirms it.
 - The interface follows the browser's language (Portuguese, English, Simplified Chinese or Russian) and has a selector at the top. This guide quotes the labels as they appear in the English interface.
+- The CLI uses the language from `SECFORGE_LANG` (`pt-BR`, `en`, `zh-CN` or `ru`) or, without it, the system's (`LANG`); if none is supported, Portuguese. In scripts that read the output, set `SECFORGE_LANG=pt-BR` or prefer the JSON outputs and the exit codes.
 
 ## Concepts
 

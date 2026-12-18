@@ -44,3 +44,4 @@ Cada decisão relevante é registrada em um ADR numerado, com contexto, decisão
 | [0038](0038-relatorio-assistido-e-langfuse.md) | Redação assistida de relatório e Langfuse opcional | Aceito |
 | [0039](0039-documentacao-em-varios-idiomas.md) | Documentação em vários idiomas | Aceito |
 | [0040](0040-interface-em-varios-idiomas.md) | Interface em vários idiomas | Aceito |
+| [0041](0041-mensagens-da-cli-e-da-api-em-varios-idiomas.md) | Mensagens da CLI e da API em vários idiomas | Aceito |
