@@ -4,6 +4,16 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado (documentação em vários idiomas)
+
+- README em inglês como página principal (`README.md`), com o original em `README.pt-BR.md` e traduções em chinês simplificado (`README.zh-CN.md`) e russo (`README.ru.md`), com seletor de idioma no topo (ADR-0039).
+- Guias de instalação, uso e modelo de ameaças traduzidos em `docs/en/`, `docs/zh-CN/` e `docs/ru/`. As traduções em chinês e russo são assistidas por máquina e ainda não revisadas por falante nativo.
+- `scripts/check_translations.py`: confere presença, marcador de origem, blocos de código e links das traduções; o CI mostra como aviso a tradução cuja fonte mudou.
+
+### Corrigido (documentação)
+
+- Trechos desatualizados no README, no guia de uso e no modelo de ameaças: login manual em alvos reais pelo navegador já existe, o estado do modelo de ameaças e o intervalo de ADRs.
+
 ### Adicionado (M6c: relatório assistido e Langfuse)
 
 - Rascunho de resumo executivo (ADR-0038): o modelo recebe só dados estruturados do relatório, a saída é JSON validado, rotulado como IA e fora do relatório canônico, e números que não estão nos dados são sinalizados. `secforge-ai judge draft`, `GET|POST /v1/assessments/{id}/report-draft` e o cartão na avaliação; auditoria `report.drafted` sem o texto.

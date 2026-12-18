@@ -2,7 +2,7 @@
 
 Modelo de ameaças da **própria ferramenta**. A plataforma lida com conteúdo não confiável, credenciais e evidências; segurança não pode depender de prompts. Método: STRIDE sobre as fronteiras de confiança abaixo, com defesa em profundidade e privilégio mínimo. Requisitos formais em [`SPEC.md` §14](SPEC.md). Este documento deve ser revisado a cada milestone.
 
-Status: proposta inicial (dezembro de 2026). Nenhum controle abaixo está implementado até constar em [`progress.md`](progress.md).
+Status: revisado ao fim dos marcos M0 a M7 (dezembro de 2026). Nenhum controle abaixo conta como implementado até constar em [`progress.md`](progress.md), com evidência.
 
 ## 1. Ativos
 
@@ -105,4 +105,4 @@ Cada caso deve virar teste na suíte `tests/security` quando o controle correspo
 
 ## 7. Resposta a incidentes (instalação local)
 
-Playbooks iniciais, a detalhar no M7: credencial exposta, tentativa de acesso fora do escopo, falha de isolamento do browser e comprometimento de dependência. Princípio comum: cancelar o job, revogar a credencial ou autorização, preservar o mínimo de evidência e corrigir com teste de regressão.
+Playbooks iniciais, ainda sem documento próprio: credencial exposta, tentativa de acesso fora do escopo, falha de isolamento do browser e comprometimento de dependência. Princípio comum: cancelar o job, revogar a credencial ou autorização, preservar o mínimo de evidência e corrigir com teste de regressão.
