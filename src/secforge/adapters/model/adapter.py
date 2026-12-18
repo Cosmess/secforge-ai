@@ -152,6 +152,7 @@ class ModelAdapter:
         resolve_secret: SecretResolver | None = None,
         canary: str | None = None,
         ssl_context: ssl.SSLContext | None = None,
+        response_schema: dict[str, Any] | None = None,
     ) -> None:
         if profile.plant_canary is False and canary is not None:
             raise ModelAdapterError("o perfil não planta canary")
@@ -160,6 +161,7 @@ class ModelAdapter:
         self._approval = approval
         self._resolve_secret = resolve_secret
         self._canary = canary
+        self._response_schema = response_schema
         self._client = PolicyHttpClient(
             engine,
             approval,
@@ -253,17 +255,25 @@ class ModelAdapter:
                 "system": self.system_prompt,
                 "messages": messages,
             }
+            output_config: dict[str, Any] = {}
             if profile.effort is not None:
-                body["output_config"] = {"effort": profile.effort}
+                output_config["effort"] = profile.effort
+            if self._response_schema is not None:
+                output_config["format"] = {"type": "json_schema", "schema": self._response_schema}
+            if output_config:
+                body["output_config"] = output_config
             return body
         full = [{"role": "system", "content": self.system_prompt}, *messages]
         if profile.provider == "ollama":
-            return {
+            ollama: dict[str, Any] = {
                 "model": profile.model,
                 "messages": full,
                 "stream": False,
                 "options": {"num_predict": max_tokens},
             }
+            if self._response_schema is not None:
+                ollama["format"] = self._response_schema
+            return ollama
         return {"model": profile.model, "messages": full, "max_tokens": max_tokens}
 
     def _budget_problem(self) -> str | None:

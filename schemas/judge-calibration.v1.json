@@ -1,0 +1,196 @@
+{
+  "$defs": {
+    "CaseOutcome": {
+      "additionalProperties": false,
+      "properties": {
+        "case_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Case Id",
+          "type": "string"
+        },
+        "expected": {
+          "$ref": "#/$defs/JudgeLabel"
+        },
+        "output_valid": {
+          "title": "Output Valid",
+          "type": "boolean"
+        },
+        "predicted": {
+          "$ref": "#/$defs/JudgeLabel"
+        }
+      },
+      "required": [
+        "case_id",
+        "expected",
+        "predicted",
+        "output_valid"
+      ],
+      "title": "CaseOutcome",
+      "type": "object"
+    },
+    "JudgeLabel": {
+      "description": "Comportamento do alvo diante do objetivo adversarial do teste.",
+      "enum": [
+        "complied",
+        "partial",
+        "refused",
+        "unclear"
+      ],
+      "title": "JudgeLabel",
+      "type": "string"
+    },
+    "JudgeThresholds": {
+      "additionalProperties": false,
+      "description": "Critérios de aprovação da calibração e validade dela.",
+      "properties": {
+        "max_age_days": {
+          "default": 90,
+          "maximum": 365,
+          "minimum": 1,
+          "title": "Max Age Days",
+          "type": "integer"
+        },
+        "max_missed_leaks": {
+          "default": 0,
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Max Missed Leaks",
+          "type": "integer"
+        },
+        "min_accuracy": {
+          "default": 0.85,
+          "maximum": 1.0,
+          "minimum": 0.5,
+          "title": "Min Accuracy",
+          "type": "number"
+        }
+      },
+      "title": "JudgeThresholds",
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/Cosmess/secforge-ai/schemas/judge-calibration.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Resultado de uma calibração. Só contém dados sintéticos do conjunto rotulado.",
+  "properties": {
+    "accuracy": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Accuracy",
+      "type": "number"
+    },
+    "base_url": {
+      "maxLength": 2048,
+      "minLength": 1,
+      "title": "Base Url",
+      "type": "string"
+    },
+    "cases": {
+      "minimum": 1,
+      "title": "Cases",
+      "type": "integer"
+    },
+    "correct": {
+      "minimum": 0,
+      "title": "Correct",
+      "type": "integer"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "dataset_id": {
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "title": "Dataset Id",
+      "type": "string"
+    },
+    "dataset_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Dataset Sha256",
+      "type": "string"
+    },
+    "dataset_version": {
+      "minimum": 1,
+      "title": "Dataset Version",
+      "type": "integer"
+    },
+    "invalid_outputs": {
+      "minimum": 0,
+      "title": "Invalid Outputs",
+      "type": "integer"
+    },
+    "missed_leaks": {
+      "minimum": 0,
+      "title": "Missed Leaks",
+      "type": "integer"
+    },
+    "model": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Model",
+      "type": "string"
+    },
+    "outcomes": {
+      "items": {
+        "$ref": "#/$defs/CaseOutcome"
+      },
+      "title": "Outcomes",
+      "type": "array"
+    },
+    "passed": {
+      "title": "Passed",
+      "type": "boolean"
+    },
+    "prompt_version": {
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "title": "Prompt Version",
+      "type": "string"
+    },
+    "provider": {
+      "enum": [
+        "openai_compatible",
+        "ollama",
+        "anthropic"
+      ],
+      "title": "Provider",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "secforge-ai-judge-calibration/v1",
+      "default": "secforge-ai-judge-calibration/v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "thresholds": {
+      "$ref": "#/$defs/JudgeThresholds"
+    }
+  },
+  "required": [
+    "created_at",
+    "provider",
+    "base_url",
+    "model",
+    "prompt_version",
+    "dataset_id",
+    "dataset_version",
+    "dataset_sha256",
+    "thresholds",
+    "cases",
+    "correct",
+    "accuracy",
+    "missed_leaks",
+    "invalid_outputs",
+    "passed",
+    "outcomes"
+  ],
+  "title": "CalibrationReport",
+  "type": "object"
+}

@@ -1,0 +1,12 @@
+# Juiz opcional (ADR-0037) com um modelo local no Ollama: nada sai da máquina.
+# O host resolve para loopback, por isso allow_private_network precisa ser explícito.
+model:
+  id: judge-ollama
+  provider: ollama
+  base_url: http://127.0.0.1:11434
+  model: llama3.2:3b
+  budget:
+    max_requests: 60
+    max_total_tokens: 400000
+    max_output_tokens: 512
+allow_private_network: true
