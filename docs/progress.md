@@ -54,7 +54,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 - M5d, entregue na PR #25:
   - `docs/installation.md`, `docs/usage.md` e `docs/releasing.md`;
   - versão `0.1.0` no `pyproject.toml`, no `uv.lock`, na OpenAPI e no relatório de exemplo;
-  - CHANGELOG com a seção `[0.1.0] - 2026-12-17`.
+  - CHANGELOG com a seção `[0.1.0] - 2026-12-18`.
 
 **Próximo passo:** continuar o M5 (ROADMAP). Sugestão de ordem:
 1. Release `v0.1.0`, seguindo `docs/releasing.md`:
