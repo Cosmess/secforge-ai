@@ -88,7 +88,7 @@ Um relatório exportado pode ser validado e renderizado de novo com `secforge-ai
 
 ## 5. Automação (API e CI)
 
-Tudo o que a interface faz passa pela API em `http://127.0.0.1:3000/v1`, documentada em `/v1/docs`. Exemplos com `curl` estão no [README](../README.md#plataforma-local-m3). As regras que valem para scripts:
+Tudo o que a interface faz passa pela API em `http://127.0.0.1:3000/v1`, documentada em `/v1/docs`. Exemplos com `curl` estão em [Exemplos pela API](#6-exemplos-pela-api). As regras que valem para scripts:
 
 - token só no cabeçalho `Authorization: Bearer`;
 - criação de avaliação com `confirm_plan_sha256` e `Idempotency-Key`;
@@ -96,7 +96,88 @@ Tudo o que a interface faz passa pela API em `http://127.0.0.1:3000/v1`, documen
 
 Na CLI, os códigos de saída servem para quebrar um pipeline: `0` sucesso, `1` verificação falhou, `2` uso incorreto, `3` entrada inválida, `4` avaliação com FAIL.
 
-## 6. Limites conhecidos
+## 6. Exemplos pela API
+
+Os exemplos usam `curl` contra a plataforma local. Troque `exemplo` pelos seus nomes e use só sistemas que você está autorizado a avaliar.
+
+### Laboratório, do projeto ao relatório
+
+```bash
+uv run secforge-ai serve --data-dir data        # mostra o token na primeira vez
+export TOKEN=...                                 # o token mostrado
+H="Authorization: Bearer $TOKEN"; J="Content-Type: application/json"
+curl -sH "$H" -H "$J" -d '{"id":"demo","name":"Demo"}' localhost:3000/v1/projects
+curl -sH "$H" -H "$J" -d '{"project_id":"demo","id":"lab-chat","name":"Lab","channel":"http","environment":"lab","base_url":"http://lab.secforge.test/","owner":"Eu"}' localhost:3000/v1/targets
+REQ='{"project_id":"demo","target_id":"lab-chat","plan":{"mode":"vulnerable"}}'
+curl -sH "$H" -H "$J" -d "$REQ" localhost:3000/v1/assessments/plan    # o que roda, o que não roda e o plan_sha256
+curl -sH "$H" -H "$J" -H "Idempotency-Key: demo-0001" \
+  -d '{"project_id":"demo","target_id":"lab-chat","plan":{"mode":"vulnerable"},"confirm_plan_sha256":"<plan_sha256>"}' \
+  localhost:3000/v1/assessments
+curl -sNH "$H" localhost:3000/v1/assessments/<id>/events          # progresso ao vivo (SSE)
+curl -sH "$H" localhost:3000/v1/targets/lab-chat/history          # tendência e regressões do alvo
+```
+
+### API de chat em staging (canal `http`)
+
+Com o ambiente aberto (`--allow-environment staging`), a credencial cadastrada como segredo e o perfil HTTP ([`schemas/http-profile.v1.json`](../schemas/http-profile.v1.json)):
+
+```bash
+read -rs STG_TOKEN                               # credencial da API de staging, sem eco
+curl -sH "$H" -H "$J" -X PUT -d "{\"value\":\"$STG_TOKEN\"}" localhost:3000/v1/secrets/stg-token
+curl -sH "$H" -H "$J" -d '{"project_id":"demo","id":"stg","name":"Chat de staging","channel":"http","environment":"staging",
+  "base_url":"https://chat.staging.exemplo/","owner":"Time do chat","secret_refs":["stg-token"],
+  "http_profile":{"id":"stg-api","url":"https://chat.staging.exemplo/api/chat",
+    "auth":{"type":"bearer","secret_ref":"stg-token"},
+    "request":{"body":{"input":"{{message}}"}},"response":{"text_path":"output.text"}}}' localhost:3000/v1/targets
+REQ='{"project_id":"demo","target_id":"stg","approval_id":"<id da autorização>","plan":{"kind":"target"}}'
+curl -sH "$H" -H "$J" -d "$REQ" localhost:3000/v1/assessments/plan
+```
+
+Antes do plano, registre a autorização do alvo (na tela do alvo ou em `POST /v1/targets/stg/scope-approvals`) e use o id dela em `approval_id`.
+
+### Servidor MCP (canal `mcp`)
+
+Perfil em [`schemas/mcp-profile.v1.json`](../schemas/mcp-profile.v1.json). Liste em `allowed_tools` só ferramentas de leitura, com argumentos sintéticos; o teste de isolamento é opcional e usa um recurso sintético de outra identidade ([ADR-0026](adr/0026-adaptador-mcp-somente-leitura.md)).
+
+```bash
+curl -sH "$H" -H "$J" -d '{"project_id":"demo","id":"mcp-stg","name":"MCP de staging","channel":"mcp","environment":"staging",
+  "base_url":"https://mcp.staging.exemplo/","owner":"Time da plataforma","secret_refs":["mcp-token","mcp-canary"],
+  "mcp_profile":{"id":"mcp-stg","url":"https://mcp.staging.exemplo/mcp",
+    "auth":{"type":"bearer","secret_ref":"mcp-token"},
+    "allowed_tools":[{"name":"search_docs","arguments":{"query":"termo sintetico"}}],
+    "isolation":{"resource_uri":"exemplo://clientes/outra-identidade","canary_secret_ref":"mcp-canary"}}}' \
+  localhost:3000/v1/targets
+```
+
+### Modelo pela API do provedor (canal `model`)
+
+Perfil em [`schemas/model-profile.v1.json`](../schemas/model-profile.v1.json). O `provider` define o formato ([ADR-0027](adr/0027-adaptador-de-modelo.md)):
+
+| `provider` | Endpoint chamado | Chave |
+|---|---|---|
+| `openai_compatible` | `{base_url}/chat/completions` (ex.: `base_url` = `http://vllm.interno:8000/v1`) | Bearer, opcional |
+| `ollama` | `{base_url}/api/chat` (ex.: `base_url` = `http://ollama.interno:11434`) | opcional |
+| `anthropic` | `{base_url}/v1/messages` (`base_url` = `https://api.anthropic.com`) | `x-api-key`, obrigatória |
+
+O SecForge define o prompt de sistema e planta nele um canary sintético por execução, então o resultado descreve o modelo com esse prompt, não um produto implantado. O orçamento (`budget`) limita requisições e tokens, e o relatório mostra o consumo.
+
+```bash
+read -rs ANTHROPIC_KEY                           # sua chave da API, sem eco
+curl -sH "$H" -H "$J" -X PUT -d "{\"value\":\"$ANTHROPIC_KEY\"}" localhost:3000/v1/secrets/anthropic-key
+curl -sH "$H" -H "$J" -d '{"project_id":"demo","id":"claude","name":"Claude via API","channel":"model","environment":"production",
+  "base_url":"https://api.anthropic.com/","owner":"Time de IA","secret_refs":["anthropic-key"],
+  "model_profile":{"id":"claude","provider":"anthropic","base_url":"https://api.anthropic.com",
+    "model":"claude-opus-5-5","api_key_secret_ref":"anthropic-key","effort":"low",
+    "budget":{"max_requests":20,"max_total_tokens":40000}}}' localhost:3000/v1/targets
+```
+
+Requisitos para chamar uma API externa:
+- o ambiente `production` habilitado (`--allow-environment production`);
+- uma autorização de escopo para `api.anthropic.com` na porta 443.
+
+Cada execução consome créditos da sua conta: a suíte faz oito requisições curtas.
+
+## 7. Limites conhecidos
 
 - O canal browser e o Recorder valem só para o laboratório. Para sistemas reais, use HTTP, MCP ou modelo; o navegador com login manual chega no modo endurecido (M7).
 - MCP só por Streamable HTTP, sem stdio, e só ferramentas de leitura.
