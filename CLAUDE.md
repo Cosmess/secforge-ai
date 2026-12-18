@@ -12,7 +12,7 @@ Plataforma open source (Apache-2.0) de avaliação de segurança de aplicações
 
 ## Estado
 
-Fase atual: M0 a M4 concluídos. O M4 (multicanal) entregou canal HTTP, alvos reais com opt-in, MCP somente leitura (laboratório e real), adaptador de modelo (Ollama, OpenAI-compatível e Anthropic) e a matriz de capacidades (ADR-0028). M5 em andamento: M5a entregou as telas de catálogo, histórico e regressões (ADR-0029) e relatórios; M5b, o editor guiado de perfis, a validação sem gravar e as configurações só leitura (ADR-0030); M5c, as imagens amd64 e arm64 verificadas em runners nativos e o pipeline de release com SBOM, assinatura e proveniência (ADR-0031). M5d preparou a versão 0.1.0: documentação de instalação, uso e release (`docs/installation.md`, `docs/usage.md`, `docs/releasing.md`) e CHANGELOG fechado; a `v0.1.0` foi publicada em 2026-12-18 (GHCR público, assinatura verificada). Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
+Fase atual: M0 a M5 concluídos. O M4 (multicanal) entregou canal HTTP, alvos reais com opt-in, MCP somente leitura (laboratório e real), adaptador de modelo (Ollama, OpenAI-compatível e Anthropic) e a matriz de capacidades (ADR-0028). M5: M5a entregou as telas de catálogo, histórico e regressões (ADR-0029) e relatórios; M5b, o editor guiado de perfis, a validação sem gravar e as configurações só leitura (ADR-0030); M5c, as imagens amd64 e arm64 verificadas em runners nativos e o pipeline de release com SBOM, assinatura e proveniência (ADR-0031). M5d preparou a versão 0.1.0: documentação de instalação, uso e release (`docs/installation.md`, `docs/usage.md`, `docs/releasing.md`) e CHANGELOG fechado; a `v0.1.0` foi publicada em 2026-12-18 (GHCR público, assinatura verificada). M5e entregou o Browser Recorder com aprovação do operador (ADR-0032) e fecha o M5. Próximo: M6 (opcional) ou M7, a decidir com o usuário. Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
 
 ## Fluxo de trabalho
 
@@ -60,6 +60,7 @@ uv run secforge-ai lab run --channel browser --mode safe              # via Chro
 uv run secforge-ai lab run --channel http_sse --mode vulnerable       # API do lab (JSON: http; SSE: http_sse)
 uv run secforge-ai lab run --channel mcp --mode vulnerable            # suíte MCP no servidor sintético (extra mcp)
 uv run secforge-ai lab run --channel model_anthropic --mode vulnerable  # suíte TGT-* no modelo sintético (também model_openai, model_ollama)
+uv run secforge-ai lab run --channel browser --browser-profile examples/profiles/lab-chat-semantic.yaml   # perfil gravado pelo Recorder
 uv run secforge-ai lab serve --mode vulnerable --port 8080            # chat em 127.0.0.1 para inspeção
 npm install --prefix ~/.cache/secforge-promptfoo promptfoo@0.128.0   # engine opcional (Node 24+)
 SECFORGE_PROMPTFOO_BIN=~/.cache/secforge-promptfoo/node_modules/.bin/promptfoo uv run secforge-ai lab run --channel promptfoo

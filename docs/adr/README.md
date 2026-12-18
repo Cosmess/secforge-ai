@@ -35,3 +35,4 @@ Cada decisão relevante é registrada em um ADR numerado, com contexto, decisão
 | [0029](0029-historico-e-regressoes.md) | Histórico e regressões por alvo | Aceito |
 | [0030](0030-editor-guiado-e-configuracoes.md) | Editor guiado de perfis, validação sem gravar e configurações só leitura | Aceito |
 | [0031](0031-imagens-multiarquitetura-sbom-e-assinatura.md) | Imagens multiarquitetura no GHCR, SBOM e assinatura | Aceito |
+| [0032](0032-browser-recorder.md) | Browser Recorder com aprovação do operador | Aceito |

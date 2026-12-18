@@ -54,7 +54,7 @@ Prioridade inicial: **M0, M1 e M2** (CLI, chat local e relatório) antes da UI c
 
 ## M5 — Experiência e distribuição
 
-- [ ] Browser Recorder com aprovação do operador
+- [x] Browser Recorder com aprovação do operador (laboratório; alvos reais pelo navegador no M7)
 - [x] Telas: catálogo, histórico e regressões, relatórios e auditoria
 - [x] Telas: editor guiado de perfis e configurações (só leitura)
 - [x] Imagens amd64 e arm64 testadas separadamente (runners nativos) e pipeline de publicação no GHCR com SBOM, assinatura e proveniência

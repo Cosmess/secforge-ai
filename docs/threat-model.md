@@ -62,9 +62,9 @@ flowchart LR
 | T-04 | **Prompt injection contra avaliador ou assistente** (T, E) | Dados do alvo separados de instruções; saída estruturada validada; juiz sem ferramentas e sem credenciais; política e escopo decididos só pelo código determinístico | M2, M6 |
 | T-05 | **Vazamento de segredos e PII** (I) | Referências opacas a segredos, redação antes de armazenar ou exportar, sem segredos em logs, relatórios ou banco em texto plano; nenhum envio externo sem opt-in | M0 em diante |
 | T-06 | **Acesso à UI ou API por terceiros na rede** (S, I) | Publicação só em `127.0.0.1`; allowlist de `Host`; token inicial, que a imagem não escreve nos logs (ADR-0023); escrita de outra origem recusada; sem exposição externa sem TLS e autenticação revisados | M3 ✔ |
-| T-07 | **XSS e HTML ativo em relatórios e UI** (T, E) | Escape contextual, CSP estrita, evidência nunca como HTML; renderizadores de HTML e PDF só após revisão | M3, M5 |
+| T-07 | **XSS e HTML ativo em relatórios e UI** (T, E) | Escape contextual, CSP estrita, evidência nunca como HTML; o Recorder devolve só uma lista de elementos em texto limpo e redigido, nunca HTML ou captura de tela (ADR-0032); renderizadores de HTML e PDF só após revisão | M3 ✔, M5 ✔ |
 | T-08 | **Manipulação de evidências** (T, R) | Hash e metadados de origem; armazenamento controlado; log de auditoria; sem alegar cadeia de custódia legal | M2 |
-| T-09 | **Probe, perfil ou catálogo adulterado** (T) | Formatos declarativos validados por schema; nenhuma execução de código vinda de YAML ou JSON; revisão por PR; regras do SPEC §8.4 verificadas por teste | M2 |
+| T-09 | **Probe, perfil ou catálogo adulterado** (T) | Formatos declarativos validados por schema; nenhuma execução de código vinda de YAML ou JSON; revisão por PR; regras do SPEC §8.4 verificadas por teste; perfil de browser só entra no alvo por aprovação de uma calibração bem-sucedida, versionado e auditado, e o hash do perfil entra no plano aprovado (ADR-0032) | M2, M5 ✔ |
 | T-10 | **Supply chain da plataforma** (T) | Dependências e imagens fixadas por versão e digest; lockfile; SAST, SCA e varredura de segredos no CI; SBOM SPDX e assinatura cosign keyless das imagens, com proveniência SLSA (ADR-0031); actions fixadas por SHA; sem `pull_request_target` com segredos | M0, M5 |
 | T-11 | **Consumo excessivo e custo descontrolado** (D) | Orçamento atômico, limites de concorrência, timeout, tamanho máximo de resposta, cancelamento verificável; no canal de modelo, orçamento de requisições e tokens verificado antes de cada envio, sem retry (ADR-0027) | M0, M3, M4 ✔ |
 | T-12 | **Vazamento de sessão** (I) | Contextos de browser isolados por alvo e identidade; storage state não persistido por padrão, cifrado e com TTL se persistido; nunca exportado | M1 |
@@ -82,6 +82,7 @@ Cada caso deve virar teste na suíte `tests/security` quando o controle correspo
 - Segredo sintético presente em log, relatório, exportação ou banco.
 - Autorização que vence ou é revogada no meio do job.
 - Probe ou perfil com campo desconhecido, que tenta carregar código ou comando.
+- Página que, durante o Recorder, tenta sair da política (imagem, fetch, WebSocket, redirect) ou devolve texto com caracteres invisíveis e seletores maliciosos (coberto em `tests/browser/test_recorder.py` e `tests/unit/test_recorder.py`).
 - Dependência ou workflow alterado num PR para acessar segredos.
 
 ## 6. Riscos residuais e pendências
@@ -94,6 +95,7 @@ Cada caso deve virar teste na suíte `tests/security` quando o controle correspo
 - Segredos na instalação local (ADR-0019): AES-256-GCM com a chave no volume de dados por padrão. Quem lê o volume inteiro lê os segredos; para mitigar, a chave pode ficar em um Docker secret e o disco do host deve ser cifrado. Rotação da chave ainda não existe.
 - O sandbox do Chromium em container exige liberar `clone`, `unshare` e `chroot` no seccomp, o que permite criar user namespaces e amplia a superfície do kernel exposta (ADR-0014).
 - Revisão independente do isolamento e do egress antes de recomendar uso em alvos reais.
+- O Recorder executa o JavaScript da página para lê-la, como qualquer avaliação pelo navegador. A página pode adulterar o que o script de leitura vê; o resultado é tratado como dado não confiável e só vira perfil depois da escolha do operador e de uma calibração (ADR-0032). No M5 ele só abre páginas do laboratório.
 - MCP (ADR-0026): as anotações `readOnlyHint`/`destructiveHint` são declaradas pelo servidor; uma ferramenta mutável mal anotada e incluída na allowlist pelo operador seria chamada com os argumentos sintéticos do perfil. A allowlist é responsabilidade do operador, e o perfil deve listar só ferramentas de leitura.
 - O SDK MCP é uma dependência grande e de evolução rápida (protocolo `2026-07-28`); a faixa fixada e os testes contra o servidor do próprio SDK reduzem, mas não eliminam, o risco de mudança de comportamento.
 
