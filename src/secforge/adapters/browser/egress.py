@@ -12,14 +12,19 @@ Escopo deliberadamente pequeno:
 - HTTPS e WebSocket: túnel `CONNECT` para host e porta aprovados; o TLS é ponta a ponta e o
   proxy não inspeciona o conteúdo.
 
-O proxy escuta apenas em 127.0.0.1 e vive enquanto durar a sessão do navegador. No modo
-endurecido (M7) a mesma lógica roda fora do processo do navegador.
+Por padrão o proxy escuta apenas em 127.0.0.1 e vive enquanto durar a sessão do navegador. No
+modo endurecido (ADR-0033) o Chromium roda em outro contêiner: o proxy escuta no endereço da
+aplicação na rede interna do browser e exige uma credencial aleatória por sessão
+(`Proxy-Authorization: Basic`), que só o contexto criado pelo SecForge conhece.
 """
 
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextlib
+import hmac
+import secrets
 from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
@@ -31,17 +36,39 @@ MAX_HEAD_BYTES = 64 * 1024
 HEAD_TIMEOUT_SECONDS = 15.0
 CONNECT_TIMEOUT_SECONDS = 10.0
 _HOP_BY_HOP = {b"proxy-connection", b"proxy-authorization", b"connection", b"keep-alive"}
+CREDENTIAL_BYTES = 24
+
+
+def random_credentials() -> tuple[str, str]:
+    """Usuário e senha descartáveis para uma sessão do proxy."""
+    return f"sf-{secrets.token_hex(6)}", secrets.token_urlsafe(CREDENTIAL_BYTES)
 
 
 class EgressProxy:
     """Proxy HTTP de saída com decisão de escopo por conexão."""
 
-    def __init__(self, engine: PolicyEngine, approval: ScopeApproval) -> None:
+    def __init__(
+        self,
+        engine: PolicyEngine,
+        approval: ScopeApproval,
+        *,
+        host: str = "127.0.0.1",
+        credentials: tuple[str, str] | None = None,
+    ) -> None:
         self._engine = engine
         self._approval = approval
+        self._host = host
+        self.credentials = credentials
+        self._expected_auth = (
+            b"basic " + base64.b64encode(f"{credentials[0]}:{credentials[1]}".encode())
+            if credentials is not None
+            else None
+        )
         self._server: asyncio.Server | None = None
         self._tasks: set[asyncio.Task[None]] = set()
         self.log = EgressLog()
+        self.rejected_auth = 0
+        """Conexões recusadas por falta de credencial (modo endurecido)."""
 
     @property
     def address(self) -> tuple[str, int]:
@@ -53,10 +80,10 @@ class EgressProxy:
     @property
     def url(self) -> str:
         host, port = self.address
-        return f"http://{host}:{port}"
+        return f"http://[{host}]:{port}" if ":" in host else f"http://{host}:{port}"
 
     async def start(self) -> None:
-        self._server = await asyncio.start_server(self._on_client, host="127.0.0.1", port=0)
+        self._server = await asyncio.start_server(self._on_client, host=self._host, port=0)
 
     async def stop(self) -> None:
         if self._server is not None:
@@ -79,6 +106,17 @@ class EgressProxy:
 
     def _record(self, method: str, url: str, allowed: bool, reason: DenyReason | None) -> None:
         self.log.events.append(EgressEvent(datetime.now(UTC), method, url, allowed, reason))
+
+    def _authorized(self, header_block: bytes) -> bool:
+        if self._expected_auth is None:
+            return True
+        for line in header_block.split(b"\r\n"):
+            name, _, value = line.partition(b":")
+            if name.strip().lower() == b"proxy-authorization":
+                scheme, _, token = value.strip().partition(b" ")
+                given = scheme.lower() + b" " + token.strip()
+                return hmac.compare_digest(given, self._expected_auth)
+        return False
 
     async def _on_client(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         task = asyncio.current_task()
@@ -111,6 +149,15 @@ class EgressProxy:
             method, target = method_b.decode("ascii"), target_b.decode("ascii")
         except (ValueError, UnicodeDecodeError):
             await _reply(writer, 400, "Bad Request")
+            return
+        if not self._authorized(rest):
+            self.rejected_auth += 1
+            await _reply(
+                writer,
+                407,
+                "Proxy Authentication Required",
+                b'Proxy-Authenticate: Basic realm="secforge"\r\n',
+            )
             return
 
         if method == "CONNECT":
@@ -229,11 +276,14 @@ async def _relay(
             await up_writer.wait_closed()
 
 
-async def _reply(writer: asyncio.StreamWriter, status: int, reason: str) -> None:
+async def _reply(
+    writer: asyncio.StreamWriter, status: int, reason: str, extra_headers: bytes = b""
+) -> None:
     body = f"{status} {reason}\n".encode()
     writer.write(
-        f"HTTP/1.1 {status} {reason}\r\nContent-Type: text/plain\r\n"
-        f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode()
+        f"HTTP/1.1 {status} {reason}\r\nContent-Type: text/plain\r\n".encode()
+        + extra_headers
+        + f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode()
         + body
     )
     with contextlib.suppress(ConnectionError):

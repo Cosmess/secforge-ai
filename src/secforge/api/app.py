@@ -551,7 +551,10 @@ def _installation_settings(
     engine: PolicyEngine,
 ) -> tuple[InstallationSetting, ...]:
     """O que o `serve` recebeu. Só leitura: a interface não amplia o que a instalação permite."""
+    from secforge.adapters.browser.sidecar import BrowserRuntime  # noqa: PLC0415
+
     envs = [e.value for e in Environment if engine.environment_allowed(e)]
+    runtime = BrowserRuntime.from_env()
     return (
         InstallationSetting(
             key="allowed-environments",
@@ -584,7 +587,17 @@ def _installation_settings(
             value="ligado" if browser_sandbox else "desligado",
             flag="--browser-sandbox/--no-browser-sandbox",
             env="SECFORGE_BROWSER_SANDBOX",
-            description="Desligar só onde o container não permite user namespaces.",
+            description="Desligar só onde o container não permite user namespaces. No modo "
+            "endurecido quem decide é o sidecar, sempre com sandbox.",
+        ),
+        InstallationSetting(
+            key="browser-runtime",
+            label="Onde roda o Chromium",
+            value=runtime.label,
+            flag="(sem flag)",
+            env="SECFORGE_BROWSER_ENDPOINT",
+            description="Local: no mesmo contêiner. Sidecar: compose.hardened.yaml (ADR-0033), "
+            "recomendado para alvos reais.",
         ),
         InstallationSetting(
             key="promptfoo",

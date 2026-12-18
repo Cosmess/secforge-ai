@@ -29,11 +29,13 @@ from secforge.adapters.base import ScopeDeniedError
 from secforge.adapters.browser.adapter import (
     CALIBRATION_MESSAGE,
     BrowserAdapter,
+    egress_proxy,
     isolated_context,
-    launch_chromium,
     locate,
+    start_browser,
 )
 from secforge.adapters.browser.egress import EgressProxy
+from secforge.adapters.browser.sidecar import BrowserRuntime
 from secforge.domain import ScopeApproval
 from secforge.domain.profile import BrowserProfile, Locator
 from secforge.domain.recorder import (
@@ -109,13 +111,14 @@ class _Browser:
     engine: PolicyEngine
     approval: ScopeApproval
     sandbox: bool
+    runtime: BrowserRuntime = field(default_factory=BrowserRuntime.from_env)
     proxy: EgressProxy = field(init=False)
     pw: Playwright | None = None
     browser: Browser | None = None
     context: BrowserContext | None = None
 
     def __post_init__(self) -> None:
-        self.proxy = EgressProxy(self.engine, self.approval)
+        self.proxy = egress_proxy(self.engine, self.approval, self.runtime)
 
     async def __aenter__(self) -> Page:
         decision = self.engine.check_url(self.url, self.approval)
@@ -124,10 +127,12 @@ class _Browser:
         await self.proxy.start()
         try:
             self.pw = await async_playwright().start()
-            self.browser = await launch_chromium(
-                self.pw, self.proxy, headless=True, sandbox=self.sandbox
+            self.browser = await start_browser(
+                self.pw, self.proxy, self.runtime, headless=True, sandbox=self.sandbox
             )
-            self.context = await isolated_context(self.browser, NAVIGATION_TIMEOUT_SECONDS)
+            self.context = await isolated_context(
+                self.browser, NAVIGATION_TIMEOUT_SECONDS, self.runtime.context_proxy(self.proxy)
+            )
             page = await self.context.new_page()
             await page.goto(self.url, wait_until="domcontentloaded")
         except PlaywrightError as exc:

@@ -45,7 +45,7 @@ def _install_fake(monkeypatch: pytest.MonkeyPatch, message: str) -> _FakeChromiu
     return chromium
 
 
-def _adapter(**kwargs: bool) -> adapter_module.BrowserAdapter:
+def _adapter(**kwargs: Any) -> adapter_module.BrowserAdapter:
     profile = lab_browser_profile("http://lab-chat.secforge.test:8080/chat")
     return adapter_module.BrowserAdapter(
         profile, lab_policy_engine(), lab_scope_approval(), **kwargs

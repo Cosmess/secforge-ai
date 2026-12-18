@@ -179,7 +179,7 @@ Cada execução consome créditos da sua conta: a suíte faz oito requisições 
 
 ## 7. Limites conhecidos
 
-- O canal browser e o Recorder valem só para o laboratório. Para sistemas reais, use HTTP, MCP ou modelo; o navegador com login manual chega no modo endurecido (M7).
+- O canal browser e o Recorder valem só para o laboratório. Para sistemas reais, use HTTP, MCP ou modelo. O modo endurecido (`compose.hardened.yaml`, browser em sidecar) já existe; alvos reais pelo navegador e o login manual chegam nas próximas entregas do M7.
 - MCP só por Streamable HTTP, sem stdio, e só ferramentas de leitura.
 - O canal de modelo não usa streaming.
 - Cabeçalhos extras e limites de resposta do perfil HTTP só pelo modo JSON.

@@ -22,6 +22,7 @@ from pathlib import Path
 
 from pydantic import TypeAdapter
 
+from secforge.adapters.base import BrowserSandboxError
 from secforge.api.progress import ProgressBus
 from secforge.api.schemas import AssessmentEvent, AssessmentPlan, LabPlan, TargetPlan
 from secforge.assessment.lifecycle import FINAL_STATES
@@ -204,6 +205,11 @@ class AssessmentWorker:
                 actor=self.owner,
                 error="o perfil de browser do alvo mudou depois da aprovação do plano; "
                 "revise o plano de novo",
+            )
+        except BrowserSandboxError as exc:
+            # Texto fixo do SecForge (sandbox indisponível ou sidecar fora do ar), sem dado do alvo.
+            final = self.store.transition_assessment(
+                aid, A.FAILED, at=self._clock(), actor=self.owner, error=str(exc)[:500]
             )
         except RunCancelledError:
             current = self.store.get_assessment(aid)

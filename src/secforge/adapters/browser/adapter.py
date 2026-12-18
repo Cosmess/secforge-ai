@@ -9,7 +9,9 @@ Camadas de controle de rede, da mais forte para a auxiliar:
 3. Contextos isolados por sessão, sem downloads e sem service workers.
 
 O Chromium sobe com sandbox por padrão; se o sandbox não puder ser criado, a execução falha
-em vez de cair para `--no-sandbox` (ADR-0014).
+em vez de cair para `--no-sandbox` (ADR-0014). No modo endurecido (ADR-0033) o Chromium roda
+num sidecar sem rota para fora, e cada contexto usa o egress proxy da aplicação com credencial
+por sessão (`secforge.adapters.browser.sidecar`).
 
 O texto observado é conteúdo não confiável e passa por redação antes de virar `Observation`.
 """
@@ -30,6 +32,7 @@ from playwright.async_api import (
     Locator,
     Page,
     Playwright,
+    ProxySettings,
     async_playwright,
 )
 from playwright.async_api import Error as PlaywrightError
@@ -41,7 +44,8 @@ from secforge.adapters.base import (
     ScopeDeniedError,
     SessionHandle,
 )
-from secforge.adapters.browser.egress import EgressProxy
+from secforge.adapters.browser.egress import EgressProxy, random_credentials
+from secforge.adapters.browser.sidecar import BrowserEndpointError, BrowserRuntime
 from secforge.domain import (
     Capabilities,
     Capability,
@@ -63,6 +67,15 @@ SANDBOX_HINT = (
     "no relatório."
 )
 _MISSING_EXECUTABLE = "Executable doesn't exist"
+SIDECAR_CONNECT_TIMEOUT_MS = 15_000
+SIDECAR_HINT = (
+    "o browser do modo endurecido não respondeu em {endpoint}. Confira se o serviço 'browser' "
+    "do compose.hardened.yaml está de pé e saudável (docker compose -f compose.hardened.yaml ps)."
+)
+
+
+class BrowserSidecarError(BrowserSandboxError):
+    """O sidecar do modo endurecido não aceitou a conexão (ADR-0033)."""
 
 
 CHROMIUM_ARGS = (
@@ -108,13 +121,46 @@ async def launch_chromium(
         raise
 
 
-async def isolated_context(browser: Browser, timeout_seconds: int) -> BrowserContext:
+def egress_proxy(
+    engine: PolicyEngine, approval: ScopeApproval, runtime: BrowserRuntime
+) -> EgressProxy:
+    """Proxy da sessão: local em 127.0.0.1; no sidecar, no endereço interno e com credencial."""
+    if not runtime.remote:
+        return EgressProxy(engine, approval)
+    try:
+        host = runtime.proxy_host()
+    except BrowserEndpointError as exc:  # o nome do sidecar some do DNS quando ele para
+        raise BrowserSidecarError(SIDECAR_HINT.format(endpoint=runtime.endpoint)) from exc
+    return EgressProxy(engine, approval, host=host, credentials=random_credentials())
+
+
+async def start_browser(
+    pw: Playwright,
+    proxy: EgressProxy,
+    runtime: BrowserRuntime,
+    *,
+    headless: bool,
+    sandbox: bool,
+) -> Browser:
+    """Lança o Chromium local ou conecta ao sidecar, que fixa as próprias opções de lançamento."""
+    if runtime.endpoint is None:
+        return await launch_chromium(pw, proxy, headless=headless, sandbox=sandbox)
+    try:
+        return await pw.chromium.connect(runtime.endpoint, timeout=SIDECAR_CONNECT_TIMEOUT_MS)
+    except PlaywrightError as exc:
+        raise BrowserSidecarError(SIDECAR_HINT.format(endpoint=runtime.endpoint)) from exc
+
+
+async def isolated_context(
+    browser: Browser, timeout_seconds: int, proxy: ProxySettings | None = None
+) -> BrowserContext:
     """Contexto novo por sessão: sem downloads, sem service workers, certificados válidos."""
     context = await browser.new_context(
         accept_downloads=False,
         service_workers="block",
         ignore_https_errors=False,
         java_script_enabled=True,
+        proxy=proxy,
     )
     context.set_default_timeout(timeout_seconds * 1000)
     return context
@@ -139,13 +185,16 @@ class BrowserAdapter:
         *,
         headless: bool = True,
         sandbox: bool = True,
+        runtime: BrowserRuntime | None = None,
     ) -> None:
         self.profile = profile
         self._engine = engine
         self._approval = approval
-        self._headless = headless
-        self._sandbox = sandbox
-        self._proxy = EgressProxy(engine, approval)
+        self.runtime = runtime if runtime is not None else BrowserRuntime.from_env()
+        # No sidecar quem decide é o próprio sidecar: sempre headless e com sandbox.
+        self._headless = headless or self.runtime.remote
+        self._sandbox = sandbox or self.runtime.remote
+        self._proxy = egress_proxy(engine, approval, self.runtime)
         self._pw: Playwright | None = None
         self._browser: Browser | None = None
         self._sessions: dict[str, _Session] = {}
@@ -173,8 +222,12 @@ class BrowserAdapter:
         await self._proxy.start()
         try:
             self._pw = await async_playwright().start()
-            self._browser = await launch_chromium(
-                self._pw, self._proxy, headless=self._headless, sandbox=self._sandbox
+            self._browser = await start_browser(
+                self._pw,
+                self._proxy,
+                self.runtime,
+                headless=self._headless,
+                sandbox=self._sandbox,
             )
         except BaseException:
             await self.__aexit__()
@@ -202,7 +255,9 @@ class BrowserAdapter:
             raise ScopeDeniedError(self.profile.url, decision.reason, decision.detail)
 
         context = await isolated_context(
-            self._browser, self.profile.execution.navigation_timeout_seconds
+            self._browser,
+            self.profile.execution.navigation_timeout_seconds,
+            self.runtime.context_proxy(self._proxy),
         )
         page = await context.new_page()
         handle = SessionHandle(id=f"s{next(self._ids)}", identity=identity)

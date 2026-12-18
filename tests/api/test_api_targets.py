@@ -322,4 +322,5 @@ def test_settings_are_read_only_and_reflect_serve_options(staging: TestClient) -
     assert settings["allowed-environments"]["flag"] == "--allow-environment"
     assert settings["promptfoo"]["value"].startswith("não configurada")
     assert settings["browser-sandbox"]["value"] == "ligado"
+    assert settings["browser-runtime"]["value"] == "local"
     assert staging.put("/v1/settings", json={}).status_code == 405

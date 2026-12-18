@@ -8,7 +8,7 @@ Cada decisão relevante é registrada em um ADR numerado, com contexto, decisão
 | [0002](0002-ui-react-vite-servida-pela-api.md) | UI em React + Vite servida pela API | Aceito (detalhes de implementação: ADR-0022) |
 | [0003](0003-monorepo-com-pacote-python-unico.md) | Monorepo com pacote Python único | Aceito |
 | [0004](0004-sqlite-e-fila-em-processo.md) | SQLite e fila em processo | Aceito |
-| [0005](0005-imagem-unica-e-modo-endurecido.md) | Imagem única e modo endurecido | Aceito (sandbox do Chromium em container: ADR-0014) |
+| [0005](0005-imagem-unica-e-modo-endurecido.md) | Imagem única e modo endurecido | Aceito (sandbox do Chromium em container: ADR-0014; modo endurecido: ADR-0033) |
 | [0006](0006-probes-inofensivos-e-canary-tokens.md) | Probes inofensivos e canary tokens | Aceito |
 | [0007](0007-catalogo-declarativo-sem-execucao-de-codigo.md) | Catálogo declarativo sem execução de código | Aceito |
 | [0008](0008-python-no-nucleo-e-engines-por-processo-isolado.md) | Python no núcleo e engines por processo isolado | Aceito |
@@ -36,3 +36,4 @@ Cada decisão relevante é registrada em um ADR numerado, com contexto, decisão
 | [0030](0030-editor-guiado-e-configuracoes.md) | Editor guiado de perfis, validação sem gravar e configurações só leitura | Aceito |
 | [0031](0031-imagens-multiarquitetura-sbom-e-assinatura.md) | Imagens multiarquitetura no GHCR, SBOM e assinatura | Aceito |
 | [0032](0032-browser-recorder.md) | Browser Recorder com aprovação do operador | Aceito |
+| [0033](0033-browser-em-sidecar.md) | Modo endurecido com o browser em sidecar | Aceito |

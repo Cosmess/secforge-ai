@@ -1,0 +1,71 @@
+# Modo endurecido (ADR-0033): docker compose -f compose.hardened.yaml up -d → http://127.0.0.1:3000
+# Token da API: docker compose -f compose.hardened.yaml exec secforge secforge-ai token rotate
+# Recomendado para alvos reais pelo canal browser.
+#
+# O Chromium roda no serviço `browser`, numa rede interna sem rota para fora em que o único
+# vizinho é a aplicação. Todo o tráfego do navegador passa pelo egress proxy da aplicação, com
+# credencial por sessão, e o policy engine decide cada conexão. As opções de lançamento do
+# Chromium (sandbox, sem resolução de nomes local) são fixadas pelo próprio sidecar.
+services:
+  secforge:
+    build: .
+    image: ${SECFORGE_IMAGE:-secforge-ai:local}
+    init: true
+    read_only: true
+    environment:
+      SECFORGE_ALLOWED_ENVIRONMENTS: ${SECFORGE_ALLOWED_ENVIRONMENTS:-}
+      SECFORGE_BROWSER_ENDPOINT: ws://browser:3001/secforge-browser
+      # Nome pelo qual o sidecar encontra o egress proxy da aplicação (o mesmo de --allow-proxy-host).
+      SECFORGE_BROWSER_PROXY_NAME: secforge
+    ports:
+      - "127.0.0.1:${SECFORGE_HOST_PORT:-3000}:3000"
+    tmpfs:
+      - /tmp:size=256m
+      - /home/secforge:size=64m
+    cap_drop:
+      - ALL
+    # Sem Chromium neste contêiner: fica o seccomp padrão do Docker, mais restrito.
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - egress
+      - browser
+    depends_on:
+      browser:
+        condition: service_healthy
+    volumes:
+      - secforge-data:/data
+      - ./reports:/work/reports
+
+  browser:
+    build: .
+    image: ${SECFORGE_IMAGE:-secforge-ai:local}
+    init: true
+    read_only: true
+    command: ["browser-server", "--host", "0.0.0.0", "--port", "3001", "--allow-proxy-host", "secforge"]
+    tmpfs:
+      - /tmp:size=256m
+      - /home/secforge:size=64m
+    shm_size: 256m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=./deploy/seccomp/chromium.json
+    # Só a rede interna: sem porta publicada e sem rota para a internet.
+    networks:
+      - browser
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:3001/', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+networks:
+  egress: {}
+  browser:
+    internal: true
+
+volumes:
+  secforge-data:

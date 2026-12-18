@@ -193,3 +193,27 @@ def test_profile_changed_while_queued_fails_without_running(client: TestClient) 
     assessment = client.get(f"/v1/assessments/{created['id']}").json()
     assert assessment["state"] == "failed"
     assert "perfil de browser" in assessment["error"]
+
+
+@needs_browser
+def test_unreachable_sidecar_fails_the_assessment_with_a_clear_message(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Modo endurecido (ADR-0033) com o sidecar fora do ar: falha fechada e explicada."""
+    monkeypatch.setenv("SECFORGE_BROWSER_ENDPOINT", "ws://browser.invalid:3001/secforge-browser")
+    setup(client)
+    request = {
+        "project_id": "p1",
+        "target_id": "web",
+        "plan": {"channel": "browser", "mode": "safe"},
+    }
+    preview = client.post("/v1/assessments/plan", json=request).json()
+    created = client.post(
+        "/v1/assessments",
+        json={**request, "confirm_plan_sha256": preview["plan_sha256"]},
+        headers={"Idempotency-Key": "rec-0004"},
+    ).json()
+    assert run_worker(client)
+    assessment = client.get(f"/v1/assessments/{created['id']}").json()
+    assert assessment["state"] == "failed"
+    assert "compose.hardened.yaml" in assessment["error"]

@@ -8,7 +8,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 **Última atualização:** 2026-12-18
 
-**Onde paramos:** M5 concluído. M5e (Browser Recorder com aprovação do operador, ADR-0032) entregue na PR #28. M5a (telas de catálogo, histórico e regressões e relatórios, ADR-0029) entregue na PR #22; M5b (editor guiado de perfis, validação sem gravar e configurações só leitura, ADR-0030) na PR #23; M5c (imagens amd64 e arm64 verificadas em runners nativos e pipeline de release com SBOM, assinatura e proveniência, ADR-0031) na PR #24; M5d (documentação de instalação e uso, processo de release, versão `0.1.0` e CHANGELOG fechado) na PR #25 (data do CHANGELOG ajustada na #26). **`v0.1.0` publicada em 2026-12-18**: imagem `ghcr.io/cosmess/secforge-ai:0.1.0` pública, assinatura, SBOM e proveniência verificados de fora do CI.
+**Onde paramos:** M7 em andamento. M7a (modo endurecido: browser em sidecar, ADR-0033) entregue na PR #30. M5 concluído: M5e (Browser Recorder com aprovação do operador, ADR-0032) entregue na PR #28. M5a (telas de catálogo, histórico e regressões e relatórios, ADR-0029) entregue na PR #22; M5b (editor guiado de perfis, validação sem gravar e configurações só leitura, ADR-0030) na PR #23; M5c (imagens amd64 e arm64 verificadas em runners nativos e pipeline de release com SBOM, assinatura e proveniência, ADR-0031) na PR #24; M5d (documentação de instalação e uso, processo de release, versão `0.1.0` e CHANGELOG fechado) na PR #25 (data do CHANGELOG ajustada na #26). **`v0.1.0` publicada em 2026-12-18**: imagem `ghcr.io/cosmess/secforge-ai:0.1.0` pública, assinatura, SBOM e proveniência verificados de fora do CI.
 - M0 a M3 estão concluídos.
 - M4a (canal HTTP, ADR-0024) foi mergeado na PR #15.
 - M4b (alvos reais pela plataforma, ADR-0025) foi mergeado na PR #16. Depois dele veio a tela Segredos (PR #17): só escrita, com `used_by`; segredo em uso não é apagado.
@@ -63,7 +63,18 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
   - hash do perfil no plano (`browser_profile_sha256`), conferido pelo worker;
   - tela Recorder e cartão Perfil do navegador; `lab run --browser-profile`.
 
-**Próximo passo:** o M5 está completo. Decidir com o usuário entre o M6 (opcional: assistência por IA, que usaria modelos reais) e o M7 (hardening: browser em sidecar, navegador interativo com login manual, revisão de segurança). Sugestão: M7, que destrava alvos reais pelo navegador e o Recorder fora do laboratório.
+- M7a (ADR-0033), entregue na PR #30:
+  - `compose.hardened.yaml` com o serviço `browser` (mesma imagem, `secforge-ai browser-server`) numa rede interna sem rota para fora, sem porta e sem volume de dados;
+  - `secforge.adapters.browser.sidecar`: `BrowserRuntime` (`SECFORGE_BROWSER_ENDPOINT`, `SECFORGE_BROWSER_PROXY_NAME`), servidor do Playwright (`launchServer`) com opções fixadas no sidecar;
+  - `EgressProxy` com endereço configurável e credencial por sessão (407 sem ela); proxy por contexto;
+  - falha fechada com o sidecar fora do ar (`BrowserSidecarError`), também na fila da API;
+  - `scripts/smoke_hardened.sh` no smoke do contêiner (CI amd64 e arm64).
+
+**Próximo passo:** o usuário pediu M7 e depois M6. Seguir no M7:
+- M7b: alvos reais pelo canal browser (perfil do Recorder fora do laboratório), exigindo o modo endurecido; login manual com sessão temporária, sem credenciais no perfil, no relatório ou no LLM.
+- M7c: métricas e revisão de segurança dos controles de isolamento e egress.
+
+Depois, o M6 (assistência por IA, opcional; usaria modelos reais só com opt-in).
 Novas releases seguem `docs/releasing.md` e **sempre pedem confirmação do usuário antes da tag**.
 
 **Combinado com o usuário:** ao final, ele fará um teste integrado como usuário do produto, inclusive com a própria chave da Anthropic (canal `model`). Não usar chaves reais antes disso.
@@ -74,7 +85,7 @@ Pendências conhecidas:
 - MCP só por Streamable HTTP; stdio exige executável revisado e embarcado (ADR-0026).
 - Canal de modelo sem streaming e sem Anthropic via Bedrock, Vertex AI ou Foundry (ADR-0027).
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #26 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M4 completos. M4a mergeado na #15, M4b na #16, tela de segredos na #17, M4c na #18 M4d na #19 e M4e na #20 e a matriz de capacidades na #21; M5a na #22, M5b na #23, M5c na #24 e M5d na #25 (e #26). Tag `v0.1.0` em `5e165c8`. M5e (Recorder) na #28. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #26 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M4 completos. M4a mergeado na #15, M4b na #16, tela de segredos na #17, M4c na #18 M4d na #19 e M4e na #20 e a matriz de capacidades na #21; M5a na #22, M5b na #23, M5c na #24 e M5d na #25 (e #26). Tag `v0.1.0` em `5e165c8`. M5e (Recorder) na #28; README na #29; M7a (sidecar) na #30. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -109,9 +120,25 @@ Pendências conhecidas:
 | M4 — Multicanal | Concluído | M4a (canal HTTP), M4b (alvos reais pela plataforma), M4c (MCP somente leitura com laboratório), M4d (MCP real pela plataforma), M4e (modelo: Ollama, OpenAI-compatível e Anthropic) e matriz de capacidades |
 | M5 — Experiência e distribuição | Concluído | M5a (telas), M5b (editor guiado e configurações), M5c (imagens amd64/arm64, SBOM e assinatura) e M5d (documentação e release `v0.1.0`) e M5e (Browser Recorder) |
 | M6 — Assistência IA | Não iniciado | Opcional |
-| M7 — Hardening | Não iniciado | |
+| M7 — Hardening | Em andamento | M7a (browser em sidecar, ADR-0033) |
 
 ## Registro
+
+### 2026-12-18 — M7a: modo endurecido com o browser em sidecar
+
+Entregue (ADR-0033):
+- O Chromium roda no serviço `browser` do `compose.hardened.yaml`, numa rede Docker interna (`internal: true`), sem porta publicada e sem o volume de dados.
+- O sidecar (`secforge-ai browser-server`) sobe o servidor do Playwright com o Node do próprio pacote Python e fixa headless, sandbox, `--host-resolver-rules` e um proxy padrão que não responde. A aplicação só conecta e cria contextos.
+- Cada contexto usa o egress proxy da aplicação, anunciado pelo nome `secforge` (o único que o sidecar deixa resolver), com credencial aleatória por sessão.
+- Achado durante o smoke: `--host-resolver-rules=MAP * ~NOTFOUND` bloqueia também IP literal, então o proxy anunciado por IP falhava com `ERR_PROXY_CONNECTION_FAILED`. Confirmado em experimento local (bloqueado sem a exceção, funcionando com `EXCLUDE <ip>`). A solução foi anunciar por nome e liberar só esse nome no sidecar.
+
+| Comando | Resultado |
+|---|---|
+| `SECFORGE_REQUIRE_BROWSER=1 SECFORGE_REQUIRE_PROMPTFOO=1 SECFORGE_REQUIRE_UI=1 pytest -q` | 687 passed |
+| `pytest tests/browser/test_browser_sidecar.py tests/unit/test_browser_sidecar.py` | sidecar real: avaliação, Recorder, contexto sem proxy sem saída, credencial errada (407, política não consultada), sidecar fora do ar |
+| `ruff check`, `ruff format --check`, `mypy` | limpos (159 arquivos no mypy) |
+| `export_openapi --check`, `gen_example_report --check`, `schema export --check`, matriz | em dia |
+| `scripts/smoke_hardened.sh` (Docker Desktop, arm64) | `OK: modo endurecido verificado`; resultados da API `['FAIL', 'FAIL', 'FAIL', 'PASS']` |
 
 ### 2026-12-18 — README atualizado
 

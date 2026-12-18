@@ -4,6 +4,15 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado (M7a: modo endurecido)
+
+- `compose.hardened.yaml`: o Chromium roda num sidecar (mesma imagem, comando `secforge-ai browser-server`) numa rede interna sem rota para fora, sem porta publicada e sem o volume de dados (ADR-0033).
+- O sidecar fixa as opções de lançamento: headless, sandbox ligado, sem resolução de nomes local e um proxy padrão que não responde. A aplicação só conecta e abre contextos.
+- Cada contexto usa o egress proxy da aplicação com credencial aleatória por sessão; pedido sem a credencial recebe 407 e nem chega à política.
+- `SECFORGE_BROWSER_ENDPOINT` e `SECFORGE_BROWSER_PROXY_NAME` ligam a aplicação ao sidecar. Com o sidecar fora do ar, a avaliação falha com mensagem clara, sem cair para o Chromium local.
+- Configurações (`GET /v1/settings`) mostram onde roda o Chromium; relatórios do canal browser registram o modo endurecido.
+- `scripts/smoke_hardened.sh`, rodado no CI em amd64 e arm64: rede interna, ausência de rota no sidecar, sandbox, nenhum Chromium na aplicação, avaliação pela CLI e pela API e falha fechada.
+
 ### Adicionado (M5e: Browser Recorder)
 
 - Browser Recorder com aprovação do operador (ADR-0032), em quatro passos:

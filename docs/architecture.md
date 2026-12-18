@@ -87,7 +87,7 @@ O escopo é um controle **determinístico e independente do LLM**:
 8. No canal de modelo (M4), o `ModelAdapter` fala com Ollama, endpoints compatíveis com OpenAI e a Anthropic Messages API pelo mesmo `PolicyHttpClient`, com formato fixo por provedor, chave por segredo e orçamento verificado antes de cada envio (ADR-0027).
 9. O que cada canal executa vem de um só lugar, `secforge.assessment.capabilities`: suítes, capacidades efetivas de alvos reais e pré-condições MCP. Runners, prévias de plano e a matriz de capacidades usam essas regras (ADR-0028).
 10. Ambientes além de `lab` só entram na política por opt-in da instalação (`serve --allow-environment`, ADR-0025). O mesmo `PolicyEngine` serve a API, que checa a URL do perfil já na prévia do plano, e o executor.
-11. No modo endurecido (M7), o proxy do browser roda fora do processo do browser.
+11. No modo endurecido (ADR-0033), o Chromium roda num sidecar sem rota para fora e com opções de lançamento fixadas por ele. Cada contexto usa o egress proxy da aplicação, com credencial por sessão, então o proxy fica fora do processo e do contêiner do browser.
 
 ## 5. Execução e persistência
 
@@ -139,14 +139,18 @@ stateDiagram-v2
 | Modo | Composição | Quando |
 |---|---|---|
 | Padrão | Um container com API, UI, executor, SQLite e Chromium com sandbox e perfil seccomp (ADR-0014, ADR-0023); porta só em `127.0.0.1`, dados no volume `/data` | Laboratório e desenvolvimento; alvos reais pela API HTTP com opt-in (ADR-0025) |
-| Endurecido | Compose: aplicação + browser em sidecar com egress proxy | Alvos reais autorizados (M7) |
+| Endurecido | `compose.hardened.yaml`: aplicação + browser em sidecar (mesma imagem, comando `browser-server`) numa rede interna; egress proxy na aplicação (ADR-0033) | Alvos reais autorizados |
 
 ```mermaid
 flowchart LR
-    subgraph H[Modo endurecido]
-        APP[secforge-ai] -->|CDP restrito| BRW[browser sidecar]
-        BRW --> PX[egress proxy com política]
+    subgraph I[rede interna, sem rota para fora]
+        BRW[browser sidecar]
     end
+    subgraph A[aplicação]
+        APP[secforge-ai] --- PX[egress proxy com política]
+    end
+    APP -->|protocolo do Playwright| BRW
+    BRW -->|proxy por contexto, credencial por sessão| PX
     PX --> ALVO[Alvo autorizado]
     APP --> VOL[(volume /data)]
 ```

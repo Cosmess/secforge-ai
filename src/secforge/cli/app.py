@@ -235,6 +235,20 @@ def _load_browser_profile(path: Path, channel: LabChannel) -> BrowserProfile:
     return profile
 
 
+def _announce_browser(*, browser_sandbox: bool) -> None:
+    """Valida SECFORGE_BROWSER_ENDPOINT e diz onde o Chromium vai rodar."""
+    from secforge.adapters.browser.sidecar import BrowserRuntime  # noqa: PLC0415
+
+    try:
+        runtime = BrowserRuntime.from_env()
+    except ValueError as exc:
+        raise _fail(str(exc), ExitCode.USAGE) from exc
+    if runtime.remote:
+        typer.echo(f"Chromium: {runtime.label}", err=True)
+    elif not browser_sandbox:
+        typer.echo("aviso: Chromium sem sandbox; isso fica registrado no relatório", err=True)
+
+
 @lab_app.command("run")
 def lab_run(
     mode: Annotated[LabMode, typer.Option(help="Modo do chat sintético.")] = LabMode.SAFE,
@@ -296,8 +310,8 @@ def lab_run(
     na = _parse_not_applicable(not_applicable or [], catalog)
     profile = _load_browser_profile(browser_profile, channel) if browser_profile else None
 
-    if channel is LabChannel.BROWSER and not browser_sandbox:
-        typer.echo("aviso: Chromium sem sandbox; isso fica registrado no relatório", err=True)
+    if channel is LabChannel.BROWSER:
+        _announce_browser(browser_sandbox=browser_sandbox)
     try:
         run = run_lab(
             catalog,
@@ -624,6 +638,12 @@ def serve(
     ] = None,
 ) -> None:
     """Sobe a API local e a fila de avaliações (ADR-0021)."""
+    from secforge.adapters.browser.sidecar import BrowserRuntime  # noqa: PLC0415
+
+    try:
+        runtime = BrowserRuntime.from_env()
+    except ValueError as exc:
+        raise _fail(str(exc), ExitCode.USAGE) from exc
     store = _open_store(data_dir)
     try:
         import uvicorn  # noqa: PLC0415 - extra opcional
@@ -667,11 +687,57 @@ def serve(
         ui_dir=ui_dir,
         allowed_environments=extra,
     )
+    typer.echo(f"Chromium: {runtime.label}", err=True)
     typer.echo(f"SecForge AI em http://{host}:{port} (docs: /v1/docs)", err=True)
     uvicorn.run(
         app_, host=host, port=port, server_header=False, proxy_headers=False, log_level="info"
     )
     store.close()
+
+
+@app.command("browser-server")
+def browser_server(
+    host: Annotated[
+        str,
+        typer.Option(
+            envvar="SECFORGE_BROWSER_HOST",
+            help="Endereço de escuta. No compose endurecido, 0.0.0.0 só na rede interna.",
+        ),
+    ] = "127.0.0.1",
+    port: Annotated[
+        int, typer.Option(min=1, max=65535, envvar="SECFORGE_BROWSER_PORT", help="Porta.")
+    ] = 3001,
+    ws_path: Annotated[
+        str,
+        typer.Option("--ws-path", envvar="SECFORGE_BROWSER_WS_PATH", help="Caminho do WebSocket."),
+    ] = "/secforge-browser",
+    allow_proxy_host: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--allow-proxy-host",
+            help="Nome da aplicação na rede interna, único que o Chromium pode resolver "
+            "(onde está o egress proxy). Repetível.",
+        ),
+    ] = None,
+) -> None:
+    """Chromium do modo endurecido, para rodar no sidecar (ADR-0033).
+
+    Sobe o servidor do Playwright com as opções fixadas pelo SecForge: headless, sandbox
+    ligado, sem resolução de nomes local e sem proxy útil fora dos contextos da aplicação.
+    """
+    from secforge.adapters.browser.sidecar import ServerConfig, serve_browser  # noqa: PLC0415
+
+    try:
+        config = ServerConfig(
+            host=host, port=port, ws_path=ws_path, proxy_hosts=tuple(allow_proxy_host or ())
+        )
+    except ValueError as exc:
+        raise _fail(str(exc), ExitCode.USAGE) from exc
+    try:
+        code = serve_browser(config)
+    except ImportError as exc:
+        raise _fail(BROWSER_MISSING, ExitCode.CHECKS_FAILED) from exc
+    raise typer.Exit(code)
 
 
 def main() -> None:
