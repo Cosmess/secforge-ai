@@ -81,7 +81,8 @@ def test_operator_flow_in_real_browser(server: tuple[str, str]) -> None:
     problems: list[str] = []
     with sync_api.sync_playwright() as p:
         browser = p.chromium.launch()
-        page = browser.new_page()
+        # o fluxo confere rótulos em português; o idioma da interface segue o do navegador
+        page = browser.new_page(locale="pt-BR")
         page.on(
             "console",
             lambda m: (
@@ -132,6 +133,30 @@ def test_operator_flow_in_real_browser(server: tuple[str, str]) -> None:
         expect(page.get_by_role("heading", name="Primeiro acesso")).to_be_visible()
         browser.close()
     assert problems == []
+
+
+def test_interface_language_follows_browser_and_selector(server: tuple[str, str]) -> None:
+    base, token = server
+    expect = sync_api.expect
+    with sync_api.sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(locale="en-US")
+        seen: list[str] = []
+        page.on("request", lambda r: seen.append(r.headers.get("accept-language", "")))
+        page.goto(base + "/")
+        expect(page.get_by_label("API token")).to_be_visible()
+        expect(page.locator("html")).to_have_attribute("lang", "en")
+
+        page.get_by_label("Language").select_option("ru")
+        expect(page.get_by_label("Токен API")).to_be_visible()
+        page.get_by_label("Токен API").fill(token)
+        page.get_by_role("button", name="Войти").click()
+        expect(page.get_by_label("Язык")).to_have_value("ru")
+
+        page.reload()  # a escolha fica salva
+        expect(page.get_by_label("Язык")).to_have_value("ru")
+        browser.close()
+    assert "ru" in seen  # a API recebe o idioma escolhido, não o do navegador
 
 
 def _check_catalog_and_reports(page: Any) -> None:
