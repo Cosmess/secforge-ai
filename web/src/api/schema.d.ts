@@ -348,6 +348,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/login-sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel Login */
+        delete: operations["cancel_login_v1_login_sessions__session_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/login-sessions/{session_id}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Login Action
+         * @description Clique, texto, tecla ou rolagem. O texto vai ao navegador e não é guardado nem logado.
+         */
+        post: operations["login_action_v1_login_sessions__session_id__actions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/login-sessions/{session_id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish Login
+         * @description Guarda cookies e localStorage dos hosts autorizados, cifrados e com prazo.
+         */
+        post: operations["finish_login_v1_login_sessions__session_id__finish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/login-sessions/{session_id}/frame": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Login Frame */
+        get: operations["login_frame_v1_login_sessions__session_id__frame_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects": {
         parameters: {
             query?: never;
@@ -567,6 +641,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/targets/{target_id}/browser-session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Browser Session
+         * @description Metadados da sessão autenticada guardada; o conteúdo nunca sai da API.
+         */
+        get: operations["get_browser_session_v1_targets__target_id__browser_session_get"];
+        put?: never;
+        post?: never;
+        /** Delete Browser Session */
+        delete: operations["delete_browser_session_v1_targets__target_id__browser_session_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/targets/{target_id}/history": {
         parameters: {
             query?: never;
@@ -581,6 +676,26 @@ export interface paths {
         get: operations["target_history_v1_targets__target_id__history_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/targets/{target_id}/login-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Login
+         * @description Abre a página de login no Chromium do sidecar. Uma sessão por vez.
+         */
+        post: operations["start_login_v1_targets__target_id__login_sessions_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -807,7 +922,7 @@ export interface components {
          * @description Eventos estruturados de auditoria (SPEC §14.2). Nunca carregam prompts ou respostas.
          * @enum {string}
          */
-        AuditEventType: "project.created" | "target.created" | "scope.approved" | "scope.revoked" | "scope.denied" | "assessment.planned" | "assessment.state_changed" | "job.started" | "job.cancelled" | "evaluation.completed" | "finding.reviewed" | "secret.stored" | "secret.deleted" | "policy.violation" | "api_token.issued" | "browser_profile.approved";
+        AuditEventType: "project.created" | "target.created" | "scope.approved" | "scope.revoked" | "scope.denied" | "assessment.planned" | "assessment.state_changed" | "job.started" | "job.cancelled" | "evaluation.completed" | "finding.reviewed" | "secret.stored" | "secret.deleted" | "policy.violation" | "api_token.issued" | "browser_profile.approved" | "login_session.started" | "browser_session.stored" | "browser_session.deleted";
         /** BrowserAuthentication */
         BrowserAuthentication: {
             /**
@@ -920,6 +1035,30 @@ export interface components {
             reset?: components["schemas"]["Locator"] | null;
             response: components["schemas"]["Locator"];
             submit?: components["schemas"]["Locator"] | null;
+        };
+        /**
+         * BrowserSessionInfo
+         * @description O que se pode mostrar de uma sessão autenticada: nunca cookies nem valores (ADR-0035).
+         */
+        BrowserSessionInfo: {
+            /** Approval Id */
+            approval_id: string;
+            /** Cookies */
+            cookies: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Origins */
+            origins: number;
+            /** Target Id */
+            target_id: string;
         };
         /**
          * Calibration
@@ -1604,6 +1743,71 @@ export interface components {
             /** Matches */
             matches: number;
         };
+        /** LoginClick */
+        LoginClick: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "click";
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /** LoginPress */
+        LoginPress: {
+            /** Key */
+            key: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "press";
+        };
+        /** LoginScroll */
+        LoginScroll: {
+            /** Dy */
+            dy: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "scroll";
+        };
+        /**
+         * LoginType
+         * @description Texto para o campo em foco. Vai direto ao navegador; o SecForge não o guarda.
+         */
+        LoginType: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "type";
+            /** Text */
+            text: string;
+        };
+        /**
+         * LoginView
+         * @description Um quadro da sessão de login. A imagem é um data URL JPEG que não é guardado.
+         */
+        LoginView: {
+            /** Expires In */
+            expires_in: number;
+            /** Height */
+            height: number;
+            /** Image */
+            image: string;
+            /** Session Id */
+            session_id: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+            /** Width */
+            width: number;
+        };
         /** MatrixCell */
         MatrixCell: {
             /** Detail */
@@ -2117,6 +2321,16 @@ export interface components {
          * @enum {string}
          */
         Severity: "info" | "low" | "medium" | "high" | "critical";
+        /**
+         * StartLogin
+         * @description Login manual (ADR-0035): a página de login do alvo real e a autorização vigente.
+         */
+        StartLogin: {
+            /** Approval Id */
+            approval_id: string;
+            /** Url */
+            url: string;
+        };
         /** Summary */
         Summary: {
             /**
@@ -2255,6 +2469,11 @@ export interface components {
         TargetPlan: {
             /** Browser Profile Sha256 */
             browser_profile_sha256?: string | null;
+            /**
+             * Browser Session
+             * @default false
+             */
+            browser_session?: boolean;
             /**
              * Kind
              * @constant
@@ -2985,6 +3204,132 @@ export interface operations {
             };
         };
     };
+    cancel_login_v1_login_sessions__session_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    login_action_v1_login_sessions__session_id__actions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginClick"] | components["schemas"]["LoginType"] | components["schemas"]["LoginPress"] | components["schemas"]["LoginScroll"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finish_login_v1_login_sessions__session_id__finish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowserSessionInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    login_frame_v1_login_sessions__session_id__frame_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_projects_v1_projects_get: {
         parameters: {
             query?: never;
@@ -3413,6 +3758,66 @@ export interface operations {
             };
         };
     };
+    get_browser_session_v1_targets__target_id__browser_session_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                target_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowserSessionInfo"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_browser_session_v1_targets__target_id__browser_session_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                target_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     target_history_v1_targets__target_id__history_get: {
         parameters: {
             query?: {
@@ -3433,6 +3838,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TargetHistory"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_login_v1_targets__target_id__login_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                target_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartLogin"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginView"];
                 };
             };
             /** @description Validation Error */

@@ -3,6 +3,7 @@ import { type Route, useRoute } from "./lib/router";
 import { getToken } from "./lib/token";
 import { AssessmentPage } from "./pages/Assessment";
 import { AuditPage } from "./pages/Audit";
+import { BrowserLoginPage } from "./pages/BrowserLogin";
 import { CapabilitiesPage } from "./pages/Capabilities";
 import { CatalogPage } from "./pages/Catalog";
 import { FindingPage } from "./pages/Finding";
@@ -29,6 +30,8 @@ function page(route: Route) {
       return <NewAssessmentPage targetId={route.targetId} />;
     case "recorder":
       return <RecorderPage targetId={route.targetId} />;
+    case "browser-login":
+      return <BrowserLoginPage targetId={route.targetId} />;
     case "assessment":
       return <AssessmentPage id={route.id} />;
     case "finding":

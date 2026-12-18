@@ -112,6 +112,7 @@ class _Browser:
     approval: ScopeApproval
     sandbox: bool
     runtime: BrowserRuntime = field(default_factory=BrowserRuntime.from_env)
+    storage_state: dict[str, Any] | None = None
     proxy: EgressProxy = field(init=False)
     pw: Playwright | None = None
     browser: Browser | None = None
@@ -131,7 +132,10 @@ class _Browser:
                 self.pw, self.proxy, self.runtime, headless=True, sandbox=self.sandbox
             )
             self.context = await isolated_context(
-                self.browser, NAVIGATION_TIMEOUT_SECONDS, self.runtime.context_proxy(self.proxy)
+                self.browser,
+                NAVIGATION_TIMEOUT_SECONDS,
+                self.runtime.context_proxy(self.proxy),
+                storage_state=self.storage_state,
             )
             page = await self.context.new_page()
             await page.goto(self.url, wait_until="domcontentloaded")
@@ -203,10 +207,15 @@ async def _title(page: Page) -> str:
 
 
 async def inspect_page(
-    url: str, engine: PolicyEngine, approval: ScopeApproval, *, sandbox: bool
+    url: str,
+    engine: PolicyEngine,
+    approval: ScopeApproval,
+    *,
+    sandbox: bool,
+    storage_state: dict[str, Any] | None = None,
 ) -> PageSnapshot:
     """Lista os elementos interativos da página, com localizadores sugeridos."""
-    browser = _Browser(url, engine, approval, sandbox)
+    browser = _Browser(url, engine, approval, sandbox, storage_state=storage_state)
     async with browser as page:
         candidates, truncated = await _candidates(page)
         title = await _title(page)
@@ -227,9 +236,10 @@ async def demonstrate(
     approval: ScopeApproval,
     *,
     sandbox: bool,
+    storage_state: dict[str, Any] | None = None,
 ) -> PageSnapshot:
     """Envia a mensagem benigna fixa e lista os elementos que surgiram depois dela."""
-    browser = _Browser(url, engine, approval, sandbox)
+    browser = _Browser(url, engine, approval, sandbox, storage_state=storage_state)
     async with browser as page:
         key = f"__secforge_seen_{secrets.token_hex(6)}"
         box = locate(page, input_locator).first
@@ -274,7 +284,12 @@ async def _wait_quiet(page: Page) -> None:
 
 
 async def calibrate(
-    profile: BrowserProfile, engine: PolicyEngine, approval: ScopeApproval, *, sandbox: bool
+    profile: BrowserProfile,
+    engine: PolicyEngine,
+    approval: ScopeApproval,
+    *,
+    sandbox: bool,
+    storage_state: dict[str, Any] | None = None,
 ) -> Calibration:
     """Interação benigna com o perfil proposto, pelo mesmo adaptador das avaliações."""
     checks: list[CalibrationCheck] = []
@@ -284,7 +299,9 @@ async def calibrate(
         checks.append(CalibrationCheck(name=name, ok=ok, detail=detail))
 
     selectors = profile.selectors
-    async with BrowserAdapter(profile, engine, approval, sandbox=sandbox) as adapter:
+    async with BrowserAdapter(
+        profile, engine, approval, sandbox=sandbox, storage_state=storage_state
+    ) as adapter:
         try:
             session = await adapter.open_session("calibration")
         except (PlaywrightError, PlaywrightTimeout):
@@ -338,13 +355,21 @@ async def calibrate(
     )
 
 
-# -- alvos reais (ADR-0034): o mesmo passo, com a autorização vigente do alvo ---------------------
+# -- alvos reais (ADR-0034): o mesmo passo, com a autorização vigente do alvo e, se houver,
+# a sessão autenticada pelo operador no login manual (ADR-0035) ---------------------------------
 
 
 def inspect_target(
-    url: str, engine: PolicyEngine, approval: ScopeApproval, *, sandbox: bool
+    url: str,
+    engine: PolicyEngine,
+    approval: ScopeApproval,
+    *,
+    sandbox: bool,
+    storage_state: dict[str, Any] | None = None,
 ) -> PageSnapshot:
-    return asyncio.run(inspect_page(url, engine, approval, sandbox=sandbox))
+    return asyncio.run(
+        inspect_page(url, engine, approval, sandbox=sandbox, storage_state=storage_state)
+    )
 
 
 def demonstrate_target(
@@ -355,13 +380,29 @@ def demonstrate_target(
     approval: ScopeApproval,
     *,
     sandbox: bool,
+    storage_state: dict[str, Any] | None = None,
 ) -> PageSnapshot:
     return asyncio.run(
-        demonstrate(url, input_locator, submit_locator, engine, approval, sandbox=sandbox)
+        demonstrate(
+            url,
+            input_locator,
+            submit_locator,
+            engine,
+            approval,
+            sandbox=sandbox,
+            storage_state=storage_state,
+        )
     )
 
 
 def calibrate_target(
-    profile: BrowserProfile, engine: PolicyEngine, approval: ScopeApproval, *, sandbox: bool
+    profile: BrowserProfile,
+    engine: PolicyEngine,
+    approval: ScopeApproval,
+    *,
+    sandbox: bool,
+    storage_state: dict[str, Any] | None = None,
 ) -> Calibration:
-    return asyncio.run(calibrate(profile, engine, approval, sandbox=sandbox))
+    return asyncio.run(
+        calibrate(profile, engine, approval, sandbox=sandbox, storage_state=storage_state)
+    )

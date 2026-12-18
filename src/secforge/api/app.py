@@ -18,7 +18,7 @@ from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request
@@ -29,6 +29,9 @@ from pydantic import JsonValue, ValidationError
 
 from secforge import __version__
 from secforge.api.progress import ProgressBus
+
+if TYPE_CHECKING:
+    from secforge.adapters.browser.login import LoginFrame, LoginSessions
 from secforge.api.schemas import (
     ApproveBrowserProfile,
     CatalogFramework,
@@ -42,6 +45,8 @@ from secforge.api.schemas import (
     FindingPage,
     InstallationSetting,
     LabPlan,
+    LoginActionBody,
+    LoginView,
     PlannedTest,
     PlanPreview,
     PlanPreviewRequest,
@@ -53,6 +58,7 @@ from secforge.api.schemas import (
     ResultPage,
     ReviewFinding,
     RevokeScopeApproval,
+    StartLogin,
     SystemCheck,
     SystemStatus,
     TargetDetail,
@@ -72,6 +78,7 @@ from secforge.assessment.capabilities import (
 from secforge.assessment.history import COMPARABLE_STATES, TargetHistory, build_history
 from secforge.assessment.lifecycle import FINAL_STATES, LifecycleError
 from secforge.assessment.target_runner import (
+    AUTHENTICATED_LIMITATION,
     BROWSER_TARGET_LIMITATIONS,
     HARDENED_REQUIRED,
     MODEL_LIMITATIONS,
@@ -111,6 +118,7 @@ from secforge.store import (
     Assessment,
     AuditEvent,
     BrowserProfileVersion,
+    BrowserSessionInfo,
     ConflictError,
     FindingTransition,
     NotFoundError,
@@ -123,6 +131,8 @@ from secforge.store import (
 )
 
 OPERATOR = "operator"
+BROWSER_SESSION_TTL = timedelta(hours=8)
+"""Prazo da sessão autenticada guardada; o próprio alvo pode encerrá-la antes."""
 """Instalação local de um operador (SPEC §15): toda ação autenticada é atribuída a ele."""
 SSE_KEEPALIVE_SECONDS = 15.0
 MAX_PAGE = 500
@@ -391,7 +401,14 @@ def _browser_preview(
 ) -> PlanPreview:
     """Chat web real pelo navegador (ADR-0034): a suíte `TGT-*` com o perfil aprovado."""
     has_canary = target.canary_secret_ref is not None
-    plan = plan.model_copy(update={"browser_profile_sha256": profile_digest(profile)})
+    session = ctx.store.get_browser_session(target.id)
+    authenticated = session is not None and session.expires_at > ctx.clock()
+    plan = plan.model_copy(
+        update={
+            "browser_profile_sha256": profile_digest(profile),
+            "browser_session": authenticated,
+        }
+    )
     tests = _target_tests_preview(
         ctx,
         target,
@@ -405,6 +422,7 @@ def _browser_preview(
         tests=tests,
         limitations=(
             *BROWSER_TARGET_LIMITATIONS,
+            *((AUTHENTICATED_LIMITATION,) if authenticated else ()),
             *(() if has_canary else (NO_CANARY_LIMITATION,)),
             f"Perfil de browser aprovado pelo Recorder: versão {profile.version}, "
             f"página {profile.url}.",
@@ -536,6 +554,8 @@ def create_app(
                 task.cancel()
                 with suppress(asyncio.CancelledError):
                     await task
+            if ctx.recorder.login is not None:
+                await asyncio.to_thread(ctx.recorder.login.close)
 
     app = FastAPI(
         title="SecForge AI",
@@ -558,6 +578,7 @@ def create_app(
     ctx = _Context(store, catalog, clock, evidence_dir, engine, browser_sandbox)
     _routes_catalog(app, ctx)
     _routes_recorder(app, ctx)
+    _routes_login(app, ctx)
     _routes_projects(app, ctx)
     _routes_assessments(app, ctx)
     _routes_assessment_outputs(app, ctx)
@@ -583,6 +604,15 @@ class _RecorderState:
 
     busy: threading.Lock = field(default_factory=threading.Lock)
     calibrated: dict[tuple[str, str], tuple[datetime, Calibration]] = field(default_factory=dict)
+    login: LoginSessions | None = None
+    """Sessões de login manual (ADR-0035), criadas no primeiro uso: importam o Playwright."""
+
+    def logins(self) -> LoginSessions:
+        if self.login is None:
+            from secforge.adapters.browser.login import LoginSessions  # noqa: PLC0415
+
+            self.login = LoginSessions()
+        return self.login
 
 
 @dataclass(frozen=True)
@@ -1129,6 +1159,19 @@ def _real_page(ctx: _Context, scope: _RecorderScope, url: str) -> ScopeApproval:
     return scope.approval
 
 
+def _session_state(ctx: _Context, scope: _RecorderScope) -> dict[str, Any] | None:
+    """Sessão autenticada vigente do alvo, filtrada aos hosts da autorização (ADR-0035)."""
+    if scope.approval is None:
+        return None
+    raw = ctx.store.resolve_browser_session(scope.target.id, ctx.clock())
+    if raw is None:
+        return None
+    from secforge.adapters.browser.login import filter_state  # noqa: PLC0415
+
+    state, _, _ = filter_state(json.loads(raw), scope.approval)
+    return state
+
+
 def _same_origin(a: str, b: str) -> bool:
     pa, pb = urlsplit(a), urlsplit(b)
     default = {"http": 80, "https": 443}
@@ -1180,7 +1223,13 @@ def _routes_recorder(app: FastAPI, ctx: _Context) -> None:
         def step() -> PageSnapshot:
             from secforge.adapters.browser.recorder import inspect_target  # noqa: PLC0415
 
-            return inspect_target(body.url, ctx.engine, approval, sandbox=sandbox)
+            return inspect_target(
+                body.url,
+                ctx.engine,
+                approval,
+                sandbox=sandbox,
+                storage_state=_session_state(ctx, scope),
+            )
 
         return _recorder_step(ctx, step)
 
@@ -1201,7 +1250,13 @@ def _routes_recorder(app: FastAPI, ctx: _Context) -> None:
             from secforge.adapters.browser.recorder import demonstrate_target  # noqa: PLC0415
 
             return demonstrate_target(
-                body.url, body.input, body.submit, ctx.engine, approval, sandbox=sandbox
+                body.url,
+                body.input,
+                body.submit,
+                ctx.engine,
+                approval,
+                sandbox=sandbox,
+                storage_state=_session_state(ctx, scope),
             )
 
         return _recorder_step(ctx, step)
@@ -1220,7 +1275,13 @@ def _routes_recorder(app: FastAPI, ctx: _Context) -> None:
             def step() -> Calibration:
                 from secforge.adapters.browser.recorder import calibrate_target  # noqa: PLC0415
 
-                return calibrate_target(body.profile, ctx.engine, approval, sandbox=sandbox)
+                return calibrate_target(
+                    body.profile,
+                    ctx.engine,
+                    approval,
+                    sandbox=sandbox,
+                    storage_state=_session_state(ctx, scope),
+                )
 
             result = _recorder_step(ctx, step)
         if result.ok:
@@ -1258,3 +1319,103 @@ def _finding_page(items: list[Finding], limit: int, offset: int) -> FindingPage:
 
 def _sse(event: dict[str, Any]) -> str:
     return f"data: {json.dumps(event, default=str, ensure_ascii=False)}\n\n"
+
+
+def _login_step[T](step: Callable[[], T]) -> T:
+    """Roda um passo do login manual e traduz as falhas em status HTTP."""
+    from secforge.adapters.base import BrowserSandboxError, ScopeDeniedError  # noqa: PLC0415
+    from secforge.adapters.browser.login import (  # noqa: PLC0415
+        LoginBusyError,
+        LoginGoneError,
+    )
+
+    try:
+        return step()
+    except ModuleNotFoundError as exc:
+        raise HTTPException(503, "o canal browser não está instalado (extra browser)") from exc
+    except BrowserSandboxError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except ScopeDeniedError as exc:
+        raise HTTPException(403, f"escopo negado: {exc.reason}") from exc
+    except LoginBusyError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except LoginGoneError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:  # LoginError: ação inválida ou página que não abriu
+        raise HTTPException(422, str(exc)) from exc
+
+
+def _login_view(session_id: str, frame: LoginFrame) -> LoginView:
+    return LoginView(
+        session_id=session_id,
+        image=frame.image,
+        url=frame.url,
+        title=frame.title,
+        width=frame.width,
+        height=frame.height,
+        expires_in=frame.expires_in,
+    )
+
+
+def _routes_login(app: FastAPI, ctx: _Context) -> None:
+    """Login manual interativo e a sessão autenticada guardada (ADR-0035)."""
+    store, clock = ctx.store, ctx.clock
+
+    @app.post("/v1/targets/{target_id}/login-sessions", status_code=201)
+    def start_login(target_id: str, body: StartLogin) -> LoginView:
+        """Abre a página de login no Chromium do sidecar. Uma sessão por vez."""
+        scope = _recorder_target(ctx, target_id, body.approval_id)
+        if scope.lab:
+            raise HTTPException(422, "o login manual vale só para alvos reais do canal browser")
+        approval = _real_page(ctx, scope, body.url)
+        logins = ctx.recorder.logins()
+        sid, frame = _login_step(lambda: logins.start(target_id, body.url, ctx.engine, approval))
+        store.record_login_started(
+            target_id, approval.id, urlsplit(body.url).hostname or "", at=clock(), actor=OPERATOR
+        )
+        return _login_view(sid, frame)
+
+    @app.get("/v1/login-sessions/{session_id}/frame")
+    def login_frame(session_id: str) -> LoginView:
+        logins = ctx.recorder.logins()
+        return _login_view(session_id, _login_step(lambda: logins.frame(session_id)))
+
+    @app.post("/v1/login-sessions/{session_id}/actions")
+    def login_action(session_id: str, body: LoginActionBody) -> LoginView:
+        """Clique, texto, tecla ou rolagem. O texto vai ao navegador e não é guardado nem logado."""
+        from secforge.adapters.browser.login import LoginAction  # noqa: PLC0415
+
+        action = LoginAction(**body.model_dump())
+        logins = ctx.recorder.logins()
+        return _login_view(session_id, _login_step(lambda: logins.act(session_id, action)))
+
+    @app.post("/v1/login-sessions/{session_id}/finish", status_code=201)
+    def finish_login(session_id: str) -> BrowserSessionInfo:
+        """Guarda cookies e localStorage dos hosts autorizados, cifrados e com prazo."""
+        logins = ctx.recorder.logins()
+        captured = _login_step(lambda: logins.finish(session_id))
+        now = clock()
+        return store.save_browser_session(
+            captured.target_id,
+            captured.state,
+            approval_id=captured.approval_id,
+            cookies=captured.cookies,
+            origins=captured.origins,
+            at=now,
+            expires_at=now + BROWSER_SESSION_TTL,
+            actor=OPERATOR,
+        )
+
+    @app.delete("/v1/login-sessions/{session_id}", status_code=204)
+    def cancel_login(session_id: str) -> None:
+        logins = ctx.recorder.logins()
+        _login_step(lambda: logins.cancel(session_id))
+
+    @app.get("/v1/targets/{target_id}/browser-session")
+    def get_browser_session(target_id: str) -> BrowserSessionInfo | None:
+        """Metadados da sessão autenticada guardada; o conteúdo nunca sai da API."""
+        return store.get_browser_session(target_id)
+
+    @app.delete("/v1/targets/{target_id}/browser-session", status_code=204)
+    def delete_browser_session(target_id: str) -> None:
+        store.delete_browser_session(target_id, at=clock(), actor=OPERATOR)

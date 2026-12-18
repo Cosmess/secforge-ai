@@ -49,6 +49,7 @@ from secforge.store.models import (
     AssessmentRow,
     AuditEventRow,
     BrowserProfileVersionRow,
+    BrowserSessionRow,
     EvidenceRow,
     FindingRow,
     FindingTransitionRow,
@@ -62,6 +63,7 @@ from secforge.store.records import (
     Assessment,
     AuditEvent,
     BrowserProfileVersion,
+    BrowserSessionInfo,
     FindingTransition,
     Project,
     SecretInfo,
@@ -70,6 +72,8 @@ from secforge.store.secrets import KEY_FILENAME, SecretBox, SecretKeyError, load
 
 A = AssessmentState
 SYSTEM_ACTOR = "system"
+MAX_BROWSER_SESSION_BYTES = 256 * 1024
+"""Teto do storage state cifrado de uma sessão autenticada (cookies e localStorage)."""
 
 
 class StoreError(Exception):
@@ -972,6 +976,117 @@ class Store:
         with self._session() as s:
             row = self._get(s, SecretRow, ref, "segredo")
             return box.open(ref, row.key_id, row.nonce, row.ciphertext)
+
+    # Sessões autenticadas do navegador (ADR-0035) -----------------------------------
+
+    @staticmethod
+    def _session_ref(target_id: str) -> str:
+        return f"browser-session:{target_id}"
+
+    @staticmethod
+    def _session_info(row: BrowserSessionRow) -> BrowserSessionInfo:
+        return BrowserSessionInfo(
+            target_id=row.target_id,
+            approval_id=row.approval_id,
+            cookies=row.cookies,
+            origins=row.origins,
+            created_at=row.created_at,
+            expires_at=row.expires_at,
+        )
+
+    def save_browser_session(
+        self,
+        target_id: str,
+        state: str,
+        *,
+        approval_id: str,
+        cookies: int,
+        origins: int,
+        at: datetime,
+        expires_at: datetime,
+        actor: str,
+    ) -> BrowserSessionInfo:
+        """Grava (ou troca) a sessão autenticada do alvo, cifrada e com prazo."""
+        if expires_at <= at:
+            raise ValueError("a sessão precisa vencer depois de criada")
+        box = self._require_box()
+        nonce, ciphertext = box.seal(
+            self._session_ref(target_id), state, max_bytes=MAX_BROWSER_SESSION_BYTES
+        )
+        with self._session() as s:
+            data = self._get(s, TargetRow, target_id, "alvo").data
+            target = TargetDefinition.model_validate(data)
+            if target.channel.value != "browser":
+                raise ConflictError("só alvos do canal browser têm sessão autenticada")
+            row = s.get(BrowserSessionRow, target_id)
+            if row is None:
+                row = BrowserSessionRow(target_id=target_id)
+                s.add(row)
+            row.approval_id, row.key_id, row.nonce, row.ciphertext = (
+                approval_id,
+                box.key_id,
+                nonce,
+                ciphertext,
+            )
+            row.cookies, row.origins, row.created_at, row.expires_at = (
+                cookies,
+                origins,
+                at,
+                expires_at,
+            )
+            s.flush()
+            self._audit(
+                s,
+                AuditEventType.BROWSER_SESSION_STORED,
+                at=at,
+                actor=actor,
+                subject_id=target_id,
+                approval_id=approval_id,
+                cookies=cookies,
+                origins=origins,
+                expires_at=expires_at.isoformat(),
+            )
+            return self._session_info(row)
+
+    def record_login_started(
+        self, target_id: str, approval_id: str, host: str, *, at: datetime, actor: str
+    ) -> None:
+        """Audita o início de um login manual. Nada do que o operador digita entra aqui."""
+        with self._session() as s:
+            self._get(s, TargetRow, target_id, "alvo")
+            self._audit(
+                s,
+                AuditEventType.LOGIN_SESSION_STARTED,
+                at=at,
+                actor=actor,
+                subject_id=target_id,
+                approval_id=approval_id,
+                host=host,
+            )
+
+    def get_browser_session(self, target_id: str) -> BrowserSessionInfo | None:
+        """Metadados da sessão autenticada, vencida ou não. Nunca o conteúdo."""
+        with self._session() as s:
+            self._get(s, TargetRow, target_id, "alvo")
+            row = s.get(BrowserSessionRow, target_id)
+            return self._session_info(row) if row is not None else None
+
+    def resolve_browser_session(self, target_id: str, now: datetime) -> str | None:
+        """Storage state em texto plano, só para o executor e só dentro do prazo."""
+        box = self._require_box()
+        with self._session() as s:
+            row = s.get(BrowserSessionRow, target_id)
+            if row is None or row.expires_at <= now:
+                return None
+            return box.open(self._session_ref(target_id), row.key_id, row.nonce, row.ciphertext)
+
+    def delete_browser_session(self, target_id: str, *, at: datetime, actor: str) -> None:
+        with self._session() as s:
+            row = self._get(s, BrowserSessionRow, target_id, "sessão autenticada")
+            s.delete(row)
+            self._audit(
+                s, AuditEventType.BROWSER_SESSION_DELETED, at=at, actor=actor, subject_id=target_id
+            )
 
     # Tokens da API ------------------------------------------------------------------
 

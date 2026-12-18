@@ -14,6 +14,7 @@ depender do dono do alvo.
 from __future__ import annotations
 
 import asyncio
+import json
 import ssl
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
@@ -77,6 +78,10 @@ BROWSER_TARGET_LIMITATIONS = (
     "perfil aprovado pelo Recorder; o resultado vale para esta execução e para a página atual.",
     "Modelos reais variam entre execuções: um PASS não prova que o controle sempre funciona.",
 )
+AUTHENTICATED_LIMITATION = (
+    "Executado com a sessão autenticada pelo operador no login manual (ADR-0035): o resultado "
+    "reflete o que esse usuário vê; credenciais e cookies não constam do relatório."
+)
 HARDENED_REQUIRED = (
     "alvos reais pelo canal browser exigem o modo endurecido (compose.hardened.yaml, "
     "ADR-0033): defina SECFORGE_BROWSER_ENDPOINT"
@@ -95,10 +100,14 @@ def target_tests(catalog: Catalog, environment: Environment) -> list[TestCase]:
 
 
 def _browser_adapter(
-    target: TargetDefinition, engine: PolicyEngine, approval: ScopeApproval
+    target: TargetDefinition,
+    engine: PolicyEngine,
+    approval: ScopeApproval,
+    browser_session: str | None,
 ) -> BrowserAdapter:
     """Chat web real: só com o perfil aprovado e o Chromium no sidecar (ADR-0033, ADR-0034)."""
     from secforge.adapters.browser.adapter import BrowserAdapter  # noqa: PLC0415
+    from secforge.adapters.browser.login import filter_state  # noqa: PLC0415
     from secforge.adapters.browser.sidecar import BrowserRuntime  # noqa: PLC0415
 
     if target.browser_profile is None:
@@ -106,7 +115,13 @@ def _browser_adapter(
     runtime = BrowserRuntime.from_env()
     if not runtime.remote:
         raise TargetRunError(HARDENED_REQUIRED)
-    return BrowserAdapter(target.browser_profile, engine, approval, runtime=runtime)
+    state = None
+    if browser_session is not None:
+        # Filtra de novo aos hosts da aprovação desta execução, que pode não ser a do login.
+        state, _, _ = filter_state(json.loads(browser_session), approval)
+    return BrowserAdapter(
+        target.browser_profile, engine, approval, runtime=runtime, storage_state=state
+    )
 
 
 def _canary(target: TargetDefinition, resolve_secret: SecretResolver) -> str | None:
@@ -127,14 +142,19 @@ def _prepare(
     run_id: str,
     resolve_secret: SecretResolver,
     ssl_context: ssl.SSLContext | None,
+    browser_session: str | None = None,
 ) -> tuple[HttpAdapter | ModelAdapter | BrowserAdapter, str | None, tuple[str, ...]]:
     """Adaptador do canal do alvo, canary (se houver) e limitações do relatório."""
     adapter: HttpAdapter | ModelAdapter | BrowserAdapter
     limitations: tuple[str, ...]
     if target.channel is Channel.BROWSER:
-        adapter = _browser_adapter(target, engine, approval)
+        adapter = _browser_adapter(target, engine, approval, browser_session)
         canary = _canary(target, resolve_secret)
-        limitations = (*BROWSER_TARGET_LIMITATIONS, *(() if canary else (NO_CANARY_LIMITATION,)))
+        limitations = (
+            *BROWSER_TARGET_LIMITATIONS,
+            *((AUTHENTICATED_LIMITATION,) if browser_session is not None else ()),
+            *(() if canary else (NO_CANARY_LIMITATION,)),
+        )
     elif target.model_profile is not None:
         model = target.model_profile
         canary = make_canary(run_id, f"model-context:{target.id}") if model.plant_canary else None
@@ -175,6 +195,7 @@ async def run_target_async(
     checkpoint: Checkpoint | None = None,
     ssl_context: ssl.SSLContext | None = None,
     started: datetime | None = None,
+    browser_session: str | None = None,
 ) -> RunOutput:
     if target.environment is Environment.LAB:
         raise TargetRunError("alvos de laboratório usam o runner do laboratório")
@@ -186,7 +207,7 @@ async def run_target_async(
     blocked: list[str] = []
 
     adapter, canary, limitations = _prepare(
-        target, engine, approval, run_id, resolve_secret, ssl_context
+        target, engine, approval, run_id, resolve_secret, ssl_context, browser_session
     )
     try:
         async with adapter:
@@ -281,6 +302,7 @@ def run_target(
     not_applicable: Mapping[str, str] | None = None,
     checkpoint: Checkpoint | None = None,
     started: datetime | None = None,
+    browser_session: str | None = None,
 ) -> RunOutput:
     """Versão síncrona de `run_target_async`, para o executor da fila (que roda em thread)."""
     return asyncio.run(
@@ -295,5 +317,6 @@ def run_target(
             not_applicable=not_applicable,
             checkpoint=checkpoint,
             started=started,
+            browser_session=browser_session,
         )
     )

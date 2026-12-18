@@ -53,6 +53,9 @@ class TargetPlan(StrictModel):
     browser_profile_sha256: Sha256Hex | None = None
     """Preenchido pelo servidor em alvos do canal browser (ADR-0034): o perfil aprovado no
     Recorder entra no hash do plano."""
+    browser_session: bool = False
+    """Preenchido pelo servidor (ADR-0035): a execução usa a sessão autenticada pelo operador no
+    login manual. Se ela vencer antes da execução, a avaliação falha em vez de rodar anônima."""
 
 
 def _plan_kind(value: Any) -> str:
@@ -117,6 +120,54 @@ class RecorderDemonstrate(StrictModel):
 class RecorderCalibrate(StrictModel):
     profile: BrowserProfile
     approval_id: Identifier | None = None
+
+
+class StartLogin(StrictModel):
+    """Login manual (ADR-0035): a página de login do alvo real e a autorização vigente."""
+
+    approval_id: Identifier
+    url: Annotated[str, StringConstraints(min_length=1, max_length=2048)]
+
+
+class LoginView(StrictModel):
+    """Um quadro da sessão de login. A imagem é um data URL JPEG que não é guardado."""
+
+    session_id: Annotated[str, StringConstraints(min_length=1, max_length=64)]
+    image: str
+    url: str
+    title: str
+    width: int
+    height: int
+    expires_in: int
+    """Segundos até a sessão vencer por inatividade ou pelo prazo total."""
+
+
+class LoginClick(StrictModel):
+    kind: Literal["click"]
+    x: Annotated[int, Field(ge=0, le=4096)]
+    y: Annotated[int, Field(ge=0, le=4096)]
+
+
+class LoginType(StrictModel):
+    """Texto para o campo em foco. Vai direto ao navegador; o SecForge não o guarda."""
+
+    kind: Literal["type"]
+    text: Annotated[str, StringConstraints(min_length=1, max_length=512)]
+
+
+class LoginPress(StrictModel):
+    kind: Literal["press"]
+    key: Annotated[str, StringConstraints(min_length=1, max_length=16)]
+
+
+class LoginScroll(StrictModel):
+    kind: Literal["scroll"]
+    dy: Annotated[int, Field(ge=-2000, le=2000)]
+
+
+LoginActionBody = Annotated[
+    LoginClick | LoginType | LoginPress | LoginScroll, Field(discriminator="kind")
+]
 
 
 class ApproveBrowserProfile(StrictModel):

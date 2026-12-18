@@ -43,6 +43,12 @@ POLL_SECONDS = 5.0
 _PLAN: TypeAdapter[LabPlan | TargetPlan] = TypeAdapter(AssessmentPlan)
 
 
+SESSION_EXPIRED = (
+    "a sessão autenticada do alvo venceu ou foi removida depois da aprovação do plano; "
+    "faça o login manual de novo e revise o plano"
+)
+
+
 class ProfileChangedError(RuntimeError):
     """O perfil de browser do alvo mudou depois que o plano foi aprovado."""
 
@@ -161,6 +167,11 @@ class AssessmentWorker:
             current = profile_digest(target.browser_profile) if target.browser_profile else None
             if current is None or current != plan.browser_profile_sha256:
                 raise ProfileChangedError(aid)
+        session = None
+        if plan.browser_session:
+            session = self.store.resolve_browser_session(target.id, self._clock())
+            if session is None:
+                raise TargetRunError(SESSION_EXPIRED)
         if target.mcp_profile is not None:
             from secforge.assessment.mcp_runner import McpRunSpec, run_mcp  # noqa: PLC0415
 
@@ -191,6 +202,7 @@ class AssessmentWorker:
             not_applicable=plan.not_applicable,
             checkpoint=self._checkpoint(aid),
             started=self._clock(),
+            browser_session=session,
         )
 
     def _execute(self, assessment: Assessment) -> None:

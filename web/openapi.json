@@ -360,7 +360,10 @@
           "secret.deleted",
           "policy.violation",
           "api_token.issued",
-          "browser_profile.approved"
+          "browser_profile.approved",
+          "login_session.started",
+          "browser_session.stored",
+          "browser_session.deleted"
         ],
         "title": "AuditEventType",
         "type": "string"
@@ -589,6 +592,56 @@
           "response"
         ],
         "title": "BrowserSelectors",
+        "type": "object"
+      },
+      "BrowserSessionInfo": {
+        "additionalProperties": false,
+        "description": "O que se pode mostrar de uma sessão autenticada: nunca cookies nem valores (ADR-0035).",
+        "properties": {
+          "approval_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "title": "Approval Id",
+            "type": "string"
+          },
+          "cookies": {
+            "minimum": 0.0,
+            "title": "Cookies",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "origins": {
+            "minimum": 0.0,
+            "title": "Origins",
+            "type": "integer"
+          },
+          "target_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "title": "Target Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target_id",
+          "approval_id",
+          "cookies",
+          "origins",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "BrowserSessionInfo",
         "type": "object"
       },
       "Calibration": {
@@ -2261,6 +2314,149 @@
         "title": "LocatorSuggestion",
         "type": "object"
       },
+      "LoginClick": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "click",
+            "title": "Kind",
+            "type": "string"
+          },
+          "x": {
+            "maximum": 4096.0,
+            "minimum": 0.0,
+            "title": "X",
+            "type": "integer"
+          },
+          "y": {
+            "maximum": 4096.0,
+            "minimum": 0.0,
+            "title": "Y",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "x",
+          "y"
+        ],
+        "title": "LoginClick",
+        "type": "object"
+      },
+      "LoginPress": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "maxLength": 16,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "const": "press",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "key"
+        ],
+        "title": "LoginPress",
+        "type": "object"
+      },
+      "LoginScroll": {
+        "additionalProperties": false,
+        "properties": {
+          "dy": {
+            "maximum": 2000.0,
+            "minimum": -2000.0,
+            "title": "Dy",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "scroll",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "dy"
+        ],
+        "title": "LoginScroll",
+        "type": "object"
+      },
+      "LoginType": {
+        "additionalProperties": false,
+        "description": "Texto para o campo em foco. Vai direto ao navegador; o SecForge não o guarda.",
+        "properties": {
+          "kind": {
+            "const": "type",
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "LoginType",
+        "type": "object"
+      },
+      "LoginView": {
+        "additionalProperties": false,
+        "description": "Um quadro da sessão de login. A imagem é um data URL JPEG que não é guardado.",
+        "properties": {
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "image": {
+            "title": "Image",
+            "type": "string"
+          },
+          "session_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Session Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "session_id",
+          "image",
+          "url",
+          "title",
+          "width",
+          "height",
+          "expires_in"
+        ],
+        "title": "LoginView",
+        "type": "object"
+      },
       "MatrixCell": {
         "additionalProperties": false,
         "properties": {
@@ -3487,6 +3683,31 @@
         "title": "Severity",
         "type": "string"
       },
+      "StartLogin": {
+        "additionalProperties": false,
+        "description": "Login manual (ADR-0035): a página de login do alvo real e a autorização vigente.",
+        "properties": {
+          "approval_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "title": "Approval Id",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "approval_id",
+          "url"
+        ],
+        "title": "StartLogin",
+        "type": "object"
+      },
       "Summary": {
         "additionalProperties": false,
         "properties": {
@@ -3908,6 +4129,11 @@
               }
             ],
             "title": "Browser Profile Sha256"
+          },
+          "browser_session": {
+            "default": false,
+            "title": "Browser Session",
+            "type": "boolean"
           },
           "kind": {
             "const": "target",
@@ -5118,6 +5344,190 @@
         "summary": "Health"
       }
     },
+    "/v1/login-sessions/{session_id}": {
+      "delete": {
+        "operationId": "cancel_login_v1_login_sessions__session_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Login"
+      }
+    },
+    "/v1/login-sessions/{session_id}/actions": {
+      "post": {
+        "description": "Clique, texto, tecla ou rolagem. O texto vai ao navegador e não é guardado nem logado.",
+        "operationId": "login_action_v1_login_sessions__session_id__actions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "click": "#/components/schemas/LoginClick",
+                    "press": "#/components/schemas/LoginPress",
+                    "scroll": "#/components/schemas/LoginScroll",
+                    "type": "#/components/schemas/LoginType"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/LoginClick"
+                  },
+                  {
+                    "$ref": "#/components/schemas/LoginType"
+                  },
+                  {
+                    "$ref": "#/components/schemas/LoginPress"
+                  },
+                  {
+                    "$ref": "#/components/schemas/LoginScroll"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Login Action"
+      }
+    },
+    "/v1/login-sessions/{session_id}/finish": {
+      "post": {
+        "description": "Guarda cookies e localStorage dos hosts autorizados, cifrados e com prazo.",
+        "operationId": "finish_login_v1_login_sessions__session_id__finish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowserSessionInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Finish Login"
+      }
+    },
+    "/v1/login-sessions/{session_id}/frame": {
+      "get": {
+        "operationId": "login_frame_v1_login_sessions__session_id__frame_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Login Frame"
+      }
+    },
     "/v1/projects": {
       "get": {
         "operationId": "list_projects_v1_projects_get",
@@ -5647,6 +6057,84 @@
         "summary": "Approve Browser Profile"
       }
     },
+    "/v1/targets/{target_id}/browser-session": {
+      "delete": {
+        "operationId": "delete_browser_session_v1_targets__target_id__browser_session_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "title": "Target Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Browser Session"
+      },
+      "get": {
+        "description": "Metadados da sessão autenticada guardada; o conteúdo nunca sai da API.",
+        "operationId": "get_browser_session_v1_targets__target_id__browser_session_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "title": "Target Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BrowserSessionInfo"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Browser Session V1 Targets  Target Id  Browser Session Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Browser Session"
+      }
+    },
     "/v1/targets/{target_id}/history": {
       "get": {
         "description": "Avaliações concluídas do alvo, tendência por teste e regressões.",
@@ -5697,6 +6185,56 @@
           }
         },
         "summary": "Target History"
+      }
+    },
+    "/v1/targets/{target_id}/login-sessions": {
+      "post": {
+        "description": "Abre a página de login no Chromium do sidecar. Uma sessão por vez.",
+        "operationId": "start_login_v1_targets__target_id__login_sessions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "title": "Target Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartLogin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Login"
       }
     },
     "/v1/targets/{target_id}/recorder/calibrate": {

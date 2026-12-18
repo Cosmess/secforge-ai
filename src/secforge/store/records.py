@@ -72,6 +72,17 @@ class BrowserProfileVersion(StrictModel):
     calibration: tuple[CalibrationCheck, ...]
 
 
+class BrowserSessionInfo(StrictModel):
+    """O que se pode mostrar de uma sessão autenticada: nunca cookies nem valores (ADR-0035)."""
+
+    target_id: Identifier
+    approval_id: Identifier
+    cookies: Annotated[int, Field(ge=0)]
+    origins: Annotated[int, Field(ge=0)]
+    created_at: AwareDatetime
+    expires_at: AwareDatetime
+
+
 class SecretInfo(StrictModel):
     """Metadados de um segredo. O valor nunca sai do repositório por aqui."""
 
