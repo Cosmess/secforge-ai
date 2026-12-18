@@ -10,6 +10,7 @@ import { HomePage } from "./pages/Home";
 import { LoginPage } from "./pages/Login";
 import { NewAssessmentPage } from "./pages/NewAssessment";
 import { ProjectPage } from "./pages/Project";
+import { RecorderPage } from "./pages/Recorder";
 import { ReportsPage } from "./pages/Reports";
 import { SecretsPage } from "./pages/Secrets";
 import { SettingsPage } from "./pages/Settings";
@@ -26,6 +27,8 @@ function page(route: Route) {
       return <TargetPage id={route.id} />;
     case "new-assessment":
       return <NewAssessmentPage targetId={route.targetId} />;
+    case "recorder":
+      return <RecorderPage targetId={route.targetId} />;
     case "assessment":
       return <AssessmentPage id={route.id} />;
     case "finding":

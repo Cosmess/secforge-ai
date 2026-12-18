@@ -177,7 +177,11 @@ export function NewTargetForm({ projectId }: { projectId: string }) {
         </div>
 
         {isLab ? (
-          <p className="text-xs text-zinc-500">Alvos de laboratório usam o chat sintético embutido; não há perfil a configurar.</p>
+          <p className="text-xs text-zinc-500">
+            {channel === "browser"
+              ? "Alvos browser do laboratório usam o chat sintético embutido; depois de criar, grave o perfil no Recorder, na página do alvo."
+              : "Alvos de laboratório usam o chat sintético embutido; não há perfil a configurar."}
+          </p>
         ) : null}
         {!isLab && channel === "browser" ? (
           <p className="text-xs text-amber-300">O canal browser ainda não avalia alvos reais; use HTTP, MCP ou modelo.</p>
