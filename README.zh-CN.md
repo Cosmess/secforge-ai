@@ -1,4 +1,4 @@
-<!-- i18n-source: README.pt-BR.md sha256:3e54849268be694cb3254683ff7e14f6bb1cc01134c9823a343e69b841ce2d21 -->
+<!-- i18n-source: README.pt-BR.md sha256:664fd7e7cea36bab4f92b4010634cff7be266b5f7f1de2dcfa87a97bf31ded98 -->
 # SecForge AI
 
 [English](README.md) · [Português (Brasil)](README.pt-BR.md) · **简体中文** · [Русский](README.ru.md)
@@ -48,7 +48,7 @@ SECFORGE_IMAGE=ghcr.io/cosmess/secforge-ai:$VERSION docker compose up -d
 docker compose exec secforge secforge-ai token rotate    # 令牌只显示一次
 ```
 
-打开 `http://127.0.0.1:3000`，粘贴令牌，然后点击 **Sistema → Preparar avaliação do laboratório**（系统 → 准备实验室评估）。审阅计划、批准并跟踪执行。在 `vulnerable` 模式下，合成聊天会故意失败，发现项将出现在分诊中。
+打开 `http://127.0.0.1:3000`，粘贴令牌，然后点击 **系统 → 准备实验室评估**。审阅计划、批准并跟踪执行。在 `vulnerable` 模式下，合成聊天会故意失败，发现项将出现在分诊中。
 
 - 其他安装方式（本地构建的镜像、源代码）以及如何检查安装：[`docs/zh-CN/installation.md`](docs/zh-CN/installation.md)。
 - 从实验室到经授权的真实目标，分步说明：[`docs/zh-CN/usage.md`](docs/zh-CN/usage.md)。
@@ -94,10 +94,12 @@ flowchart LR
 
 `secforge-ai serve` 在单个进程中启动 REST API（`/v1`，OpenAPI 文档位于 `/v1/docs`）、Web 界面和评估队列，使用 WAL 模式的 SQLite。仅监听 `127.0.0.1`。
 
+界面提供葡萄牙语、英语、简体中文和俄语版本。语言跟随浏览器设置，也可以在顶部或登录页的选择器中切换（[ADR-0040](docs/adr/0040-interface-em-varios-idiomas.md)）。目前，CLI 和 API 的错误消息仍为葡萄牙语。
+
 **界面：**
 - 首次访问和诊断；
 - 项目和目标，带环境标识；
-- 目标登记，带引导式编辑器和 **Validar**（校验）按钮（[ADR-0030](docs/adr/0030-editor-guiado-e-configuracoes.md)）；
+- 目标登记，带引导式编辑器和 **验证**按钮（[ADR-0030](docs/adr/0030-editor-guiado-e-configuracoes.md)）；
 - 浏览器 **Recorder** 和配置文件版本（[ADR-0032](docs/adr/0032-browser-recorder.md)）；
 - 范围和授权；
 - 按哈希批准的计划；
@@ -227,7 +229,7 @@ Python（Pydantic、Typer、FastAPI、Uvicorn、SQLAlchemy、Alembic、cryptogra
 | [`docs/architecture.md`](docs/architecture.md) | 架构 |
 | [`docs/zh-CN/threat-model.md`](docs/zh-CN/threat-model.md) | 本工具自身的威胁模型 |
 | [`docs/security-review.md`](docs/security-review.md) | 隔离与出口的安全审查（M7） |
-| [`docs/adr/`](docs/adr/README.md) | 架构决策记录（ADR-0001 至 ADR-0039） |
+| [`docs/adr/`](docs/adr/README.md) | 架构决策记录（ADR-0001 至 ADR-0040） |
 | [`docs/releasing.md`](docs/releasing.md) | 发布流程 |
 | [`docs/progress.md`](docs/progress.md) | 真实状态、证据和恢复工作的起点 |
 | [`ROADMAP.md`](ROADMAP.md) 和 [`CHANGELOG.md`](CHANGELOG.md) | 待办事项和变更 |

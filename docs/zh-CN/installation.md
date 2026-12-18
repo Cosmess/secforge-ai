@@ -78,13 +78,13 @@ uv run secforge-ai serve --data-dir data --ui-dir web/dist   # 首次运行时�
 
 Promptfoo 是可选的，需单独安装固定版本：`npm install --prefix ~/.cache/secforge-promptfoo promptfoo@0.128.0` 以及 `SECFORGE_PROMPTFOO_BIN=~/.cache/secforge-promptfoo/node_modules/.bin/promptfoo`（[ADR-0018](../adr/0018-promptfoo-como-executor-isolado.md)）。
 
-可选的评判模型（ADR-0037）通过 `--judge-config ARQUIVO` 或 `SECFORGE_JUDGE_CONFIG` 启用（[示例](../../examples/judge/)）。在 Docker 中，将该文件挂载到容器内（例如 `./judge.yaml:/config/judge.yaml:ro`），并让该变量指向它。提供商的密钥放在“Segredos”（机密）界面中，绝不放在文件里。详情见 [`usage.md`](usage.md)。
+可选的评判模型（ADR-0037）通过 `--judge-config ARQUIVO` 或 `SECFORGE_JUDGE_CONFIG` 启用（[示例](../../examples/judge/)）。在 Docker 中，将该文件挂载到容器内（例如 `./judge.yaml:/config/judge.yaml:ro`），并让该变量指向它。提供商的密钥放在“密钥”界面中，绝不放在文件里。详情见 [`usage.md`](usage.md)。
 
 ## 首次访问
 
 1. 打开 `http://127.0.0.1:3000`（或 `SECFORGE_HOST_PORT` 中定义的端口）。
 2. 粘贴 `token rotate`（或首次运行时的 `serve`）显示的令牌。它只保存在浏览器标签页中（`sessionStorage`）。
-3. 在 **Sistema**（系统）中查看诊断信息，然后点击 **Preparar avaliação do laboratório**（准备实验室评估）。这会创建一个合成项目和合成目标，并进入计划页面。
+3. 在 **系统**中查看诊断信息，然后点击 **准备实验室评估**。这会创建一个合成项目和合成目标，并进入计划页面。
 4. 审阅计划、批准并跟踪执行。在 `vulnerable` 模式下，测试会故意失败并生成**候选**发现项（finding）。
 
 完整的分步说明（包括真实目标）见 [`usage.md`](usage.md)。
@@ -96,7 +96,7 @@ Promptfoo 是可选的，需单独安装固定版本：`npm install --prefix ~/.
 | 容器健康状态 | `docker compose ps` | `healthy` |
 | 诊断 | `docker compose exec secforge secforge-ai doctor` | 所有行均为 `[OK]` |
 | 通过 CLI 运行实验室 | `docker compose run --rm secforge lab run --channel browser --mode vulnerable` | 以 `4` 退出（存在 FAIL，符合预期） |
-| 安装实例选项 | **Configurações**（设置）界面或 `GET /v1/settings` | 已开放的环境、数据目录、沙箱、Chromium 的运行位置 |
+| 安装实例选项 | **设置**界面或 `GET /v1/settings` | 已开放的环境、数据目录、沙箱、Chromium 的运行位置 |
 
 ## 卸载
 

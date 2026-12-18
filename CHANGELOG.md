@@ -4,6 +4,12 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado (interface em vários idiomas)
+
+- A interface web está em português, inglês, chinês simplificado e russo, com seletor de idioma no topo e na tela de entrada. O idioma segue o do navegador e fica salvo no `localStorage` (ADR-0040).
+- Tradução sem biblioteca: catálogos tipados por área (`web/src/i18n/`), plurais por `Intl.PluralRules` e datas e números formatados pelo idioma ativo. Um teste confere que todo idioma tem as mesmas chaves e parâmetros do português.
+- As traduções em chinês e russo são assistidas por máquina e ainda não revisadas por falante nativo. Os guias traduzidos citam os rótulos como aparecem na interface do idioma.
+
 ### Segurança (auditoria de dezembro de 2026)
 
 Auditoria do código com a skill `security-audit` da Cloudflare: nove achados de severidade baixa, todos corrigidos com teste ([`docs/security-audit-2026-12.md`](docs/security-audit-2026-12.md)).
@@ -17,6 +23,7 @@ Auditoria do código com a skill `security-audit` da Cloudflare: nove achados de
 - Sessões do navegador são cifradas com um domínio de AAD próprio. Uma sessão gravada antes desta versão precisa de novo login manual.
 - O CI instala o Promptfoo por lockfile, sem scripts de instalação (`tools/promptfoo/`), e o pip-audit com hashes (`tools/pip-audit/`).
 - `docs/operations.md`: a verificação de proveniência exige o workflow de release e a tag, e a do SBOM aponta para o digest de cada arquitetura.
+
 ### Adicionado (documentação em vários idiomas)
 
 - README em inglês como página principal (`README.md`), com o original em `README.pt-BR.md` e traduções em chinês simplificado (`README.zh-CN.md`) e russo (`README.ru.md`), com seletor de idioma no topo (ADR-0039).
