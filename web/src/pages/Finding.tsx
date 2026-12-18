@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 
 import { api, call, fetchText, type Schemas } from "../api/client";
-import { FINDING_LABEL, FindingStateBadge, SeverityBadge } from "../components/labels";
+import { FindingStateBadge, SeverityBadge, findingLabel } from "../components/labels";
 import { PageTitle } from "../components/Layout";
 import { Button } from "../components/ui/button";
 import { Card, CardHeader } from "../components/ui/card";
@@ -135,7 +135,7 @@ function Triage({ finding }: { finding: Schemas["Finding"] }) {
                 </option>
                 {options.map((s) => (
                   <option key={s} value={s}>
-                    {FINDING_LABEL[s] ?? s}
+                    {findingLabel(s)}
                   </option>
                 ))}
               </Select>

@@ -2,6 +2,7 @@ import createClient, { type Middleware } from "openapi-fetch";
 
 import { clearToken, getToken } from "../lib/token";
 import type { components, paths } from "./schema";
+import { t } from "../i18n";
 
 export type Schemas = components["schemas"];
 
@@ -52,7 +53,7 @@ export function errorMessage(error: unknown): string {
     }
   }
   if (error instanceof Error) return error.message;
-  return "erro inesperado";
+  return t("common.unexpectedError");
 }
 
 /** Desembrulha `{ data, error }` do openapi-fetch, levantando `ApiError` em falha. */
