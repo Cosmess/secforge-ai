@@ -8,7 +8,7 @@ Plataforma open source de avaliação de segurança de aplicações de IA: um DA
 [![Release](https://img.shields.io/github/v/release/Cosmess/secforge-ai)](https://github.com/Cosmess/secforge-ai/releases)
 [![Licença: Apache-2.0](https://img.shields.io/badge/licen%C3%A7a-Apache--2.0-blue.svg)](LICENSE)
 
-> **Estado:** versão **0.1.0** publicada ([CHANGELOG](CHANGELOG.md)). Os marcos M0 a M5 estão concluídos: plataforma local com API e interface, laboratório sintético, alvos reais pelos canais HTTP, MCP e modelo, Browser Recorder e imagens assinadas para amd64 e arm64. O M7 está em andamento: o modo endurecido, com o navegador em sidecar, os alvos reais pelo navegador e o login manual com MFA já existem. Ainda falta a revisão de segurança (M7), e a assistência por IA, que é opcional (M6). O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
+> **Estado:** versão **0.1.0** publicada ([CHANGELOG](CHANGELOG.md)). Os marcos M0 a M5 estão concluídos: plataforma local com API e interface, laboratório sintético, alvos reais pelos canais HTTP, MCP e modelo, Browser Recorder e imagens assinadas para amd64 e arm64. O M7 está em andamento: o modo endurecido, com o navegador em sidecar, os alvos reais pelo navegador, o login manual com MFA, as métricas e a revisão de segurança do isolamento e do egress já existem. Falta a assistência por IA, que é opcional (M6). O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
 
 ## Para que serve
 
@@ -197,7 +197,7 @@ Python (Pydantic, Typer, FastAPI, Uvicorn, SQLAlchemy, Alembic, cryptography, h1
 | M4 | HTTP, MCP, modelos e matriz de capacidades | ✔ |
 | M5 | Recorder, UI completa, distribuição e release 0.1.0 | ✔ |
 | M6 | Assistência por IA (opcional) | — |
-| M7 | Hardening: browser em sidecar, login manual, revisão de segurança | em andamento (sidecar ✔, alvos reais pelo navegador ✔, login manual ✔) |
+| M7 | Hardening: browser em sidecar, login manual, métricas, revisão de segurança | concluído |
 
 Backlog em [`ROADMAP.md`](ROADMAP.md). SaaS, billing e versão enterprise estão fora do escopo.
 
@@ -216,6 +216,7 @@ Use **apenas** em sistemas que você possui ou para os quais tem autorização p
 | [`docs/SPEC.md`](docs/SPEC.md) | Especificação de produto e engenharia |
 | [`docs/architecture.md`](docs/architecture.md) | Arquitetura |
 | [`docs/threat-model.md`](docs/threat-model.md) | Modelo de ameaças da própria ferramenta |
+| [`docs/security-review.md`](docs/security-review.md) | Revisão de segurança do isolamento e do egress (M7) |
 | [`docs/adr/`](docs/adr/README.md) | Decisões de arquitetura (ADR-0001 a ADR-0032) |
 | [`docs/releasing.md`](docs/releasing.md) | Processo de release |
 | [`docs/progress.md`](docs/progress.md) | Estado real, evidências e ponto de retomada |

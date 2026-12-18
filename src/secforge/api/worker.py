@@ -159,7 +159,11 @@ class AssessmentWorker:
                 checkpoint=self._checkpoint(aid),
                 browser_profile=profile,
             )
-            return RunOutput(report=lab.report, evidence_text=lab.evidence_text)
+            return RunOutput(
+                report=lab.report,
+                evidence_text=lab.evidence_text,
+                blocked_egress=list(lab.blocked_egress),
+            )
         if assessment.approval_id is None:  # o repositório já impede; defesa em profundidade
             raise RuntimeError("avaliação de alvo real sem autorização")
         target = self.store.get_target(assessment.target_id)
@@ -212,7 +216,13 @@ class AssessmentWorker:
             base = self.evidence_dir / aid
             for ref in run.report.evidence:
                 write_evidence(base, ref.uri, run.evidence_text[ref.id])
-            final = self.store.save_report(aid, run.report, at=self._clock(), actor=self.owner)
+            final = self.store.save_report(
+                aid,
+                run.report,
+                at=self._clock(),
+                actor=self.owner,
+                blocked_egress=len(run.blocked_egress),
+            )
         except ProfileChangedError:
             final = self.store.transition_assessment(
                 aid,

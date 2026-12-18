@@ -278,13 +278,30 @@ class LoginSessions:
         live = self._live
         return None if live is None or self._expired(live) else live.target_id
 
+    def approval_of(self, sid: str) -> str:
+        """Autorização da sessão aberta, para a API reconferir a cada passo."""
+        live = self._live
+        if live is None or self._expired(live) or not secrets.compare_digest(live.id, sid):
+            raise LoginGoneError("sessão de login inexistente ou vencida")
+        return live.approval.id
+
     def start(
-        self, target_id: str, url: str, engine: PolicyEngine, approval: ScopeApproval
+        self,
+        target_id: str,
+        url: str,
+        engine: PolicyEngine,
+        approval: ScopeApproval,
+        current: Callable[[], ScopeApproval] | None = None,
     ) -> tuple[str, LoginFrame]:
-        return self._run(self._start(target_id, url, engine, approval))
+        return self._run(self._start(target_id, url, engine, approval, current))
 
     async def _start(
-        self, target_id: str, url: str, engine: PolicyEngine, approval: ScopeApproval
+        self,
+        target_id: str,
+        url: str,
+        engine: PolicyEngine,
+        approval: ScopeApproval,
+        current: Callable[[], ScopeApproval] | None,
     ) -> tuple[str, LoginFrame]:
         await self._reap()
         if self._live is not None:
@@ -298,7 +315,7 @@ class LoginSessions:
             id=secrets.token_urlsafe(18),
             target_id=target_id,
             approval=approval,
-            proxy=egress_proxy(engine, approval, runtime),
+            proxy=egress_proxy(engine, approval, runtime, current),
             started=now,
             last_used=now,
         )

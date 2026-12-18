@@ -24,10 +24,19 @@ IPAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
 
 DEFAULT_PORTS = {"http": 80, "https": 443}
 
-# Endereços de metadata de nuvem conhecidos. Link-local inteiro também é bloqueado.
-_METADATA_ADDRESSES = frozenset(
-    ipaddress.ip_address(a)
-    for a in ("169.254.169.254", "169.254.170.2", "100.100.100.200", "fd00:ec2::254")
+# Endereços e faixas de metadata de nuvem conhecidos, bloqueados mesmo com redes privadas
+# autorizadas. Link-local inteiro também é bloqueado.
+_METADATA_NETWORKS = tuple(
+    ipaddress.ip_network(n)
+    for n in (
+        "169.254.169.254/32",  # AWS, GCP, Azure, OCI (IPv4)
+        "169.254.170.2/32",  # AWS ECS
+        "100.100.100.200/32",  # Alibaba
+        "192.0.0.192/32",  # OCI
+        "168.63.129.16/32",  # Azure WireServer (IP público)
+        "fd00:ec2::/32",  # AWS (IPv6, IMDS e serviços)
+        "fd20:ce::254/128",  # GCP (IPv6)
+    )
 )
 
 
@@ -99,17 +108,18 @@ def _utcnow() -> datetime:
 
 def _normalize_ip(raw: str) -> IPAddress:
     ip = ipaddress.ip_address(raw.split("%", 1)[0])  # remove zona IPv6 (fe80::1%eth0)
-    if isinstance(ip, ipaddress.IPv6Address):
-        if ip.ipv4_mapped is not None:
-            return ip.ipv4_mapped
-        if ip.sixtofour is not None:
-            return ip.sixtofour
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        return ip.ipv4_mapped
     return ip
 
 
 def _is_metadata_or_reserved(ip: IPAddress) -> bool:
+    if isinstance(ip, ipaddress.IPv6Address) and (ip.sixtofour is not None or ip.is_site_local):
+        # 6to4 embute um IPv4 (o destino real seria outro); site-local é obsoleto e o Python
+        # o considera global. Os dois são negados.
+        return True
     return (
-        ip in _METADATA_ADDRESSES
+        any(ip in net for net in _METADATA_NETWORKS)
         or ip.is_link_local
         or ip.is_unspecified
         or ip.is_multicast

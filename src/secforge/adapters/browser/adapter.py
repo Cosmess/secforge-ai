@@ -22,6 +22,7 @@ import asyncio
 import contextlib
 import itertools
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, cast
@@ -88,6 +89,9 @@ CHROMIUM_ARGS = (
     "--disable-sync",
     "--no-first-run",
     "--no-default-browser-check",
+    # WebRTC por UDP não passa por proxy HTTP: sem isto, STUN/TURN sairiam direto para
+    # qualquer IP, fora da política (revisão de segurança do M7d).
+    "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
 )
 
 
@@ -123,16 +127,21 @@ async def launch_chromium(
 
 
 def egress_proxy(
-    engine: PolicyEngine, approval: ScopeApproval, runtime: BrowserRuntime
+    engine: PolicyEngine,
+    approval: ScopeApproval,
+    runtime: BrowserRuntime,
+    current: Callable[[], ScopeApproval] | None = None,
 ) -> EgressProxy:
     """Proxy da sessão: local em 127.0.0.1; no sidecar, no endereço interno e com credencial."""
     if not runtime.remote:
-        return EgressProxy(engine, approval)
+        return EgressProxy(engine, approval, current=current)
     try:
         host = runtime.proxy_host()
     except BrowserEndpointError as exc:  # o nome do sidecar some do DNS quando ele para
         raise BrowserSidecarError(SIDECAR_HINT.format(endpoint=runtime.endpoint)) from exc
-    return EgressProxy(engine, approval, host=host, credentials=random_credentials())
+    return EgressProxy(
+        engine, approval, host=host, credentials=random_credentials(), current=current
+    )
 
 
 async def start_browser(

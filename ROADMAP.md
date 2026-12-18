@@ -71,7 +71,7 @@ Prioridade inicial: **M0, M1 e M2** (CLI, chat local e relatório) antes da UI c
 - [x] Modo endurecido: browser em sidecar com egress proxy (ADR-0033)
 - [x] Alvos reais pelo canal browser e Recorder fora do laboratório, só no modo endurecido (ADR-0034)
 - [x] Navegador interativo com login e MFA manuais (ADR-0035)
-- [ ] Métricas e revisão de segurança dos controles de isolamento e egress
+- [x] Métricas e revisão de segurança dos controles de isolamento e egress (ADR-0036, [`docs/security-review.md`](docs/security-review.md))
 
 ## Fora do escopo
 

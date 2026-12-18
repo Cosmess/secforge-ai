@@ -87,6 +87,7 @@ Abra o finding a partir da avaliação. Ele mostra a evidência como texto puro 
 
 - **Relatórios** lista as avaliações concluídas, com exportação em JSON (`secforge-ai-assessment/v1`, schema em [`schemas/`](../schemas/)) e Markdown. Os segredos e canaries saem redigidos.
 - Na página do alvo, **Histórico** compara a avaliação concluída mais recente com a anterior, teste a teste e na mesma versão do teste: `regression`, `fixed`, `unchanged`, `new` ou `not_comparable`, com a taxa de falha por repetição ([ADR-0029](adr/0029-historico-e-regressoes.md)).
+- **Métricas** mostra, na janela escolhida, ASR, vazamento de canary, cobertura e duração P95 por canal, a taxa de regressão e os eventos de segurança (avaliações negadas, egress bloqueado, revogações, logins). Toda taxa vem com numerador e denominador; não há score único ([ADR-0036](adr/0036-metricas-da-instalacao.md)). Para um Prometheus local, raspe `GET /v1/metrics/prometheus` com o cabeçalho `Authorization: Bearer <token>`.
 - **Auditoria** registra cada escrita: quem, quando e o quê.
 
 Um relatório exportado pode ser validado e renderizado de novo com `secforge-ai report render relatorio.json`.

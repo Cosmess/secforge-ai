@@ -113,7 +113,7 @@ class PolicyHttpClient:
 
     def _check(self, method: str, url: str) -> tuple[str, ...]:
         decision = self._engine.check_url(url, self._approval)
-        self.log.events.append(
+        self.log.add(
             EgressEvent(
                 at=datetime.now(UTC),
                 method=method,

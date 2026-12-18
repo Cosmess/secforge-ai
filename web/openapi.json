@@ -363,7 +363,8 @@
           "browser_profile.approved",
           "login_session.started",
           "browser_session.stored",
-          "browser_session.deleted"
+          "browser_session.deleted",
+          "egress.blocked"
         ],
         "title": "AuditEventType",
         "type": "string"
@@ -1021,6 +1022,58 @@
         ],
         "title": "Channel",
         "type": "string"
+      },
+      "ChannelMetrics": {
+        "additionalProperties": false,
+        "properties": {
+          "asr": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "assessments": {
+            "title": "Assessments",
+            "type": "integer"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/Channel"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "data_leakage": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "duration_p95_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration P95 Seconds"
+          },
+          "inconclusive": {
+            "title": "Inconclusive",
+            "type": "integer"
+          },
+          "not_tested": {
+            "title": "Not Tested",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "channel",
+          "assessments",
+          "asr",
+          "data_leakage",
+          "coverage",
+          "inconclusive",
+          "not_tested",
+          "duration_p95_seconds"
+        ],
+        "title": "ChannelMetrics",
+        "type": "object"
       },
       "ConditionalCapability": {
         "additionalProperties": false,
@@ -2126,6 +2179,70 @@
         ],
         "title": "HumanReview",
         "type": "string"
+      },
+      "InstallationMetrics": {
+        "additionalProperties": false,
+        "properties": {
+          "assessments_by_state": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/AssessmentState"
+            },
+            "title": "Assessments By State",
+            "type": "object"
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelMetrics"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "regression": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "security_events": {
+            "$ref": "#/components/schemas/SecurityEvents"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "targets_with_regressions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Targets With Regressions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "generated_at",
+          "since",
+          "assessments_by_state",
+          "channels",
+          "regression",
+          "targets_with_regressions",
+          "security_events",
+          "limitations"
+        ],
+        "title": "InstallationMetrics",
+        "type": "object"
       },
       "InstallationSetting": {
         "additionalProperties": false,
@@ -3233,6 +3350,37 @@
         "title": "PutSecret",
         "type": "object"
       },
+      "Rate": {
+        "additionalProperties": false,
+        "properties": {
+          "denominator": {
+            "title": "Denominator",
+            "type": "integer"
+          },
+          "numerator": {
+            "title": "Numerator",
+            "type": "integer"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "numerator",
+          "denominator",
+          "value"
+        ],
+        "title": "Rate",
+        "type": "object"
+      },
       "RecorderCalibrate": {
         "additionalProperties": false,
         "properties": {
@@ -3670,6 +3818,50 @@
           "updated_at"
         ],
         "title": "SecretInfo",
+        "type": "object"
+      },
+      "SecurityEvents": {
+        "additionalProperties": false,
+        "properties": {
+          "approvals_revoked": {
+            "title": "Approvals Revoked",
+            "type": "integer"
+          },
+          "browser_sessions_deleted": {
+            "title": "Browser Sessions Deleted",
+            "type": "integer"
+          },
+          "browser_sessions_stored": {
+            "title": "Browser Sessions Stored",
+            "type": "integer"
+          },
+          "egress_blocked": {
+            "title": "Egress Blocked",
+            "type": "integer"
+          },
+          "egress_blocked_assessments": {
+            "title": "Egress Blocked Assessments",
+            "type": "integer"
+          },
+          "login_sessions": {
+            "title": "Login Sessions",
+            "type": "integer"
+          },
+          "scope_denied": {
+            "title": "Scope Denied",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scope_denied",
+          "egress_blocked",
+          "egress_blocked_assessments",
+          "login_sessions",
+          "browser_sessions_stored",
+          "browser_sessions_deleted",
+          "approvals_revoked"
+        ],
+        "title": "SecurityEvents",
         "type": "object"
       },
       "Severity": {
@@ -5526,6 +5718,95 @@
           }
         },
         "summary": "Login Frame"
+      }
+    },
+    "/v1/metrics": {
+      "get": {
+        "operationId": "metrics_v1_metrics_get",
+        "parameters": [
+          {
+            "description": "Janela em dias",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "description": "Janela em dias",
+              "maximum": 365,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstallationMetrics"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Metrics"
+      }
+    },
+    "/v1/metrics/prometheus": {
+      "get": {
+        "description": "Formato de texto do Prometheus; exige o mesmo token da API.",
+        "operationId": "metrics_prometheus_v1_metrics_prometheus_get",
+        "parameters": [
+          {
+            "description": "Janela em dias",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "description": "Janela em dias",
+              "maximum": 365,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Metrics Prometheus"
       }
     },
     "/v1/projects": {

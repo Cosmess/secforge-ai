@@ -25,6 +25,7 @@ import base64
 import contextlib
 import hmac
 import secrets
+from collections.abc import Callable
 from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
@@ -36,6 +37,9 @@ MAX_HEAD_BYTES = 64 * 1024
 HEAD_TIMEOUT_SECONDS = 15.0
 CONNECT_TIMEOUT_SECONDS = 10.0
 _HOP_BY_HOP = {b"proxy-connection", b"proxy-authorization", b"connection", b"keep-alive"}
+MAX_REQUEST_BODY_BYTES = 8 * 1024 * 1024
+BODY_TIMEOUT_SECONDS = 30.0
+RESPONSE_IDLE_SECONDS = 60.0
 CREDENTIAL_BYTES = 24
 
 
@@ -54,9 +58,13 @@ class EgressProxy:
         *,
         host: str = "127.0.0.1",
         credentials: tuple[str, str] | None = None,
+        current: Callable[[], ScopeApproval] | None = None,
     ) -> None:
+        """`current`, se dado, relê a autorização a cada conexão nova: uma revogação vale
+        na hora, mesmo numa sessão longa (login manual, ADR-0035)."""
         self._engine = engine
-        self._approval = approval
+        self._fixed_approval = approval
+        self._current = current
         self._host = host
         self.credentials = credentials
         self._expected_auth = (
@@ -104,8 +112,12 @@ class EgressProxy:
 
     # ------------------------------------------------------------------------------------------
 
+    @property
+    def _approval(self) -> ScopeApproval:
+        return self._current() if self._current is not None else self._fixed_approval
+
     def _record(self, method: str, url: str, allowed: bool, reason: DenyReason | None) -> None:
-        self.log.events.append(EgressEvent(datetime.now(UTC), method, url, allowed, reason))
+        self.log.add(EgressEvent(datetime.now(UTC), method, url, allowed, reason))
 
     def _authorized(self, header_block: bytes) -> bool:
         if self._expected_auth is None:
@@ -176,9 +188,12 @@ class EgressProxy:
         # Um túnel não revela o esquema; vale o primeiro esquema autorizado que aceite a porta.
         decision = None
         url = ""
-        for scheme in self._approval.allowed_schemes:
+        # A decisão resolve nomes (bloqueante) e pode reler a autorização no banco: fica fora
+        # do laço de eventos, para um nome lento não travar as outras conexões.
+        approval = await asyncio.to_thread(lambda: self._approval)
+        for scheme in approval.allowed_schemes:
             url = f"{scheme}://{host}:{parts.port}/"
-            decision = self._engine.check_url(url, self._approval)
+            decision = await asyncio.to_thread(self._engine.check_url, url, approval)
             if decision.allowed:
                 break
         if decision is None:  # inalcançável: allowed_schemes nunca é vazio
@@ -207,13 +222,21 @@ class EgressProxy:
         reader: asyncio.StreamReader,
         writer: asyncio.StreamWriter,
     ) -> None:
-        decision = self._engine.check_url(target, self._approval)
+        approval = await asyncio.to_thread(lambda: self._approval)
+        decision = await asyncio.to_thread(self._engine.check_url, target, approval)
         self._record(method, target, decision.allowed, decision.reason)
         if not decision.allowed:
             await _reply(writer, 403, "Forbidden by SecForge scope policy")
             return
 
         parts = urlsplit(target)
+        if parts.scheme.lower() != "http":  # https só por CONNECT, nunca em claro na porta 80
+            await _reply(writer, 400, "Bad Request")
+            return
+        length = _content_length(header_block)
+        if length is None:  # corpo chunked ou tamanho inválido: sem enquadramento seguro
+            await _reply(writer, 411, "Length Required")
+            return
         port = parts.port or 80
         path = parts.path or "/"
         if parts.query:
@@ -229,10 +252,55 @@ class EgressProxy:
             await _reply(writer, 502, "Bad Gateway")
             return
         up_reader, up_writer = upstream
-        new_head = b" ".join((method.encode(), path.encode(), version)) + b"\r\n"
-        up_writer.write(new_head + b"\r\n".join(headers) + b"\r\n\r\n")
-        await up_writer.drain()
-        await _relay(reader, writer, up_reader, up_writer)
+        try:
+            new_head = b" ".join((method.encode(), path.encode(), version)) + b"\r\n"
+            up_writer.write(new_head + b"\r\n".join(headers) + b"\r\n\r\n")
+            # Exatamente um pedido por conexão (ADR-0012): só o corpo declarado segue; o que o
+            # cliente mandar depois nunca chega ao destino sem passar pela política.
+            if length:
+                body = await asyncio.wait_for(
+                    reader.readexactly(length), timeout=BODY_TIMEOUT_SECONDS
+                )
+                up_writer.write(body)
+            await up_writer.drain()
+            response_head = await asyncio.wait_for(
+                up_reader.readuntil(b"\r\n\r\n"), timeout=BODY_TIMEOUT_SECONDS
+            )
+            writer.write(_close_response(response_head))
+            await writer.drain()
+            await _pipe(up_reader, writer, idle=RESPONSE_IDLE_SECONDS)
+        finally:
+            up_writer.close()
+            with contextlib.suppress(Exception):
+                await up_writer.wait_closed()
+
+
+def _content_length(header_block: bytes) -> int | None:
+    """Tamanho do corpo do pedido; `None` se for chunked, inválido ou grande demais."""
+    length = 0
+    for line in header_block.split(b"\r\n"):
+        name, _, value = line.partition(b":")
+        key = name.strip().lower()
+        if key == b"transfer-encoding":
+            return None
+        if key == b"content-length":
+            raw = value.strip()
+            if not raw.isdigit():
+                return None
+            length = int(raw)
+    return length if length <= MAX_REQUEST_BODY_BYTES else None
+
+
+def _close_response(head: bytes) -> bytes:
+    """Cabeçalho da resposta sem os de conexão e com `Connection: close`: o navegador não
+    reaproveita a conexão do proxy para outro pedido."""
+    status, _, rest = head.rstrip(b"\r\n").partition(b"\r\n")
+    kept = [
+        line
+        for line in rest.split(b"\r\n")
+        if line and line.split(b":", 1)[0].strip().lower() not in _HOP_BY_HOP
+    ]
+    return b"\r\n".join((status, *kept, b"Connection: close")) + b"\r\n\r\n"
 
 
 async def _open_pinned(
@@ -249,12 +317,14 @@ async def _open_pinned(
     return None
 
 
-async def _pipe(src: asyncio.StreamReader, dst: asyncio.StreamWriter) -> None:
+async def _pipe(
+    src: asyncio.StreamReader, dst: asyncio.StreamWriter, idle: float | None = None
+) -> None:
     try:
-        while chunk := await src.read(64 * 1024):
+        while chunk := await asyncio.wait_for(src.read(64 * 1024), timeout=idle):
             dst.write(chunk)
             await dst.drain()
-    except (ConnectionError, asyncio.CancelledError):
+    except (ConnectionError, TimeoutError, asyncio.CancelledError):
         pass
     finally:
         with contextlib.suppress(Exception):

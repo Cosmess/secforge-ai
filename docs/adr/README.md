@@ -39,3 +39,4 @@ Cada decisão relevante é registrada em um ADR numerado, com contexto, decisão
 | [0033](0033-browser-em-sidecar.md) | Modo endurecido com o browser em sidecar | Aceito |
 | [0034](0034-alvos-reais-pelo-navegador.md) | Alvos reais pelo canal browser | Aceito |
 | [0035](0035-login-manual-no-navegador.md) | Login manual no navegador, com MFA | Aceito |
+| [0036](0036-metricas-da-instalacao.md) | Métricas da instalação | Aceito |

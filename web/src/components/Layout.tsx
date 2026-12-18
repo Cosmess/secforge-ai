@@ -29,6 +29,9 @@ export function Layout({ children }: { children: ReactNode }) {
           <a href={href("capabilities")} className="text-zinc-300 hover:text-zinc-100">
             Capacidades
           </a>
+          <a href={href("metrics")} className="text-zinc-300 hover:text-zinc-100">
+            Métricas
+          </a>
           <a href={href("audit")} className="text-zinc-300 hover:text-zinc-100">
             Auditoria
           </a>

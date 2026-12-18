@@ -198,3 +198,25 @@ def test_cancelled_login_stores_nothing(
     assert api.delete(f"/v1/login-sessions/{started['session_id']}").status_code == 204
     assert api.get("/v1/targets/web/browser-session").json() is None
     assert api.post(f"/v1/login-sessions/{started['session_id']}/finish").status_code == 404
+
+
+def test_revoking_the_approval_ends_the_login(
+    api: TestClient,  # noqa: F811
+    chat: LabServer,  # noqa: F811
+    hardened: str,  # noqa: F811
+) -> None:
+    # Revisão do M7d (F5): a sessão de login seguia com a autorização revogada.
+    register(api, chat.port)
+    approval = authorize(api, chat.port)
+    started = api.post(
+        "/v1/targets/web/login-sessions",
+        json={"approval_id": approval, "url": f"http://{HOST}:{chat.port}/login"},
+    ).json()
+    sid = started["session_id"]
+    revoked = api.post(f"/v1/scope-approvals/{approval}/revoke", json={"reason": "fim do teste"})
+    assert revoked.status_code == 200, revoked.text
+    denied = act(api, sid, kind="press", key="Tab")
+    assert denied.status_code == 403
+    assert "revog" in denied.json()["detail"] or "approval_revoked" in denied.json()["detail"]
+    assert api.get(f"/v1/login-sessions/{sid}/frame").status_code == 404  # encerrada
+    assert api.get("/v1/targets/web/browser-session").json() is None

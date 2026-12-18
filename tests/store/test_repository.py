@@ -180,8 +180,10 @@ def test_save_report_round_trip(store: Store, vulnerable_report: AssessmentRepor
     _run(store, aid)
     with pytest.raises(ConflictError, match="outra avaliação"):
         store.save_report("lab-x", vulnerable_report, at=NOW, actor=ACTOR)
-    final = store.save_report(aid, vulnerable_report, at=NOW, actor=ACTOR)
+    final = store.save_report(aid, vulnerable_report, at=NOW, actor=ACTOR, blocked_egress=3)
     assert final.state.value == vulnerable_report.status.value
+    [blocked] = store.list_audit(kind=AuditEventType.EGRESS_BLOCKED)
+    assert (blocked.subject_id, blocked.data) == (aid, {"count": 3})
     assert store.get_report(aid) == vulnerable_report
     assert tuple(store.list_results(aid)) == tuple(
         sorted(vulnerable_report.results, key=lambda r: r.test_id)
