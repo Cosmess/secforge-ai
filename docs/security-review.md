@@ -71,3 +71,5 @@
 ## Recomendação
 
 Com as correções acima, os controles de isolamento e egress atendem ao que o modelo de ameaças promete (T-02, T-03 e T-12) no **modo endurecido**, que continua obrigatório para alvos reais pelo navegador. Antes de usar o SecForge contra alvos reais de terceiros em escala, uma auditoria externa independente continua recomendada.
+
+A auditoria do código inteiro com a skill `security-audit` da Cloudflare, feita depois desta revisão, está em [`security-audit-2026-12.md`](security-audit-2026-12.md).

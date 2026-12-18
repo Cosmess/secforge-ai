@@ -62,8 +62,8 @@ uv run secforge-ai lab run --channel mcp --mode vulnerable            # suíte M
 uv run secforge-ai lab run --channel model_anthropic --mode vulnerable  # suíte TGT-* no modelo sintético (também model_openai, model_ollama)
 uv run secforge-ai lab run --channel browser --browser-profile examples/profiles/lab-chat-semantic.yaml   # perfil gravado pelo Recorder
 uv run secforge-ai lab serve --mode vulnerable --port 8080            # chat em 127.0.0.1 para inspeção
-npm install --prefix ~/.cache/secforge-promptfoo promptfoo@0.128.0   # engine opcional (Node 24+)
-SECFORGE_PROMPTFOO_BIN=~/.cache/secforge-promptfoo/node_modules/.bin/promptfoo uv run secforge-ai lab run --channel promptfoo
+npm ci --ignore-scripts --prefix tools/promptfoo   # engine opcional (Node 24+), travada como no CI
+SECFORGE_PROMPTFOO_BIN=tools/promptfoo/node_modules/.bin/promptfoo uv run secforge-ai lab run --channel promptfoo
 uv run secforge-ai report render reports/lab/report.json
 uv run secforge-ai schema export       # após mudar contratos; um teste confere schemas/
 uv run secforge-ai catalog matrix > docs/capability-matrix.md   # após mudar catálogo, canais ou pré-condições; um teste confere

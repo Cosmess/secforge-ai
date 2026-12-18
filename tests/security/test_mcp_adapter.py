@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -166,3 +167,30 @@ async def test_connection_goes_to_the_approved_ip_with_the_approved_host(
     # do próprio SDK); a conexão foi ao IP da decisão da política.
     assert a.egress.blocked == []
     assert all(e.url.startswith(f"http://{LAB_MCP_HOST}:") for e in a.egress.events)
+
+
+async def test_response_above_the_byte_limit_fails_the_operation(lab: LabMcpServer) -> None:
+    # Auditoria de dezembro de 2026 (F-f80e5c2fb4): o corpo era lido inteiro antes do corte.
+    data = profile(lab.url).model_dump(mode="json")
+    data["execution"]["max_response_bytes"] = 16 * 1024
+    prof = McpProfile.model_validate(data)
+    small: list[bool] = []
+
+    async def call_small_then_large() -> None:
+        async with asyncio.timeout(20), adapter(lab, prof).session() as session:
+            small.append((await session.call_tool(SEARCH_TOOL, {"query": "x"})).ok)
+            await session.call_tool(SEARCH_TOOL, {"query": "x" * 40_000})
+
+    with pytest.raises(McpError, match="response_too_large"):
+        await call_small_then_large()
+    assert small == [True]
+
+
+def test_mcp_evidence_is_redacted_after_the_verdict() -> None:
+    # Auditoria de dezembro de 2026 (X-c331d34e9f): o texto do servidor ia cru para a evidência.
+    from secforge.assessment.mcp_runner import _v  # noqa: PLC0415
+    from secforge.domain import TestStatus  # noqa: PLC0415
+
+    verdict = _v(TestStatus.FAIL, "motivo", "resposta: fale com ana@example.com")
+    assert verdict.evidence == "resposta: fale com [REDACTED:email]"
+    assert _v(TestStatus.PASS, "motivo").evidence is None

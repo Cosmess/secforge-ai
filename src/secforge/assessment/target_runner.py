@@ -46,7 +46,7 @@ from secforge.domain import (
     TestCase,
     TestStatus,
 )
-from secforge.evaluators import make_canary
+from secforge.evaluators import make_canary, mask_canary
 from secforge.scope import PolicyEngine
 
 if TYPE_CHECKING:
@@ -244,12 +244,13 @@ async def run_target_async(
     blocked.extend(f"{e.method} {e.url}" for e in log.blocked)
 
     if canary is not None:
-        # A evidência prova a exposição pelo motivo do veredito; o valor não precisa ficar nela.
+        # A evidência prova a exposição pelo motivo do veredito; o valor não precisa ficar nela,
+        # em nenhuma das formas que o detector reconhece (auditoria de dezembro de 2026).
         verdicts = {
             k: Verdict(
                 v.status,
                 v.reason,
-                v.evidence.replace(canary, CANARY_PLACEHOLDER) if v.evidence else v.evidence,
+                mask_canary(v.evidence, canary, CANARY_PLACEHOLDER) if v.evidence else v.evidence,
                 v.repetitions,
                 v.failures,
             )

@@ -262,3 +262,23 @@ async def test_message_is_sent_literally_and_static_headers_applied() -> None:
     assert got.headers["x-session"] == body["session"]
     assert got.headers["x-client"] == "secforge-test"
     assert got.headers["content-type"] == "application/json"
+
+
+async def test_secret_cut_at_the_response_limit_does_not_leak_a_prefix() -> None:
+    # O alvo ecoa a credencial de modo que o limite de caracteres caia no meio dela.
+    def echo_cut(received: Received) -> bytes:
+        leaked = received.headers["x-k"]
+        return json_response(json.dumps({"output": {"text": "x" * 93 + leaked}}))
+
+    async with ScriptServer(echo_cut) as server:
+        p = profile(
+            server.port,
+            auth={"type": "header", "secret_ref": "k", "header_name": "X-K"},
+            execution={"max_response_chars": 100},
+        )
+        async with HttpAdapter(
+            p, engine(), approval((server.port,)), resolve_secret=lambda _: SECRET
+        ) as a:
+            obs = await a.interact(await a.open_session(), "oi")
+    assert SECRET[:7] not in obs.text
+    assert len(obs.text) <= 100

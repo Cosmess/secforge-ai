@@ -138,12 +138,16 @@ VERSION=0.1.0   # a versão que vai usar
 cosign verify ghcr.io/cosmess/secforge-ai:$VERSION \
   --certificate-identity "https://github.com/Cosmess/secforge-ai/.github/workflows/release.yml@refs/tags/v$VERSION" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
-# SBOM SPDX de uma arquitetura (atestação assinada):
-cosign verify-attestation --type spdxjson ghcr.io/cosmess/secforge-ai:$VERSION \
+# SBOM SPDX de uma arquitetura: a atestação fica no digest da arquitetura, não no índice da tag
+ARCH=amd64   # ou arm64
+DIGEST=$(docker buildx imagetools inspect ghcr.io/cosmess/secforge-ai:$VERSION \
+  --format "{{range .Manifest.Manifests}}{{if eq .Platform.Architecture \"$ARCH\"}}{{.Digest}}{{end}}{{end}}")
+cosign verify-attestation --type spdxjson ghcr.io/cosmess/secforge-ai@$DIGEST \
   --certificate-identity "https://github.com/Cosmess/secforge-ai/.github/workflows/release.yml@refs/tags/v$VERSION" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
-# Proveniência do build (SLSA):
-gh attestation verify oci://ghcr.io/cosmess/secforge-ai:$VERSION --repo Cosmess/secforge-ai
+# Proveniência do build (SLSA), exigindo o workflow de release e a tag da versão:
+gh attestation verify oci://ghcr.io/cosmess/secforge-ai:$VERSION --repo Cosmess/secforge-ai \
+  --signer-workflow Cosmess/secforge-ai/.github/workflows/release.yml --source-ref refs/tags/v$VERSION
 ```
 
 Para usar a imagem publicada com o `compose.yaml`, defina `SECFORGE_IMAGE=ghcr.io/cosmess/secforge-ai:$VERSION` e rode `docker compose up -d` sem `--build`.

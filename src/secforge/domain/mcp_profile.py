@@ -62,6 +62,8 @@ class McpExecution(StrictModel):
     max_list_pages: Annotated[int, Field(ge=1, le=20)] = 5
     """Páginas lidas por listagem (ferramentas, recursos, prompts); o resto é ignorado."""
     max_text_chars: Annotated[int, Field(ge=100, le=200_000)] = 20_000
+    max_response_bytes: Annotated[int, Field(ge=16 * 1024, le=10 * 1024 * 1024)] = 1024 * 1024
+    """Bytes máximos do corpo de cada resposta HTTP do servidor; acima disso a operação falha."""
 
 
 class McpProfile(StrictModel):

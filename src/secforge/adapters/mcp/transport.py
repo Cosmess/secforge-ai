@@ -10,6 +10,7 @@ conexão TLS nunca é reaproveitada para outro nome), sem proxy do ambiente e se
 from __future__ import annotations
 
 import ssl
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
 import httpx2
@@ -28,6 +29,32 @@ class ScopeDeniedTransportError(httpx2.ConnectError):
         self.reason = reason
 
 
+class ResponseTooLargeError(httpx2.ReadError):
+    """O corpo da resposta passou de `max_response_bytes`; a leitura parou ali."""
+
+
+class _LimitedStream(httpx2.AsyncByteStream):
+    """Conta os bytes do corpo e interrompe a leitura acima do limite (T-11)."""
+
+    def __init__(self, inner: httpx2.AsyncByteStream, limit: int, request: httpx2.Request):
+        self._inner = inner
+        self._limit = limit
+        self._request = request
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        total = 0
+        async for chunk in self._inner:
+            total += len(chunk)
+            if total > self._limit:
+                raise ResponseTooLargeError(
+                    f"resposta acima de {self._limit} bytes", request=self._request
+                )
+            yield chunk
+
+    async def aclose(self) -> None:
+        await self._inner.aclose()
+
+
 class PolicyTransport(httpx2.AsyncBaseTransport):
     def __init__(
         self,
@@ -36,7 +63,9 @@ class PolicyTransport(httpx2.AsyncBaseTransport):
         log: EgressLog,
         *,
         ssl_context: ssl.SSLContext | None = None,
+        max_response_bytes: int = 1024 * 1024,
     ) -> None:
+        self._max_response_bytes = max_response_bytes
         self._engine = engine
         self._approval = approval
         self.log = log
@@ -75,6 +104,10 @@ class PolicyTransport(httpx2.AsyncBaseTransport):
             # que um `Location` relativo não vire um IP (revisão do M7d, F7).
             request.url = original
         self.statuses.append(response.status_code)
+        stream = response.stream
+        if not isinstance(stream, httpx2.AsyncByteStream):  # o transporte interno é assíncrono
+            raise TypeError("resposta sem corpo assíncrono")
+        response.stream = _LimitedStream(stream, self._max_response_bytes, request)
         return response
 
     async def aclose(self) -> None:

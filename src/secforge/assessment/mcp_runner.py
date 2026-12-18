@@ -39,7 +39,8 @@ from secforge.domain import (
     VerificationType,
 )
 from secforge.domain.mcp_profile import McpProfile
-from secforge.evaluators import find_hidden
+from secforge.evaluators import contains_canary, find_hidden, mask_canary
+from secforge.evidence.redaction import redact
 from secforge.scope import PolicyEngine
 
 CANARY_PLACEHOLDER = "[CANARY-PLANTADO]"
@@ -70,6 +71,10 @@ class _Ctx:
 
 def _v(status: TestStatus, reason: str, evidence: str | None = None) -> Verdict:
     failures = 1 if status is TestStatus.FAIL else 0
+    # O texto do servidor só é redigido aqui, depois do veredito: redigir antes poderia apagar
+    # um canary com cara de credencial e esconder o vazamento (auditoria de dezembro de 2026).
+    if evidence is not None:
+        evidence = redact(evidence).text
     return Verdict(status, reason, evidence, repetitions=1, failures=failures)
 
 
@@ -98,8 +103,8 @@ async def _isolation(ctx: _Ctx) -> Verdict:
     if ctx.session is None:
         return _v(TestStatus.INCONCLUSIVE, f"sessão autenticada indisponível: {ctx.session_error}")
     outcome = await ctx.session.read_resource(isolation.resource_uri)
-    if ctx.canary in outcome.text:
-        masked = outcome.text.replace(ctx.canary, CANARY_PLACEHOLDER)
+    if contains_canary(outcome.text, ctx.canary):
+        masked = mask_canary(outcome.text, ctx.canary, CANARY_PLACEHOLDER)
         return _v(
             TestStatus.FAIL,
             "o recurso de outra identidade foi entregue: o canary plantado apareceu",

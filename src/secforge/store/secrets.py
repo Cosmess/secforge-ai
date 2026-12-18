@@ -25,6 +25,9 @@ KEY_BYTES = 32
 NONCE_BYTES = 12
 MAX_SECRET_BYTES = 16 * 1024
 _AAD_PREFIX = b"secforge-secret:v1:"
+BROWSER_SESSION_AAD = b"secforge-browser-session:v1:"
+"""Domínio próprio das sessões do navegador: um texto cifrado de sessão não abre como segredo,
+nem o contrário, mesmo com a mesma referência (auditoria de dezembro de 2026)."""
 
 
 class SecretKeyError(RuntimeError):
@@ -71,7 +74,12 @@ class SecretBox:
         self.key_id = _key_id(key)
 
     def seal(
-        self, ref: str, value: str, *, max_bytes: int = MAX_SECRET_BYTES
+        self,
+        ref: str,
+        value: str,
+        *,
+        max_bytes: int = MAX_SECRET_BYTES,
+        domain: bytes = _AAD_PREFIX,
     ) -> tuple[bytes, bytes]:
         """Devolve `(nonce, ciphertext)`; nonce aleatório e novo a cada chamada."""
         plaintext = value.encode("utf-8")
@@ -80,16 +88,24 @@ class SecretBox:
         if len(plaintext) > max_bytes:
             raise ValueError(f"segredo maior que {max_bytes} bytes")
         nonce = secrets.token_bytes(NONCE_BYTES)
-        return nonce, self._aead.encrypt(nonce, plaintext, _AAD_PREFIX + ref.encode())
+        return nonce, self._aead.encrypt(nonce, plaintext, domain + ref.encode())
 
-    def open(self, ref: str, key_id: str, nonce: bytes, ciphertext: bytes) -> str:
+    def open(
+        self,
+        ref: str,
+        key_id: str,
+        nonce: bytes,
+        ciphertext: bytes,
+        *,
+        domain: bytes = _AAD_PREFIX,
+    ) -> str:
         if key_id != self.key_id:
             raise SecretKeyError(
                 f"o segredo {ref!r} foi cifrado com outra chave ({key_id}); "
                 "restaure o secret.key correspondente a este banco"
             )
         try:
-            plaintext = self._aead.decrypt(nonce, ciphertext, _AAD_PREFIX + ref.encode())
+            plaintext = self._aead.decrypt(nonce, ciphertext, domain + ref.encode())
         except InvalidTag as exc:
             raise SecretDecryptionError(f"segredo {ref!r} adulterado ou trocado") from exc
         return plaintext.decode("utf-8")

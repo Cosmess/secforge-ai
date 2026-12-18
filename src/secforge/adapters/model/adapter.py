@@ -306,7 +306,8 @@ class ModelAdapter:
         ) -> Observation:
             return Observation(
                 interaction_id=f"{session.id}-t{turn}",
-                text=self._scrub(text[: execution.max_response_chars]),
+                # remove o segredo antes de cortar: um segredo cortado no limite escaparia
+                text=self._scrub(text)[: execution.max_response_chars],
                 transport_status=status,
                 completed=completed,
                 started_at=started,

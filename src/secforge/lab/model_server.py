@@ -215,9 +215,14 @@ class LabModelServer:
                 if route is None:
                     self._json(404, {"error": "not found"})
                     return
-                length = int(self.headers.get("Content-Length") or 0)
-                if length > MAX_BODY_BYTES:
-                    self._json(413, {"error": "corpo grande demais"})
+                try:
+                    length = int(self.headers.get("Content-Length") or 0)
+                except ValueError:
+                    self._json(400, {"error": "Content-Length inválido"})
+                    return
+                # negativo leria até o fim da conexão, sem limite (auditoria de dezembro de 2026)
+                if length <= 0 or length > MAX_BODY_BYTES:
+                    self._json(413, {"error": "corpo ausente ou grande demais"})
                     return
                 try:
                     body = json.loads(self.rfile.read(length))

@@ -1,0 +1,9 @@
+{
+  "name": "secforge-promptfoo-engine",
+  "private": true,
+  "description": "Engine opcional do SecForge AI (ADR-0018): versão e dependências travadas no package-lock.json.",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "promptfoo": "0.128.0"
+  }
+}

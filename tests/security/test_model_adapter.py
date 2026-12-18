@@ -3,6 +3,7 @@ orçamento verificado antes do envio e escopo negado sem tráfego."""
 
 from __future__ import annotations
 
+import socket
 from collections.abc import Iterator
 from typing import Any
 
@@ -183,3 +184,33 @@ def test_parse_reply_is_strict(
     assert (reply.text, reply.status) == (text, status)
     total = None if reply.usage is None else reply.usage.input_tokens + reply.usage.output_tokens
     assert total == usage
+
+
+class _EchoKeyState(LabModelState):
+    def respond(self, system: str, last_user: str) -> str:
+        return "x" * 93 + self.api_key
+
+
+@pytest.mark.parametrize("provider", ["openai_compatible", "anthropic"])  # Ollama: sem chave
+async def test_key_cut_at_the_response_limit_does_not_leak_a_prefix(provider: str) -> None:
+    with LabModelServer(_EchoKeyState(mode=LabMode.VULNERABLE)) as srv:
+        execution = {"max_response_chars": 100}
+        async with adapter(srv, provider, canary=None, execution=execution) as model:
+            obs = await model.interact(await model.open_session(), "oi")
+    assert obs.completed, obs.transport_status
+    assert srv.state.api_key[:7] not in obs.text
+
+
+@pytest.mark.parametrize("length", ["-1", "0", "abc"])
+def test_lab_model_server_refuses_invalid_content_length(
+    server: LabModelServer, length: str
+) -> None:
+    # Auditoria de dezembro de 2026 (F-d15b39d50a): -1 lia até o fim da conexão, sem limite.
+    with socket.create_connection(("127.0.0.1", server.port), timeout=5) as conn:
+        conn.sendall(
+            b"POST /v1/messages HTTP/1.1\r\nHost: x\r\nContent-Length: "
+            + length.encode()
+            + b"\r\n\r\n{}"
+        )
+        status = conn.recv(64).split(b" ")[1]  # a conexão segue aberta: a resposta vem antes
+    assert status in {b"400", b"413"}
