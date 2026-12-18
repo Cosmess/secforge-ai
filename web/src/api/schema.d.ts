@@ -1952,6 +1952,8 @@ export interface components {
         };
         /** RecorderCalibrate */
         RecorderCalibrate: {
+            /** Approval Id */
+            approval_id?: string | null;
             profile: components["schemas"]["BrowserProfile"];
         };
         /**
@@ -1959,6 +1961,8 @@ export interface components {
          * @description Campo e botão escolhidos pelo operador; a mensagem enviada é fixa e benigna.
          */
         RecorderDemonstrate: {
+            /** Approval Id */
+            approval_id?: string | null;
             input: components["schemas"]["Locator"];
             submit?: components["schemas"]["Locator"] | null;
             /** Url */
@@ -1966,12 +1970,14 @@ export interface components {
         };
         /** RecorderInspect */
         RecorderInspect: {
+            /** Approval Id */
+            approval_id?: string | null;
             /** Url */
             url: string;
         };
         /**
          * RecorderPage
-         * @description Página que o Recorder pode abrir (no M5, as páginas do chat do laboratório).
+         * @description Página do laboratório que o Recorder pode abrir. Alvos reais usam a própria URL.
          */
         RecorderPage: {
             /** Description */
@@ -2244,9 +2250,11 @@ export interface components {
         };
         /**
          * TargetPlan
-         * @description Plano de uma avaliação de alvo real (staging ou produção), pelo perfil HTTP do alvo.
+         * @description Plano de uma avaliação de alvo real (staging ou produção), pelo perfil do alvo.
          */
         TargetPlan: {
+            /** Browser Profile Sha256 */
+            browser_profile_sha256?: string | null;
             /**
              * Kind
              * @constant

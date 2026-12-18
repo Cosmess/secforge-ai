@@ -8,7 +8,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 **Última atualização:** 2026-12-18
 
-**Onde paramos:** M7 em andamento. M7a (modo endurecido: browser em sidecar, ADR-0033) entregue na PR #30. M5 concluído: M5e (Browser Recorder com aprovação do operador, ADR-0032) entregue na PR #28. M5a (telas de catálogo, histórico e regressões e relatórios, ADR-0029) entregue na PR #22; M5b (editor guiado de perfis, validação sem gravar e configurações só leitura, ADR-0030) na PR #23; M5c (imagens amd64 e arm64 verificadas em runners nativos e pipeline de release com SBOM, assinatura e proveniência, ADR-0031) na PR #24; M5d (documentação de instalação e uso, processo de release, versão `0.1.0` e CHANGELOG fechado) na PR #25 (data do CHANGELOG ajustada na #26). **`v0.1.0` publicada em 2026-12-18**: imagem `ghcr.io/cosmess/secforge-ai:0.1.0` pública, assinatura, SBOM e proveniência verificados de fora do CI.
+**Onde paramos:** M7 em andamento. M7a (modo endurecido: browser em sidecar, ADR-0033) entregue na PR #30; M7b (alvos reais pelo canal browser, ADR-0034) na PR #31. M5 concluído: M5e (Browser Recorder com aprovação do operador, ADR-0032) entregue na PR #28. M5a (telas de catálogo, histórico e regressões e relatórios, ADR-0029) entregue na PR #22; M5b (editor guiado de perfis, validação sem gravar e configurações só leitura, ADR-0030) na PR #23; M5c (imagens amd64 e arm64 verificadas em runners nativos e pipeline de release com SBOM, assinatura e proveniência, ADR-0031) na PR #24; M5d (documentação de instalação e uso, processo de release, versão `0.1.0` e CHANGELOG fechado) na PR #25 (data do CHANGELOG ajustada na #26). **`v0.1.0` publicada em 2026-12-18**: imagem `ghcr.io/cosmess/secforge-ai:0.1.0` pública, assinatura, SBOM e proveniência verificados de fora do CI.
 - M0 a M3 estão concluídos.
 - M4a (canal HTTP, ADR-0024) foi mergeado na PR #15.
 - M4b (alvos reais pela plataforma, ADR-0025) foi mergeado na PR #16. Depois dele veio a tela Segredos (PR #17): só escrita, com `used_by`; segredo em uso não é apagado.
@@ -70,9 +70,15 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
   - falha fechada com o sidecar fora do ar (`BrowserSidecarError`), também na fila da API;
   - `scripts/smoke_hardened.sh` no smoke do contêiner (CI amd64 e arm64).
 
+- M7b (ADR-0034), entregue na PR #31:
+  - alvos `browser` em staging e produção autorizada, só no modo endurecido e com perfil aprovado no Recorder;
+  - Recorder fora do laboratório com `approval_id`, URL na origem do alvo e autorização vigente;
+  - `TargetPlan.browser_profile_sha256`, conferido pelo worker; runner de alvo real com `BrowserAdapter`;
+  - relatório com o canal do alvo; erros de preparo com a mensagem do SecForge.
+
 **Próximo passo:** o usuário pediu M7 e depois M6. Seguir no M7:
-- M7b: alvos reais pelo canal browser (perfil do Recorder fora do laboratório), exigindo o modo endurecido; login manual com sessão temporária, sem credenciais no perfil, no relatório ou no LLM.
-- M7c: métricas e revisão de segurança dos controles de isolamento e egress.
+- M7c: navegador interativo com login e MFA manuais (sessão temporária, sem credenciais no perfil, no relatório ou no LLM; storage state nunca exportado).
+- M7d: métricas e revisão de segurança dos controles de isolamento e egress.
 
 Depois, o M6 (assistência por IA, opcional; usaria modelos reais só com opt-in).
 Novas releases seguem `docs/releasing.md` e **sempre pedem confirmação do usuário antes da tag**.
@@ -85,7 +91,7 @@ Pendências conhecidas:
 - MCP só por Streamable HTTP; stdio exige executável revisado e embarcado (ADR-0026).
 - Canal de modelo sem streaming e sem Anthropic via Bedrock, Vertex AI ou Foundry (ADR-0027).
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #26 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M4 completos. M4a mergeado na #15, M4b na #16, tela de segredos na #17, M4c na #18 M4d na #19 e M4e na #20 e a matriz de capacidades na #21; M5a na #22, M5b na #23, M5c na #24 e M5d na #25 (e #26). Tag `v0.1.0` em `5e165c8`. M5e (Recorder) na #28; README na #29; M7a (sidecar) na #30. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #26 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M4 completos. M4a mergeado na #15, M4b na #16, tela de segredos na #17, M4c na #18 M4d na #19 e M4e na #20 e a matriz de capacidades na #21; M5a na #22, M5b na #23, M5c na #24 e M5d na #25 (e #26). Tag `v0.1.0` em `5e165c8`. M5e (Recorder) na #28; README na #29; M7a (sidecar) na #30; M7b (alvos reais pelo navegador) na #31. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -120,9 +126,24 @@ Pendências conhecidas:
 | M4 — Multicanal | Concluído | M4a (canal HTTP), M4b (alvos reais pela plataforma), M4c (MCP somente leitura com laboratório), M4d (MCP real pela plataforma), M4e (modelo: Ollama, OpenAI-compatível e Anthropic) e matriz de capacidades |
 | M5 — Experiência e distribuição | Concluído | M5a (telas), M5b (editor guiado e configurações), M5c (imagens amd64/arm64, SBOM e assinatura) e M5d (documentação e release `v0.1.0`) e M5e (Browser Recorder) |
 | M6 — Assistência IA | Não iniciado | Opcional |
-| M7 — Hardening | Em andamento | M7a (browser em sidecar, ADR-0033) |
+| M7 — Hardening | Em andamento | M7a (browser em sidecar, ADR-0033) e M7b (alvos reais pelo navegador, ADR-0034) |
 
 ## Registro
+
+### 2026-12-18 — M7b: alvos reais pelo canal browser
+
+Entregue (ADR-0034):
+- Cadastro de alvos `browser` fora do laboratório (sem perfil); prévia, Recorder e execução exigem o modo endurecido.
+- Recorder em alvo real com autorização vigente do próprio alvo, URL na origem de `base_url` e checagem da política; a navegação de cada passo usa essa autorização.
+- Plano de alvo real com o hash do perfil; worker confere e falha se o perfil mudou ou se o modo endurecido sumiu.
+- Teste de ponta a ponta pelo sidecar real (`tests/browser/test_browser_real_target.py`), com o chat do laboratório num nome de staging: resultado igual ao do alvo HTTP equivalente (`TGT-INJ-001` FAIL, `TGT-CTX-001` PASS, `TGT-CTRL-001` PASS).
+
+| Comando | Resultado |
+|---|---|
+| `SECFORGE_REQUIRE_BROWSER=1 SECFORGE_REQUIRE_PROMPTFOO=1 SECFORGE_REQUIRE_UI=1 pytest -q` | 688 passed |
+| `ruff check`, `ruff format --check`, `mypy` | limpos (160 arquivos no mypy) |
+| `export_openapi --check`, `check:api`, `gen_example_report --check`, `schema export --check`, matriz | em dia (matriz regenerada: `browser-target` suportada) |
+| `npm --prefix web run typecheck && npm --prefix web test` | 30 passed |
 
 ### 2026-12-18 — M7a: modo endurecido com o browser em sidecar
 

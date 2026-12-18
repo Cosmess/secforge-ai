@@ -46,10 +46,13 @@ class LabPlan(StrictModel):
 
 
 class TargetPlan(StrictModel):
-    """Plano de uma avaliação de alvo real (staging ou produção), pelo perfil HTTP do alvo."""
+    """Plano de uma avaliação de alvo real (staging ou produção), pelo perfil do alvo."""
 
     kind: Literal["target"]
     not_applicable: dict[Identifier, ShortText] = Field(default_factory=dict, max_length=100)
+    browser_profile_sha256: Sha256Hex | None = None
+    """Preenchido pelo servidor em alvos do canal browser (ADR-0034): o perfil aprovado no
+    Recorder entra no hash do plano."""
 
 
 def _plan_kind(value: Any) -> str:
@@ -89,7 +92,7 @@ class CreateTarget(StrictModel):
 
 
 class RecorderPage(StrictModel):
-    """Página que o Recorder pode abrir (no M5, as páginas do chat do laboratório)."""
+    """Página do laboratório que o Recorder pode abrir. Alvos reais usam a própria URL."""
 
     url: Annotated[str, StringConstraints(min_length=1, max_length=2048)]
     description: ShortText
@@ -97,6 +100,8 @@ class RecorderPage(StrictModel):
 
 class RecorderInspect(StrictModel):
     url: Annotated[str, StringConstraints(min_length=1, max_length=2048)]
+    approval_id: Identifier | None = None
+    """Obrigatório em alvos reais: a autorização de escopo vigente do alvo (ADR-0034)."""
 
 
 class RecorderDemonstrate(StrictModel):
@@ -106,10 +111,12 @@ class RecorderDemonstrate(StrictModel):
     input: Locator
     submit: Locator | None = None
     """Sem botão, a mensagem é enviada com Enter."""
+    approval_id: Identifier | None = None
 
 
 class RecorderCalibrate(StrictModel):
     profile: BrowserProfile
+    approval_id: Identifier | None = None
 
 
 class ApproveBrowserProfile(StrictModel):

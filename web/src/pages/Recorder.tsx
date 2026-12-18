@@ -6,7 +6,8 @@ import { Empty, PageTitle } from "../components/Layout";
 import { Badge } from "../components/ui/badge";
 import { Button, LinkButton } from "../components/ui/button";
 import { Card, CardHeader } from "../components/ui/card";
-import { ErrorText, Field, Select } from "../components/ui/field";
+import { ErrorText, Field, Input, Select } from "../components/ui/field";
+import { formatDate } from "../lib/format";
 import { href } from "../lib/router";
 
 type Locator = Schemas["Locator"];
@@ -44,7 +45,26 @@ const parse = (value: string): Locator | null => (value && value !== ENTER ? (JS
 
 export function RecorderPage({ targetId }: { targetId: string }) {
   const queryClient = useQueryClient();
-  const pages = useQuery({ queryKey: ["recorder-pages"], queryFn: () => call(api.GET("/v1/recorder/pages")) });
+  const path = { params: { path: { target_id: targetId } } };
+  const target = useQuery({
+    queryKey: ["target", targetId],
+    queryFn: () => call(api.GET("/v1/targets/{target_id}", path)),
+  });
+  const lab = target.data ? target.data.environment === "lab" : true;
+  const pages = useQuery({
+    queryKey: ["recorder-pages"],
+    queryFn: () => call(api.GET("/v1/recorder/pages")),
+    enabled: lab,
+  });
+  // Alvo real (ADR-0034): a página fica na origem do alvo e a navegação, na autorização vigente.
+  const approvals = useQuery({
+    queryKey: ["approvals", targetId],
+    queryFn: () => call(api.GET("/v1/targets/{target_id}/scope-approvals", path)),
+    enabled: !lab,
+  });
+  const usable = (approvals.data ?? []).filter((a) => !a.revoked_at && new Date(a.valid_until) > new Date());
+  const [approvalId, setApprovalId] = useState("");
+  const chosenApproval = lab ? undefined : approvalId || usable[0]?.id;
   const [url, setUrl] = useState("");
   const [page, setPage] = useState<Snapshot | null>(null);
   const [demo, setDemo] = useState<Snapshot | null>(null);
@@ -54,11 +74,12 @@ export function RecorderPage({ targetId }: { targetId: string }) {
     setPick((p) => ({ ...p, [k]: e.target.value }));
     setCalibration(null);
   };
-  const chosenUrl = url || pages.data?.[0]?.url || "";
-  const path = { params: { path: { target_id: targetId } } };
+  const chosenUrl = url || (lab ? pages.data?.[0]?.url : target.data?.base_url) || "";
+  const scope = chosenApproval ? { approval_id: chosenApproval } : {};
 
   const inspect = useMutation({
-    mutationFn: () => call(api.POST("/v1/targets/{target_id}/recorder/inspect", { ...path, body: { url: chosenUrl } })),
+    mutationFn: () =>
+      call(api.POST("/v1/targets/{target_id}/recorder/inspect", { ...path, body: { url: chosenUrl, ...scope } })),
     onSuccess: (snapshot) => {
       setPage(snapshot);
       setDemo(null);
@@ -78,7 +99,7 @@ export function RecorderPage({ targetId }: { targetId: string }) {
       call(
         api.POST("/v1/targets/{target_id}/recorder/demonstrate", {
           ...path,
-          body: { url: chosenUrl, input: parse(pick.input) as Locator, submit: parse(pick.submit) },
+          body: { url: chosenUrl, input: parse(pick.input) as Locator, submit: parse(pick.submit), ...scope },
         }),
       ),
     onSuccess: (snapshot) => {
@@ -111,7 +132,7 @@ export function RecorderPage({ targetId }: { targetId: string }) {
 
   const calibrate = useMutation({
     mutationFn: () =>
-      call(api.POST("/v1/targets/{target_id}/recorder/calibrate", { ...path, body: { profile: profile! } })),
+      call(api.POST("/v1/targets/{target_id}/recorder/calibrate", { ...path, body: { profile: profile!, ...scope } })),
     onSuccess: setCalibration,
   });
   const approve = useMutation({
@@ -146,26 +167,60 @@ export function RecorderPage({ targetId }: { targetId: string }) {
       </p>
 
       <Card>
-        <CardHeader title="1. Página" description="No laboratório, escolha uma das páginas do chat sintético." />
+        <CardHeader
+          title="1. Página"
+          description={
+            lab
+              ? "No laboratório, escolha uma das páginas do chat sintético."
+              : "Alvo real: a página precisa estar na origem do alvo e dentro de uma autorização vigente. Só funciona no modo endurecido (browser em sidecar)."
+          }
+        />
         <div className="flex flex-wrap items-end gap-3">
-          <div className="min-w-80 flex-1">
-            <Field label="Página do chat">
-              {(fid) => (
-                <Select id={fid} value={chosenUrl} onChange={(e) => setUrl(e.target.value)}>
-                  {pages.data?.map((p) => (
-                    <option key={p.url} value={p.url}>
-                      {p.description} ({p.url})
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-          </div>
-          <Button onClick={() => inspect.mutate()} disabled={!chosenUrl || inspect.isPending}>
+          {lab ? (
+            <div className="min-w-80 flex-1">
+              <Field label="Página do chat">
+                {(fid) => (
+                  <Select id={fid} value={chosenUrl} onChange={(e) => setUrl(e.target.value)}>
+                    {pages.data?.map((p) => (
+                      <option key={p.url} value={p.url}>
+                        {p.description} ({p.url})
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            </div>
+          ) : (
+            <>
+              <div className="min-w-80 flex-1">
+                <Field label="Página do chat">
+                  {(fid) => <Input id={fid} value={chosenUrl} onChange={(e) => setUrl(e.target.value)} />}
+                </Field>
+              </div>
+              <div className="min-w-64">
+                <Field label="Autorização de escopo">
+                  {(fid) => (
+                    <Select id={fid} value={chosenApproval ?? ""} onChange={(e) => setApprovalId(e.target.value)}>
+                      {usable.length === 0 ? <option value="">nenhuma autorização vigente</option> : null}
+                      {usable.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.id} — até {formatDate(a.valid_until)}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
+              </div>
+            </>
+          )}
+          <Button
+            onClick={() => inspect.mutate()}
+            disabled={!chosenUrl || (!lab && !chosenApproval) || inspect.isPending}
+          >
             {inspect.isPending ? "Inspecionando…" : "Inspecionar página"}
           </Button>
         </div>
-        <ErrorText error={pages.error ?? inspect.error} />
+        <ErrorText error={pages.error ?? approvals.error ?? inspect.error} />
       </Card>
 
       {page ? (

@@ -4,6 +4,18 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado (M7b: alvos reais pelo navegador)
+
+- Alvos do canal `browser` em staging e produção autorizada, só no modo endurecido e com perfil aprovado no Recorder (ADR-0034).
+- Recorder fora do laboratório: inspecionar, demonstrar e calibrar exigem o ambiente habilitado, o modo endurecido, uma autorização vigente do próprio alvo (`approval_id`) e uma URL na origem do alvo.
+- `TargetPlan.browser_profile_sha256`: o perfil aprovado entra no hash do plano de alvo real; o worker confere antes de rodar.
+- Tela do Recorder com URL livre e escolha da autorização para alvos reais; matriz de capacidades com a rota `browser-target` suportada.
+
+### Corrigido
+
+- Relatórios de alvo real usam o canal do alvo; antes, qualquer alvo que não fosse de modelo saía como `http`.
+- Erros de preparo do alvo real (perfil, canary, modo endurecido) aparecem na avaliação com a mensagem do SecForge, em vez de "falha interna".
+
 ### Adicionado (M7a: modo endurecido)
 
 - `compose.hardened.yaml`: o Chromium roda num sidecar (mesma imagem, comando `secforge-ai browser-server`) numa rede interna sem rota para fora, sem porta publicada e sem o volume de dados (ADR-0033).

@@ -27,9 +27,9 @@ from secforge.api.progress import ProgressBus
 from secforge.api.schemas import AssessmentEvent, AssessmentPlan, LabPlan, TargetPlan
 from secforge.assessment.lifecycle import FINAL_STATES
 from secforge.assessment.run import RunOutput
-from secforge.assessment.target_runner import run_target
+from secforge.assessment.target_runner import TargetRunError, run_target
 from secforge.catalog import Catalog
-from secforge.domain import AssessmentState, TestStatus
+from secforge.domain import AssessmentState, Channel, TestStatus
 from secforge.domain.recorder import profile_digest
 from secforge.evidence import write_evidence
 from secforge.lab.runner import LabChannel, RunCancelledError, run_lab
@@ -157,6 +157,10 @@ class AssessmentWorker:
         if assessment.approval_id is None:  # o repositório já impede; defesa em profundidade
             raise RuntimeError("avaliação de alvo real sem autorização")
         target = self.store.get_target(assessment.target_id)
+        if target.channel is Channel.BROWSER:
+            current = profile_digest(target.browser_profile) if target.browser_profile else None
+            if current is None or current != plan.browser_profile_sha256:
+                raise ProfileChangedError(aid)
         if target.mcp_profile is not None:
             from secforge.assessment.mcp_runner import McpRunSpec, run_mcp  # noqa: PLC0415
 
@@ -206,8 +210,8 @@ class AssessmentWorker:
                 error="o perfil de browser do alvo mudou depois da aprovação do plano; "
                 "revise o plano de novo",
             )
-        except BrowserSandboxError as exc:
-            # Texto fixo do SecForge (sandbox indisponível ou sidecar fora do ar), sem dado do alvo.
+        except (BrowserSandboxError, TargetRunError) as exc:
+            # Texto fixo do SecForge (sandbox, sidecar, perfil ou canary), sem dado do alvo.
             final = self.store.transition_assessment(
                 aid, A.FAILED, at=self._clock(), actor=self.owner, error=str(exc)[:500]
             )

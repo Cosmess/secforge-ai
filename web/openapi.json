@@ -3040,6 +3040,20 @@
       "RecorderCalibrate": {
         "additionalProperties": false,
         "properties": {
+          "approval_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Id"
+          },
           "profile": {
             "$ref": "#/components/schemas/BrowserProfile"
           }
@@ -3054,6 +3068,20 @@
         "additionalProperties": false,
         "description": "Campo e botão escolhidos pelo operador; a mensagem enviada é fixa e benigna.",
         "properties": {
+          "approval_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Id"
+          },
           "input": {
             "$ref": "#/components/schemas/Locator"
           },
@@ -3084,6 +3112,20 @@
       "RecorderInspect": {
         "additionalProperties": false,
         "properties": {
+          "approval_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Id"
+          },
           "url": {
             "maxLength": 2048,
             "minLength": 1,
@@ -3099,7 +3141,7 @@
       },
       "RecorderPage": {
         "additionalProperties": false,
-        "description": "Página que o Recorder pode abrir (no M5, as páginas do chat do laboratório).",
+        "description": "Página do laboratório que o Recorder pode abrir. Alvos reais usam a própria URL.",
         "properties": {
           "description": {
             "maxLength": 500,
@@ -3853,8 +3895,20 @@
       },
       "TargetPlan": {
         "additionalProperties": false,
-        "description": "Plano de uma avaliação de alvo real (staging ou produção), pelo perfil HTTP do alvo.",
+        "description": "Plano de uma avaliação de alvo real (staging ou produção), pelo perfil do alvo.",
         "properties": {
+          "browser_profile_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Browser Profile Sha256"
+          },
           "kind": {
             "const": "target",
             "title": "Kind",
