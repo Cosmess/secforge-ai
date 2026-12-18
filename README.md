@@ -9,7 +9,7 @@ Plataforma open source de avaliação de segurança de aplicações de IA: um DA
 
 > ## Estado do projeto: fase inicial
 >
-> Implementado: **M0** (contratos, policy engine, laboratório, CLI, relatórios), **M1** (adaptador de browser com egress proxy e Chromium com sandbox em container) e **M2** (verificadores determinísticos, OWASP LLM 2025 e 2026, cobertura, triagem e Promptfoo opcional), **M3** (plataforma local: API, UI, SQLite e imagem Docker) e, do **M4**, o canal HTTP, a avaliação de alvos reais de staging ou produção pela API de chat, com opt-in da instalação, o adaptador MCP somente leitura, com laboratório e servidores reais pela plataforma, o adaptador de modelo (Ollama, OpenAI-compatível e Anthropic) e a matriz de capacidades. Do **M5**, já existem as telas de catálogo, histórico e regressões e relatórios, o editor guiado de perfis com validação sem gravar e as configurações. O pipeline de imagens multiarquitetura (amd64 e arm64), assinadas e com SBOM, está pronto; a primeira publicação acontece com a primeira release. Ainda faltam a release, o Browser Recorder e o modo endurecido. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
+> Implementado: **M0** (contratos, policy engine, laboratório, CLI, relatórios), **M1** (adaptador de browser com egress proxy e Chromium com sandbox em container) e **M2** (verificadores determinísticos, OWASP LLM 2025 e 2026, cobertura, triagem e Promptfoo opcional), **M3** (plataforma local: API, UI, SQLite e imagem Docker) e, do **M4**, o canal HTTP, a avaliação de alvos reais de staging ou produção pela API de chat, com opt-in da instalação, o adaptador MCP somente leitura, com laboratório e servidores reais pela plataforma, o adaptador de modelo (Ollama, OpenAI-compatível e Anthropic) e a matriz de capacidades. Do **M5**, já existem as telas de catálogo, histórico e regressões e relatórios, o editor guiado de perfis com validação sem gravar e as configurações. A primeira versão é a **0.1.0** ([`CHANGELOG.md`](CHANGELOG.md)), com imagens multiarquitetura (amd64 e arm64) assinadas e com SBOM, publicadas no GHCR pela tag da release. Ainda faltam o Browser Recorder e o modo endurecido. O estado real, com evidências, está em [`docs/progress.md`](docs/progress.md).
 
 ## Para que serve
 
@@ -45,6 +45,13 @@ flowchart LR
 ```
 
 Detalhes em [`docs/architecture.md`](docs/architecture.md).
+
+## Instalação e uso
+
+- [`docs/installation.md`](docs/installation.md): imagem publicada (com verificação da assinatura), imagem local ou código-fonte, e o primeiro acesso.
+- [`docs/usage.md`](docs/usage.md): do laboratório a um alvo real autorizado, triagem, relatórios, regressões e automação.
+
+As seções abaixo resumem os mesmos fluxos e listam os comandos.
 
 ## O que já funciona
 
@@ -260,7 +267,7 @@ Códigos de saída, para uso em CI: `0` sucesso, `1` verificação falhou, `2` u
 
 ## Início rápido com Docker
 
-Uma imagem traz API, interface, fila, SQLite e Chromium com sandbox, para `linux/amd64` e `linux/arm64`. As duas arquiteturas são verificadas em runners nativos a cada PR. As releases publicam a imagem em `ghcr.io/cosmess/secforge-ai`, assinada com cosign, com SBOM SPDX e proveniência SLSA; veja como verificar em [`docs/operations.md`](docs/operations.md#imagem-publicada-ghcr) ([ADR-0031](docs/adr/0031-imagens-multiarquitetura-sbom-e-assinatura.md)). Para construir localmente:
+Uma imagem traz API, interface, fila, SQLite e Chromium com sandbox, para `linux/amd64` e `linux/arm64`. As duas arquiteturas são verificadas em runners nativos a cada PR. As releases publicam a imagem em `ghcr.io/cosmess/secforge-ai`, assinada com cosign, com SBOM SPDX e proveniência SLSA; veja como verificar em [`docs/operations.md`](docs/operations.md#imagem-publicada-ghcr) ([ADR-0031](docs/adr/0031-imagens-multiarquitetura-sbom-e-assinatura.md)). Para usar a imagem publicada, siga [`docs/installation.md`](docs/installation.md#1-imagem-publicada-ghcr). Para construir localmente:
 
 ```bash
 git clone https://github.com/Cosmess/secforge-ai.git && cd secforge-ai
@@ -361,7 +368,10 @@ Use **apenas** em sistemas que você possui ou para os quais tem autorização p
 | [`docs/architecture.md`](docs/architecture.md) | Arquitetura |
 | [`docs/threat-model.md`](docs/threat-model.md) | Modelo de ameaças da própria ferramenta |
 | [`docs/adr/`](docs/adr/README.md) | Decisões de arquitetura |
+| [`docs/installation.md`](docs/installation.md) | Instalação: imagem publicada, imagem local ou código-fonte |
+| [`docs/usage.md`](docs/usage.md) | Guia de uso, do laboratório a alvos reais |
 | [`docs/operations.md`](docs/operations.md) | Operação: subir, token, backup, restauração e atualização |
+| [`docs/releasing.md`](docs/releasing.md) | Processo de release |
 | [`docs/progress.md`](docs/progress.md) | Estado real e ponto de retomada |
 | [`ROADMAP.md`](ROADMAP.md) | Backlog por milestone |
 | [`CHANGELOG.md`](CHANGELOG.md) | Mudanças |
