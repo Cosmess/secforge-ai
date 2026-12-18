@@ -12,7 +12,7 @@ import os
 import re
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 import yaml
@@ -21,7 +21,13 @@ from pydantic import ValidationError
 from secforge.catalog import load_catalog
 from secforge.cli.common import ExitCode, fail
 from secforge.domain import AssessmentReport, EvidenceKind
-from secforge.domain.judge import CalibrationReport, JudgeAgreement, JudgeConfig, JudgeReview
+from secforge.domain.judge import (
+    CalibrationReport,
+    JudgeAgreement,
+    JudgeConfig,
+    JudgeReview,
+    ReportDraft,
+)
 from secforge.evidence import UnsafePathError
 from secforge.evidence.storage import contained_path
 
@@ -77,6 +83,23 @@ def _announce(config: JudgeConfig) -> None:
     )
 
 
+async def _trace(config: JudgeConfig, job: str, records: list[Any], started: datetime) -> None:
+    """Envia o trace ao Langfuse, se configurado (ADR-0038). Falha vira aviso."""
+    if config.langfuse is None or not records:
+        return
+    from secforge.assessment.drafting import DRAFT_PROMPT_VERSION  # noqa: PLC0415
+    from secforge.assessment.judge import JUDGE_PROMPT_VERSION  # noqa: PLC0415
+    from secforge.observability.langfuse import LangfuseExporter  # noqa: PLC0415
+
+    exporter = LangfuseExporter(config.langfuse, resolve_secret=env_secret, now=_now())
+    version = DRAFT_PROMPT_VERSION if job == "report.draft" else JUDGE_PROMPT_VERSION
+    warning = await exporter.export(
+        job, records, prompt_version=version, started_at=started, finished_at=_now()
+    )
+    if warning is not None:
+        typer.echo(f"aviso: {warning}", err=True)
+
+
 def _unavailable(exc: Exception) -> typer.Exit:
     return fail(f"juiz indisponível: {exc}", ExitCode.CHECKS_FAILED)
 
@@ -101,8 +124,12 @@ def judge_calibrate(
     _announce(config)
 
     async def run() -> CalibrationReport:
-        async with Judge(config, resolve_secret=env_secret) as judge:
-            return await calibrate(judge, dataset, sha, _now)
+        judge, started = Judge(config, resolve_secret=env_secret), _now()
+        try:
+            async with judge:
+                return await calibrate(judge, dataset, sha, _now)
+        finally:
+            await _trace(config, "judge.calibration", judge.calls, started)
 
     try:
         report = asyncio.run(run())
@@ -174,10 +201,14 @@ def judge_review(
     _announce(config)
 
     async def run() -> JudgeReview:
-        async with Judge(config, resolve_secret=env_secret) as judge:
-            return await review_report(
-                judge, report, load_catalog(), load_evidence, calibration, _now
-            )
+        judge, started = Judge(config, resolve_secret=env_secret), _now()
+        try:
+            async with judge:
+                return await review_report(
+                    judge, report, load_catalog(), load_evidence, calibration, _now
+                )
+        finally:
+            await _trace(config, "judge.review", judge.calls, started)
 
     try:
         review = asyncio.run(run())
@@ -196,3 +227,71 @@ def judge_review(
         f"{sum(op.needs_human_review for op in review.opinions)} para revisão humana. "
         f"Gravada em {output}"
     )
+
+
+@judge_app.command("draft")
+def judge_draft(
+    report_path: Annotated[Path, typer.Argument(help="Relatório secforge-ai-assessment/v1.")],
+    config_path: ConfigOption,
+    review_path: Annotated[
+        Path | None,
+        typer.Option("--review", help="Opinião do juiz (JSON), para citar as contagens."),
+    ] = None,
+    output: Annotated[
+        Path, typer.Option("--output", "-o", help="Arquivo do rascunho (JSON).")
+    ] = Path("report-draft.json"),
+) -> None:
+    """Rascunho de resumo executivo a partir só dos dados estruturados (ADR-0038).
+
+    Não exige calibração e não muda o relatório: o rascunho vai para um arquivo à parte.
+    """
+    from secforge.adapters.base import ScopeDeniedError  # noqa: PLC0415
+    from secforge.adapters.model.adapter import ModelAdapterError  # noqa: PLC0415
+    from secforge.assessment.drafting import Drafter, DraftError  # noqa: PLC0415
+
+    config = load_config(config_path)
+    try:
+        report = AssessmentReport.model_validate_json(_read(report_path, "relatório"))
+        review = (
+            None
+            if review_path is None
+            else JudgeReview.model_validate_json(_read(review_path, "opinião"))
+        )
+    except ValidationError as exc:
+        raise fail(f"entrada inválida:\n{exc}", ExitCode.INVALID_INPUT) from exc
+    if review is not None and review.assessment_id != report.assessment_id:
+        raise fail("a opinião é de outra avaliação", ExitCode.INVALID_INPUT)
+    profile = config.model
+    typer.echo(
+        f"Rascunho: {profile.provider} / {profile.model} em {config.host}. Só dados estruturados "
+        "do relatório (contagens, findings, lacunas e limitações) serão enviados.",
+        err=True,
+    )
+
+    async def run() -> ReportDraft:
+        drafter, started = Drafter(config, resolve_secret=env_secret), _now()
+        try:
+            async with drafter:
+                return await drafter.draft(report, review, _now)
+        finally:
+            await _trace(config, "report.draft", drafter.calls, started)
+
+    try:
+        draft = asyncio.run(run())
+    except (ScopeDeniedError, ModelAdapterError, DraftError) as exc:
+        raise _unavailable(exc) from exc
+    output.write_text(draft.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    typer.echo("RASCUNHO GERADO POR IA. Revise antes de usar.\n")
+    typer.echo(draft.summary)
+    for title, items in (("Riscos", draft.risks), ("Próximos passos", draft.next_steps)):
+        if items:
+            typer.echo(f"\n{title}:")
+            for item in items:
+                typer.echo(f"- {item}")
+    if draft.unverified_numbers:
+        typer.echo(
+            "\naviso: números que não estão nos dados enviados: "
+            + ", ".join(draft.unverified_numbers),
+            err=True,
+        )
+    typer.echo(f"\nGravado em {output}")

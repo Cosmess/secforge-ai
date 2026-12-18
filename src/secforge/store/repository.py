@@ -1234,3 +1234,19 @@ class Store:
             self._get(s, AssessmentRow, assessment_id, "avaliação")
             row = s.scalars(query).first()
             return None if row is None else JudgeReview.model_validate(row.data)
+
+    def record_report_draft(
+        self, assessment_id: str, *, model: str, unverified_numbers: int, at: datetime, actor: str
+    ) -> None:
+        """Audita um rascunho assistido (ADR-0038). O texto do rascunho não é guardado."""
+        with self._session() as s:
+            self._get(s, AssessmentRow, assessment_id, "avaliação")
+            self._audit(
+                s,
+                AuditEventType.REPORT_DRAFTED,
+                at=at,
+                actor=actor,
+                subject_id=assessment_id,
+                model=model,
+                unverified_numbers=unverified_numbers,
+            )

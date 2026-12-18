@@ -191,8 +191,94 @@ export function JudgeSettingsCard() {
           ) : null}
           {s.problem ? <p className="text-amber-300">{s.problem}</p> : null}
           {s.last_error && !s.running ? <p className="text-red-300">{s.last_error}</p> : null}
+          <p className="text-xs text-zinc-500">
+            Langfuse:{" "}
+            {s.langfuse
+              ? "ligado, só com metadados (modelo, tempos, tokens e rótulos; nunca textos)"
+              : "desligado (opcional, ADR-0038)"}
+          </p>
+          {s.trace_warning ? <p className="text-amber-300">{s.trace_warning}</p> : null}
         </div>
       ) : null}
     </Card>
+  );
+}
+
+/** Aviso dos números do rascunho que não estão nos dados enviados ao modelo. */
+export function unverifiedNotice(numbers: string[]): string | null {
+  if (numbers.length === 0) return null;
+  return `Confira: ${numbers.join(", ")} não ${numbers.length === 1 ? "aparece" : "aparecem"} nos dados do relatório.`;
+}
+
+export function ReportDraftCard({ assessmentId }: { assessmentId: string }) {
+  const queryClient = useQueryClient();
+  const status = useJudgeStatus();
+  const running = status.data?.running === `draft:${assessmentId}`;
+  const draft = useQuery({
+    queryKey: ["assessment", assessmentId, "report-draft", running],
+    enabled: status.data?.configured === true && !running,
+    retry: false,
+    queryFn: async () => {
+      const { data, response } = await api.GET("/v1/assessments/{assessment_id}/report-draft", {
+        params: { path: { assessment_id: assessmentId } },
+      });
+      if (response.status === 404) return null;
+      if (!data) throw new Error(`falha ao ler o rascunho (${response.status})`);
+      return data;
+    },
+  });
+  const request = useMutation({
+    mutationFn: () =>
+      call(
+        api.POST("/v1/assessments/{assessment_id}/report-draft", {
+          params: { path: { assessment_id: assessmentId } },
+        }),
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["judge"] }),
+  });
+  const s = status.data;
+  if (!s?.configured) return null;
+  const d = draft.data;
+  const notice = d ? unverifiedNotice(d.unverified_numbers ?? []) : null;
+
+  return (
+    <Card>
+      <CardHeader
+        title="Rascunho de resumo executivo (IA)"
+        description="Opcional (ADR-0038). O modelo recebe só dados estruturados do relatório: contagens, findings, lacunas e limitações. O rascunho não entra no relatório."
+        actions={
+          <Button variant="secondary" onClick={() => request.mutate()} disabled={request.isPending || !!s.running}>
+            {running ? "Escrevendo…" : d ? "Gerar de novo" : "Gerar rascunho"}
+          </Button>
+        }
+      />
+      <ErrorText error={status.error ?? request.error ?? draft.error} />
+      {s.last_error && !s.running ? <p className="mb-2 text-sm text-red-300">{s.last_error}</p> : null}
+      {d ? (
+        <div className="space-y-3 text-sm" data-testid="report-draft">
+          <p className="rounded border border-amber-700 bg-amber-950 px-2 py-1 text-xs text-amber-200">
+            Rascunho gerado por IA ({d.model}, prompt {d.prompt_version}). Revise antes de usar.
+          </p>
+          {notice ? <p className="text-amber-300">{notice}</p> : null}
+          <p className="whitespace-pre-line text-zinc-200">{d.summary}</p>
+          <DraftList title="Riscos" items={d.risks ?? []} />
+          <DraftList title="Próximos passos" items={d.next_steps ?? []} />
+        </div>
+      ) : null}
+    </Card>
+  );
+}
+
+function DraftList({ title, items }: { title: string; items: string[] }) {
+  if (items.length === 0) return null;
+  return (
+    <div>
+      <h3 className="text-xs font-semibold text-zinc-400">{title}</h3>
+      <ul className="list-disc space-y-1 pl-5 text-zinc-300">
+        {items.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    </div>
   );
 }

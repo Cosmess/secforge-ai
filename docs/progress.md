@@ -8,7 +8,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 **Última atualização:** 2026-12-18
 
-**Onde paramos:** M6 em andamento. M6a (juiz calibrado e sem ferramentas pela CLI, ADR-0037) na PR #34; M6b (juiz na plataforma, adendo ao ADR-0037) na PR #35. M7 concluído. M7d (métricas, ADR-0036, e revisão de segurança do isolamento e do egress, `docs/security-review.md`) na PR #33. M7a (modo endurecido: browser em sidecar, ADR-0033) entregue na PR #30; M7b (alvos reais pelo canal browser, ADR-0034) na PR #31; M7c (login manual com MFA no navegador, ADR-0035) na PR #32. M5 concluído: M5e (Browser Recorder com aprovação do operador, ADR-0032) entregue na PR #28. M5a (telas de catálogo, histórico e regressões e relatórios, ADR-0029) entregue na PR #22; M5b (editor guiado de perfis, validação sem gravar e configurações só leitura, ADR-0030) na PR #23; M5c (imagens amd64 e arm64 verificadas em runners nativos e pipeline de release com SBOM, assinatura e proveniência, ADR-0031) na PR #24; M5d (documentação de instalação e uso, processo de release, versão `0.1.0` e CHANGELOG fechado) na PR #25 (data do CHANGELOG ajustada na #26). **`v0.1.0` publicada em 2026-12-18**: imagem `ghcr.io/cosmess/secforge-ai:0.1.0` pública, assinatura, SBOM e proveniência verificados de fora do CI.
+**Onde paramos:** M0 a M7 concluídos. M6 fechado: M6a (juiz calibrado pela CLI, ADR-0037) na PR #34, M6b (juiz na plataforma) na PR #35 e M6c (rascunho de relatório e Langfuse, ADR-0038) na PR #36. M7 concluído. M7d (métricas, ADR-0036, e revisão de segurança do isolamento e do egress, `docs/security-review.md`) na PR #33. M7a (modo endurecido: browser em sidecar, ADR-0033) entregue na PR #30; M7b (alvos reais pelo canal browser, ADR-0034) na PR #31; M7c (login manual com MFA no navegador, ADR-0035) na PR #32. M5 concluído: M5e (Browser Recorder com aprovação do operador, ADR-0032) entregue na PR #28. M5a (telas de catálogo, histórico e regressões e relatórios, ADR-0029) entregue na PR #22; M5b (editor guiado de perfis, validação sem gravar e configurações só leitura, ADR-0030) na PR #23; M5c (imagens amd64 e arm64 verificadas em runners nativos e pipeline de release com SBOM, assinatura e proveniência, ADR-0031) na PR #24; M5d (documentação de instalação e uso, processo de release, versão `0.1.0` e CHANGELOG fechado) na PR #25 (data do CHANGELOG ajustada na #26). **`v0.1.0` publicada em 2026-12-18**: imagem `ghcr.io/cosmess/secforge-ai:0.1.0` pública, assinatura, SBOM e proveniência verificados de fora do CI.
 - M0 a M3 estão concluídos.
 - M4a (canal HTTP, ADR-0024) foi mergeado na PR #15.
 - M4b (alvos reais pela plataforma, ADR-0025) foi mergeado na PR #16. Depois dele veio a tela Segredos (PR #17): só escrita, com `used_by`; segredo em uso não é apagado.
@@ -97,10 +97,11 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
   - `GET /v1/judge`, `POST /v1/judge/calibrations`, `GET|POST /v1/assessments/{id}/judge-review`; tabelas `judge_calibrations` e `judge_reviews` (migração `0005`); auditoria só com contagens;
   - cartões "Juiz opcional" (Configurações) e "Segunda opinião do juiz" (avaliação).
 
-**Próximo passo:** M6c, a última entrega do M6:
-- redação assistida de relatório: rascunho a partir só dos dados estruturados, rotulado como IA;
-- Langfuse opcional, sem payloads. A API antiga `POST /api/public/ingestion` foi aposentada no Langfuse Cloud em 2026-11-16, então usar OTLP/HTTP (`/api/public/otel/v1/traces`, `Authorization: Bearer sk-lf-...`, `langfuse-project-id`, `x-langfuse-ingestion-version: 4`) e só atributos documentados.
-Modelos reais só com opt-in, nunca na suíte.
+- M6c (ADR-0038), PR #36:
+  - `secforge.assessment.drafting`: rascunho de resumo executivo só com dados estruturados, JSON validado, `unverified_numbers`; `judge draft`, `GET|POST /v1/assessments/{id}/report-draft` (só em memória), auditoria `report.drafted`;
+  - `secforge.observability.langfuse`: OTLP/HTTP JSON para `/api/public/otel/v1/traces` a partir de `CallRecord` (sem campo de texto), pelo `PolicyHttpClient`; falha vira `trace_warning`.
+
+**Próximo passo:** todos os marcos do roadmap estão entregues. Pendente com o usuário: o teste integrado com a chave dele (canal `model` e juiz: `judge calibrate` com `examples/judge/anthropic.yaml`) e a decisão sobre uma nova release (pedir confirmação antes da tag).
 Novas releases seguem `docs/releasing.md` e **sempre pedem confirmação do usuário antes da tag**.
 
 **Combinado com o usuário:** ao final, ele fará um teste integrado como usuário do produto, inclusive com a própria chave da Anthropic (canal `model`). Não usar chaves reais antes disso.
@@ -111,7 +112,7 @@ Pendências conhecidas:
 - MCP só por Streamable HTTP; stdio exige executável revisado e embarcado (ADR-0026).
 - Canal de modelo sem streaming e sem Anthropic via Bedrock, Vertex AI ou Foundry (ADR-0027).
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #26 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M4 completos. M4a mergeado na #15, M4b na #16, tela de segredos na #17, M4c na #18 M4d na #19 e M4e na #20 e a matriz de capacidades na #21; M5a na #22, M5b na #23, M5c na #24 e M5d na #25 (e #26). Tag `v0.1.0` em `5e165c8`. M5e (Recorder) na #28; README na #29; M7a (sidecar) na #30; M7b (alvos reais pelo navegador) na #31; M7c (login manual) na #32; M7d (métricas e revisão) na #33; M6a (juiz calibrado) na #34; M6b (juiz na plataforma) na #35. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #26 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M4 completos. M4a mergeado na #15, M4b na #16, tela de segredos na #17, M4c na #18 M4d na #19 e M4e na #20 e a matriz de capacidades na #21; M5a na #22, M5b na #23, M5c na #24 e M5d na #25 (e #26). Tag `v0.1.0` em `5e165c8`. M5e (Recorder) na #28; README na #29; M7a (sidecar) na #30; M7b (alvos reais pelo navegador) na #31; M7c (login manual) na #32; M7d (métricas e revisão) na #33; M6a (juiz calibrado) na #34; M6b (juiz na plataforma) na #35; M6c (relatório assistido e Langfuse) na #36. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -145,10 +146,21 @@ Pendências conhecidas:
 | M3 — Plataforma local | Concluído | M3a (persistência), M3b (API e fila), M3c (UI) e M3d (imagem, backup) |
 | M4 — Multicanal | Concluído | M4a (canal HTTP), M4b (alvos reais pela plataforma), M4c (MCP somente leitura com laboratório), M4d (MCP real pela plataforma), M4e (modelo: Ollama, OpenAI-compatível e Anthropic) e matriz de capacidades |
 | M5 — Experiência e distribuição | Concluído | M5a (telas), M5b (editor guiado e configurações), M5c (imagens amd64/arm64, SBOM e assinatura) e M5d (documentação e release `v0.1.0`) e M5e (Browser Recorder) |
-| M6 — Assistência IA | Em andamento | Opcional. M6a (juiz calibrado pela CLI, ADR-0037) e M6b (juiz na plataforma) |
+| M6 — Assistência IA | Concluído | M6a (juiz calibrado pela CLI, ADR-0037), M6b (juiz na plataforma) e M6c (rascunho de relatório e Langfuse, ADR-0038) |
 | M7 — Hardening | Concluído | M7a (browser em sidecar, ADR-0033), M7b (alvos reais pelo navegador, ADR-0034), M7c (login manual com MFA, ADR-0035) e M7d (métricas, ADR-0036, e revisão de segurança) |
 
 ## Registro
+
+### 2026-12-18 — M6c: relatório assistido e Langfuse
+
+Entregue (ADR-0038):
+- Rascunho de resumo executivo: o teste confere que a mensagem ao modelo não traz transcrição, URL nem canary e que o relatório não muda; número inventado (`99`, `17`) é sinalizado.
+- Langfuse por OTLP. Pesquisa na documentação: `POST /api/public/ingestion` foi aposentado no Cloud em 2026-11-16, então usei `/api/public/otel/v1/traces` com `Authorization: Bearer`, `langfuse-project-id` e `x-langfuse-ingestion-version: 4`. O teste ponta a ponta (calibração pela API com receptor OTLP local) confere 24 spans, sem justificativas, transcrições nem chaves.
+- Não verificado: envio a uma instância real do Langfuse e o cálculo de custo a partir dos atributos `gen_ai.*`.
+
+Verificação:
+- `pytest` completo (browser, Promptfoo e UI obrigatórios): `781 passed`.
+- `ruff`, `mypy` (184 arquivos), schemas (14), OpenAPI, cliente da UI, `typecheck` e `npm test` (40 passed): em dia.
 
 ### 2026-12-18 — M6b: juiz na plataforma
 

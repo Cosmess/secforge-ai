@@ -1,0 +1,112 @@
+{
+  "$id": "https://github.com/Cosmess/secforge-ai/schemas/report-draft.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Rascunho de resumo executivo escrito por modelo (ADR-0038). Não faz parte do relatório\ncanônico: é texto não confiável para o operador revisar, editar ou descartar.",
+  "properties": {
+    "assessment_id": {
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "title": "Assessment Id",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "input_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Input Sha256",
+      "type": "string"
+    },
+    "limitations": {
+      "items": {
+        "maxLength": 500,
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Limitations",
+      "type": "array"
+    },
+    "model": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Model",
+      "type": "string"
+    },
+    "next_steps": {
+      "default": [],
+      "items": {
+        "maxLength": 300,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 6,
+      "title": "Next Steps",
+      "type": "array"
+    },
+    "prompt_version": {
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "title": "Prompt Version",
+      "type": "string"
+    },
+    "provider": {
+      "enum": [
+        "openai_compatible",
+        "ollama",
+        "anthropic"
+      ],
+      "title": "Provider",
+      "type": "string"
+    },
+    "risks": {
+      "default": [],
+      "items": {
+        "maxLength": 300,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 6,
+      "title": "Risks",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "secforge-ai-report-draft/v1",
+      "default": "secforge-ai-report-draft/v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "summary": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Summary",
+      "type": "string"
+    },
+    "unverified_numbers": {
+      "default": [],
+      "items": {
+        "maxLength": 32,
+        "type": "string"
+      },
+      "title": "Unverified Numbers",
+      "type": "array"
+    }
+  },
+  "required": [
+    "assessment_id",
+    "created_at",
+    "provider",
+    "model",
+    "prompt_version",
+    "input_sha256",
+    "summary",
+    "limitations"
+  ],
+  "title": "ReportDraft",
+  "type": "object"
+}

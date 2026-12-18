@@ -156,6 +156,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/assessments/{assessment_id}/report-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Report Draft
+         * @description Último rascunho assistido (ADR-0038), só em memória: some ao reiniciar.
+         */
+        get: operations["get_report_draft_v1_assessments__assessment_id__report_draft_get"];
+        put?: never;
+        /**
+         * Request Report Draft
+         * @description Pede um rascunho de resumo executivo. Envia ao provedor só dados estruturados.
+         */
+        post: operations["request_report_draft_v1_assessments__assessment_id__report_draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/assessments/{assessment_id}/report.md": {
         parameters: {
             query?: never;
@@ -1017,7 +1041,7 @@ export interface components {
          * @description Eventos estruturados de auditoria (SPEC §14.2). Nunca carregam prompts ou respostas.
          * @enum {string}
          */
-        AuditEventType: "project.created" | "target.created" | "scope.approved" | "scope.revoked" | "scope.denied" | "assessment.planned" | "assessment.state_changed" | "job.started" | "job.cancelled" | "evaluation.completed" | "finding.reviewed" | "secret.stored" | "secret.deleted" | "policy.violation" | "api_token.issued" | "browser_profile.approved" | "login_session.started" | "browser_session.stored" | "browser_session.deleted" | "egress.blocked" | "judge.calibrated" | "judge.reviewed";
+        AuditEventType: "project.created" | "target.created" | "scope.approved" | "scope.revoked" | "scope.denied" | "assessment.planned" | "assessment.state_changed" | "job.started" | "job.cancelled" | "evaluation.completed" | "finding.reviewed" | "secret.stored" | "secret.deleted" | "policy.violation" | "api_token.issued" | "browser_profile.approved" | "login_session.started" | "browser_session.stored" | "browser_session.deleted" | "egress.blocked" | "judge.calibrated" | "judge.reviewed" | "report.drafted";
         /** BrowserAuthentication */
         BrowserAuthentication: {
             /**
@@ -1980,6 +2004,11 @@ export interface components {
             configured: boolean;
             /** Host */
             host?: string | null;
+            /**
+             * Langfuse
+             * @default false
+             */
+            langfuse?: boolean;
             /** Last Error */
             last_error?: string | null;
             /** Model */
@@ -1992,6 +2021,8 @@ export interface components {
             provider?: string | null;
             /** Running */
             running?: string | null;
+            /** Trace Warning */
+            trace_warning?: string | null;
         };
         /**
          * JudgeThresholds
@@ -2530,6 +2561,56 @@ export interface components {
             framework: string;
             /** Version */
             version: string;
+        };
+        /**
+         * ReportDraft
+         * @description Rascunho de resumo executivo escrito por modelo (ADR-0038). Não faz parte do relatório
+         *     canônico: é texto não confiável para o operador revisar, editar ou descartar.
+         */
+        ReportDraft: {
+            /** Assessment Id */
+            assessment_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Input Sha256 */
+            input_sha256: string;
+            /** Limitations */
+            limitations: string[];
+            /** Model */
+            model: string;
+            /**
+             * Next Steps
+             * @default []
+             */
+            next_steps?: string[];
+            /** Prompt Version */
+            prompt_version: string;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "openai_compatible" | "ollama" | "anthropic";
+            /**
+             * Risks
+             * @default []
+             */
+            risks?: string[];
+            /**
+             * Schema Version
+             * @default secforge-ai-report-draft/v1
+             * @constant
+             */
+            schema_version?: "secforge-ai-report-draft/v1";
+            /** Summary */
+            summary: string;
+            /**
+             * Unverified Numbers
+             * @default []
+             */
+            unverified_numbers?: string[];
         };
         /** ReportTarget */
         ReportTarget: {
@@ -3259,6 +3340,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssessmentReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_report_draft_v1_assessments__assessment_id__report_draft_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assessment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_report_draft_v1_assessments__assessment_id__report_draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assessment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeStatus"];
                 };
             };
             /** @description Validation Error */

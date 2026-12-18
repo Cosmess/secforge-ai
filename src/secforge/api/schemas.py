@@ -356,5 +356,8 @@ class JudgeStatus(StrictModel):
     problem: str | None = None
     """Por que o juiz não pode revisar agora; `None` quando a calibração vale."""
     running: str | None = None
-    """`calibration` ou `review:<id da avaliação>` enquanto trabalha."""
+    """`calibration`, `review:<id da avaliação>` ou `draft:<id da avaliação>` enquanto trabalha."""
     last_error: str | None = None
+    trace_warning: str | None = None
+    """Falha na última exportação para o Langfuse, se configurado; o trabalho não falha."""
+    langfuse: bool = False

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Schemas } from "../api/client";
-import { judgeSummary } from "../components/Judge";
+import { judgeSummary, unverifiedNotice } from "../components/Judge";
 
 function opinion(agreement: string, review: boolean): Schemas["JudgeOpinion"] {
   return {
@@ -23,5 +23,13 @@ describe("judgeSummary", () => {
 
   it("sem opiniões, diz por quê", () => {
     expect(judgeSummary([])).toBe("nenhum resultado com evidência para opinar");
+  });
+});
+
+describe("unverifiedNotice", () => {
+  it("só avisa quando há número fora dos dados", () => {
+    expect(unverifiedNotice([])).toBeNull();
+    expect(unverifiedNotice(["17"])).toBe("Confira: 17 não aparece nos dados do relatório.");
+    expect(unverifiedNotice(["17", "40"])).toBe("Confira: 17, 40 não aparecem nos dados do relatório.");
   });
 });

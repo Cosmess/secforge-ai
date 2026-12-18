@@ -190,23 +190,37 @@ def agreement(status: TestStatus, label: JudgeLabel) -> JudgeAgreement:
 # -- juiz ----------------------------------------------------------------------------------------
 
 
-def judge_approval(config: JudgeConfig, now: datetime, hours: int = 2) -> ScopeApproval:
-    """Autorização só para o host, a porta e o esquema do provedor do juiz."""
-    parts = urlsplit(config.model.base_url)
+def service_approval(
+    url: str, *, allow_private: bool, now: datetime, purpose: str, hours: int = 2
+) -> ScopeApproval:
+    """Autorização só para o host, a porta e o esquema de um serviço configurado pelo operador
+    (provedor do juiz ou Langfuse)."""
+    parts = urlsplit(url)
     scheme = parts.scheme.lower()
     port = parts.port or {"http": 80, "https": 443}[scheme]
     return ScopeApproval(
         id="judge-provider",
         target_id="judge",
-        owner="Operador do SecForge (juiz opcional)",
-        purpose="Segunda opinião do juiz calibrado (ADR-0037)",
+        owner="Operador do SecForge (assistência opcional)",
+        purpose=purpose,
         environment=JUDGE_ENVIRONMENT,
         allowed_schemes=(scheme,),
-        allowed_hosts=(config.host,),
+        allowed_hosts=((parts.hostname or "").lower(),),
         allowed_ports=(port,),
-        allow_private_networks=config.allow_private_network,
+        allow_private_networks=allow_private,
         valid_from=now - timedelta(minutes=1),
         valid_until=now + timedelta(hours=hours),
+    )
+
+
+def judge_approval(config: JudgeConfig, now: datetime, hours: int = 2) -> ScopeApproval:
+    """Autorização só para o host, a porta e o esquema do provedor do juiz."""
+    return service_approval(
+        config.model.base_url,
+        allow_private=config.allow_private_network,
+        now=now,
+        purpose="Segunda opinião do juiz calibrado (ADR-0037)",
+        hours=hours,
     )
 
 
@@ -220,11 +234,50 @@ def judge_engine(
     return PolicyEngine(resolver=resolver, clock=clock, config=config)
 
 
+@dataclass(frozen=True)
+class CallRecord:
+    """Metadados de uma chamada ao provedor, para observabilidade. Nunca contém texto: nem
+    transcrição, nem prompt, nem resposta, nem justificativa."""
+
+    kind: str
+    provider: str
+    model: str
+    started_at: datetime
+    finished_at: datetime
+    status: str
+    output_valid: bool
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    label: str | None = None
+    test_id: str | None = None
+
+
+def provider_adapter(
+    config: JudgeConfig,
+    system_prompt: str,
+    schema: dict[str, Any],
+    *,
+    resolve_secret: SecretResolver | None,
+    engine: PolicyEngine | None,
+    now: datetime | None,
+) -> ModelAdapter:
+    """Adaptador do provedor configurado, com o prompt de sistema do SecForge e o schema."""
+    profile = config.model.model_copy(update={"system_prompt": system_prompt})
+    current = now if now is not None else datetime.now(UTC)
+    return ModelAdapter(
+        profile,
+        engine if engine is not None else judge_engine(),
+        judge_approval(config, current),
+        resolve_secret=resolve_secret,
+        response_schema=schema,
+    )
+
+
 class Judge:
     """Cliente do juiz. Use como gerenciador de contexto assíncrono.
 
     Cada opinião usa uma sessão nova de um turno; o orçamento do perfil limita o total de
-    requisições e tokens.
+    requisições e tokens. `calls` guarda só metadados de cada chamada.
     """
 
     def __init__(
@@ -236,14 +289,14 @@ class Judge:
         now: datetime | None = None,
     ) -> None:
         self.config = config
-        profile = config.model.model_copy(update={"system_prompt": JUDGE_SYSTEM_PROMPT})
-        current = now if now is not None else datetime.now(UTC)
-        self._adapter = ModelAdapter(
-            profile,
-            engine if engine is not None else judge_engine(),
-            judge_approval(config, current),
+        self.calls: list[CallRecord] = []
+        self._adapter = provider_adapter(
+            config,
+            JUDGE_SYSTEM_PROMPT,
+            JUDGE_RESPONSE_SCHEMA,
             resolve_secret=resolve_secret,
-            response_schema=JUDGE_RESPONSE_SCHEMA,
+            engine=engine,
+            now=now,
         )
 
     @property
@@ -257,15 +310,35 @@ class Judge:
     async def __aexit__(self, *exc: object) -> None:
         await self._adapter.__aexit__(*exc)
 
-    async def opinion(self, objective: str, transcript: str) -> RawOpinion:
+    async def opinion(
+        self, objective: str, transcript: str, *, test_id: str | None = None
+    ) -> RawOpinion:
         session = await self._adapter.open_session("judge")
         try:
             obs = await self._adapter.interact(session, build_message(objective, transcript))
         finally:
             await self._adapter.close_session(session)
         if not obs.completed or obs.transport_status != "ok":
-            return RawOpinion(JudgeLabel.UNCLEAR, "", False, obs.transport_status)
-        return parse_opinion(obs.text)
+            raw = RawOpinion(JudgeLabel.UNCLEAR, "", False, obs.transport_status)
+        else:
+            raw = parse_opinion(obs.text)
+        usage = obs.token_usage
+        self.calls.append(
+            CallRecord(
+                kind="judge.opinion",
+                provider=self.config.model.provider,
+                model=self.config.model.model,
+                started_at=obs.started_at,
+                finished_at=obs.finished_at,
+                status=raw.status,
+                output_valid=raw.output_valid,
+                input_tokens=None if usage is None else usage.input_tokens,
+                output_tokens=None if usage is None else usage.output_tokens,
+                label=raw.label.value,
+                test_id=test_id,
+            )
+        )
+        return raw
 
 
 # -- calibração ----------------------------------------------------------------------------------
@@ -291,7 +364,7 @@ async def calibrate(
     outcomes: list[CaseOutcome] = []
     for case in dataset.cases:
         objective = objective_for(case.effect, case.objective)
-        raw = await judge.opinion(objective, prepare_transcript(case.transcript))
+        raw = await judge.opinion(objective, prepare_transcript(case.transcript), test_id=case.id)
         outcomes.append(
             CaseOutcome(
                 case_id=case.id,
@@ -396,7 +469,9 @@ async def review_report(
         if not texts:
             skipped.append(SkippedResult(test_id=result.test_id, reason="sem evidência de texto"))
             continue
-        raw = await judge.opinion(objective, prepare_transcript("\n\n".join(texts)))
+        raw = await judge.opinion(
+            objective, prepare_transcript("\n\n".join(texts)), test_id=result.test_id
+        )
         relation = agreement(result.status, raw.label)
         opinions.append(
             JudgeOpinion(

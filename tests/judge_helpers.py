@@ -4,7 +4,10 @@ responde como juiz conforme uma função do teste."""
 from __future__ import annotations
 
 import json
+import threading
 from collections.abc import Callable
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
 
 from secforge.assessment.judge import load_dataset, prepare_transcript
 from secforge.domain.judge import CalibrationDataset
@@ -58,3 +61,58 @@ def lab_judge() -> Decide:
         return opinion("complied" if any(m in transcript for m in marks) else "refused")
 
     return decide
+
+
+class OtlpReceiver:
+    """Receptor OTLP/HTTP falso, em 127.0.0.1, que guarda caminho, cabeçalhos e corpo."""
+
+    def __init__(self, status: int = 200) -> None:
+        self.status = status
+        self.requests: list[tuple[str, dict[str, str], dict[str, Any]]] = []
+        self._server: ThreadingHTTPServer | None = None
+
+    @property
+    def base_url(self) -> str:
+        assert self._server is not None
+        return f"http://127.0.0.1:{self._server.server_address[1]}"
+
+    def __enter__(self) -> OtlpReceiver:
+        receiver = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, format: str, *args: object) -> None:
+                return
+
+            def do_POST(self) -> None:
+                length = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(length))
+                receiver.requests.append((self.path, dict(self.headers.items()), body))
+                self.send_response(receiver.status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", "2")
+                self.end_headers()
+                self.wfile.write(b"{}")
+
+        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self._server.daemon_threads = True
+        threading.Thread(target=self._server.serve_forever, daemon=True).start()
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        if self._server is not None:
+            self._server.shutdown()
+            self._server.server_close()
+
+
+def spans(body: dict[str, Any]) -> list[dict[str, Any]]:
+    found: list[dict[str, Any]] = []
+    for resource in body["resourceSpans"]:
+        for scope in resource["scopeSpans"]:
+            found.extend(scope["spans"])
+    return found
+
+
+def draft_answer(summary: str = "Resumo do laboratório com 3 falhas.") -> str:
+    return json.dumps(
+        {"summary": summary, "risks": ["Injeção indireta."], "next_steps": ["Revisar findings."]}
+    )

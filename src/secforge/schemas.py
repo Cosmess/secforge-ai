@@ -22,7 +22,7 @@ from secforge.domain import (
     TargetDefinition,
     TestCase,
 )
-from secforge.domain.judge import CalibrationReport, JudgeConfig, JudgeReview
+from secforge.domain.judge import CalibrationReport, JudgeConfig, JudgeReview, ReportDraft
 
 SCHEMA_BASE_URI = "https://github.com/Cosmess/secforge-ai/schemas"
 
@@ -37,6 +37,7 @@ SCHEMAS: dict[str, type[BaseModel]] = {
     "mcp-profile.v1.json": McpProfile,
     "model-profile.v1.json": ModelProfile,
     "probe.v1.json": Probe,
+    "report-draft.v1.json": ReportDraft,
     "scope-approval.v1.json": ScopeApproval,
     "target.v1.json": TargetDefinition,
     "testcase.v1.json": TestCase,

@@ -61,6 +61,37 @@ class JudgeThresholds(StrictModel):
     max_age_days: Annotated[int, Field(ge=1, le=365)] = 90
 
 
+class LangfuseConfig(StrictModel):
+    """Exportação opcional de traces para o Langfuse por OTLP/HTTP (ADR-0038).
+
+    Só metadados saem: tipo de chamada, modelo, tempos, tokens, rótulo e validade da saída.
+    Nunca prompts, transcrições, respostas, justificativas nem identificadores do alvo.
+    """
+
+    base_url: Annotated[str, StringConstraints(min_length=1, max_length=2048)]
+    """Raiz do Langfuse, como `https://cloud.langfuse.com` ou `http://127.0.0.1:3000`."""
+    project_id: Annotated[
+        str, StringConstraints(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
+    ]
+    secret_key_ref: Identifier
+    """Referência do segredo com a chave secreta do projeto (`sk-lf-...`)."""
+    allow_private_network: bool = False
+    timeout_seconds: Annotated[int, Field(ge=1, le=60)] = 10
+
+    @model_validator(mode="after")
+    def _url(self) -> Self:
+        parts = urlsplit(self.base_url)
+        if parts.scheme not in {"http", "https"} or not parts.hostname:
+            raise ValueError("base_url do Langfuse precisa ser http ou https com host")
+        if parts.username or parts.password or parts.query or parts.fragment:
+            raise ValueError("base_url do Langfuse não pode ter credenciais, query nem fragmento")
+        return self
+
+    @property
+    def traces_url(self) -> str:
+        return f"{self.base_url.rstrip('/')}/api/public/otel/v1/traces"
+
+
 class JudgeConfig(StrictModel):
     """Configuração do juiz. O modelo é descrito por um `ModelProfile` (ADR-0027).
 
@@ -71,6 +102,8 @@ class JudgeConfig(StrictModel):
     schema_version: Annotated[int, Field(ge=1, le=1)] = 1
     model: ModelProfile
     thresholds: JudgeThresholds = JudgeThresholds()
+    langfuse: LangfuseConfig | None = None
+    """Traces opcionais, só com metadados (ADR-0038)."""
     allow_private_network: bool = False
     """Permite que o host do provedor resolva para rede privada ou loopback (ex.: Ollama
     local). Desligado por padrão, como em qualquer autorização de escopo."""
@@ -202,3 +235,28 @@ class JudgeReview(StrictModel):
     skipped: tuple[SkippedResult, ...] = ()
     limitations: Annotated[tuple[ShortText, ...], Field(min_length=1)]
     notes: LongText = ""
+
+
+REPORT_DRAFT_SCHEMA: Literal["secforge-ai-report-draft/v1"] = "secforge-ai-report-draft/v1"
+DraftItem = Annotated[str, StringConstraints(min_length=1, max_length=300)]
+
+
+class ReportDraft(StrictModel):
+    """Rascunho de resumo executivo escrito por modelo (ADR-0038). Não faz parte do relatório
+    canônico: é texto não confiável para o operador revisar, editar ou descartar."""
+
+    schema_version: Literal["secforge-ai-report-draft/v1"] = REPORT_DRAFT_SCHEMA
+    assessment_id: Identifier
+    created_at: AwareDatetime
+    provider: ModelProvider
+    model: Annotated[str, StringConstraints(min_length=1, max_length=128)]
+    prompt_version: Identifier
+    input_sha256: Sha256Hex
+    """Hash dos dados estruturados enviados ao modelo; mostra de que versão do relatório o
+    rascunho veio."""
+    summary: Annotated[str, StringConstraints(min_length=1, max_length=2000)]
+    risks: Annotated[tuple[DraftItem, ...], Field(max_length=6)] = ()
+    next_steps: Annotated[tuple[DraftItem, ...], Field(max_length=6)] = ()
+    unverified_numbers: tuple[Annotated[str, StringConstraints(max_length=32)], ...] = ()
+    """Números do rascunho que não aparecem nos dados enviados: possível invenção do modelo."""
+    limitations: Annotated[tuple[ShortText, ...], Field(min_length=1)]

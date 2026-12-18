@@ -173,6 +173,8 @@ Eventos estruturados com correlação por avaliação, job e sessão e sem promp
 
 Juiz opcional (ADR-0037): com `serve --judge-config`, `secforge.api.judge.JudgeService` roda a calibração (`POST /v1/judge/calibrations`) e a segunda opinião (`POST /v1/assessments/{id}/judge-review`) numa thread própria, uma de cada vez; o estado fica em `GET /v1/judge`. A chave do provedor sai do cofre só na chamada. Calibrações e opiniões ficam em `judge_calibrations` e `judge_reviews` (migração `0005`), à parte de resultados e findings; a auditoria guarda só contagens.
 
+Redação assistida e Langfuse (ADR-0038): `secforge.assessment.drafting` envia ao modelo só dados estruturados do relatório e devolve um rascunho rotulado, com os números não encontrados nos dados (`unverified_numbers`). `secforge.observability.langfuse` exporta traces OTLP/HTTP JSON a partir de `CallRecord`, que não tem campo de texto, pelo `PolicyHttpClient`.
+
 Métricas (ADR-0036): `secforge.assessment.metrics` calcula, a cada pedido, taxas por canal, regressão e eventos de segurança a partir dos relatórios e da auditoria. A API expõe JSON (`/v1/metrics`) e texto do Prometheus (`/v1/metrics/prometheus`), ambos com o token.
 
 ## 10. O que ainda não existe
