@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "secforge-ai"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Open-source AI security testing platform for authorized assessments of web chatbots, APIs, LLM applications, RAG systems, agents, and MCP servers."
 readme = "README.md"
 license = "Apache-2.0"

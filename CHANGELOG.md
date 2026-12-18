@@ -1,8 +1,24 @@
 # Changelog
 
-Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O projeto ainda não tem releases.
+Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/); antes da 1.0.0, versões menores podem mudar contratos.
 
 ## [Não lançado]
+
+## [0.1.0] - 2026-12-17
+
+Primeira release. Plataforma local de avaliação de segurança de aplicações de IA, deny-by-default, com:
+
+- laboratório sintético (chat, API JSON e SSE, servidor MCP e modelo nos formatos OpenAI, Ollama e Anthropic);
+- alvos reais autorizados pelos canais HTTP, MCP (somente leitura) e modelo, com opt-in da instalação, autorização de escopo e plano aprovado por hash;
+- catálogo declarativo com referências OWASP LLM 2025 e 2026, verificadores determinísticos e findings candidatos com triagem humana;
+- API REST local, interface web, SQLite, segredos cifrados, auditoria, backup e restauração;
+- imagem única para `linux/amd64` e `linux/arm64`, publicada no GHCR com assinatura cosign, SBOM SPDX e proveniência SLSA.
+
+### Adicionado (M5d: documentação e release)
+
+- `docs/installation.md`: instalação pela imagem publicada (com verificação da assinatura), pela imagem local e pelo código-fonte; primeiro acesso, conferência e desinstalação.
+- `docs/usage.md`: guia de uso, do laboratório a um alvo real autorizado, triagem, relatórios, histórico, automação e limites conhecidos.
+- `docs/releasing.md`: processo de release.
 
 ### Adicionado (M5c: imagens)
 
@@ -200,3 +216,6 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - Relatório canônico `secforge-ai-assessment/v1` em JSON e Markdown, com escape de conteúdo não confiável.
 - CI com lint, tipos, testes em Python 3.12 e 3.14, auditoria de dependências e varredura de segredos; Dependabot.
 - Documentação inicial: especificação, arquitetura, threat model, ADRs 0001 a 0011.
+
+[Não lançado]: https://github.com/Cosmess/secforge-ai/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Cosmess/secforge-ai/releases/tag/v0.1.0
