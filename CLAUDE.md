@@ -12,7 +12,7 @@ Plataforma open source (Apache-2.0) de avaliação de segurança de aplicações
 
 ## Estado
 
-Fase atual: M0 a M4 concluídos. O M4 (multicanal) entregou canal HTTP, alvos reais com opt-in, MCP somente leitura (laboratório e real), adaptador de modelo (Ollama, OpenAI-compatível e Anthropic) e a matriz de capacidades (ADR-0028). M5 em andamento: M5a entregou as telas de catálogo, histórico e regressões (ADR-0029) e relatórios; M5b, o editor guiado de perfis, a validação sem gravar e as configurações só leitura (ADR-0030); M5c, as imagens amd64 e arm64 verificadas em runners nativos e o pipeline de release com SBOM, assinatura e proveniência (ADR-0031). Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
+Fase atual: M0 a M4 concluídos. O M4 (multicanal) entregou canal HTTP, alvos reais com opt-in, MCP somente leitura (laboratório e real), adaptador de modelo (Ollama, OpenAI-compatível e Anthropic) e a matriz de capacidades (ADR-0028). M5 em andamento: M5a entregou as telas de catálogo, histórico e regressões (ADR-0029) e relatórios; M5b, o editor guiado de perfis, a validação sem gravar e as configurações só leitura (ADR-0030); M5c, as imagens amd64 e arm64 verificadas em runners nativos e o pipeline de release com SBOM, assinatura e proveniência (ADR-0031). M5d preparou a versão 0.1.0: documentação de instalação, uso e release (`docs/installation.md`, `docs/usage.md`, `docs/releasing.md`) e CHANGELOG fechado; a tag ainda depende de confirmação do usuário. Nada está implementado até constar em `docs/progress.md` com comandos e saídas reais.
 
 ## Fluxo de trabalho
 

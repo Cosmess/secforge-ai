@@ -8,7 +8,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 **Última atualização:** 2026-12-17
 
-**Onde paramos:** M5 em andamento. M5a (telas de catálogo, histórico e regressões e relatórios, ADR-0029) entregue na PR #22; M5b (editor guiado de perfis, validação sem gravar e configurações só leitura, ADR-0030) na PR #23; M5c (imagens amd64 e arm64 verificadas em runners nativos e pipeline de release com SBOM, assinatura e proveniência, ADR-0031) na PR #24.
+**Onde paramos:** M5 em andamento. M5a (telas de catálogo, histórico e regressões e relatórios, ADR-0029) entregue na PR #22; M5b (editor guiado de perfis, validação sem gravar e configurações só leitura, ADR-0030) na PR #23; M5c (imagens amd64 e arm64 verificadas em runners nativos e pipeline de release com SBOM, assinatura e proveniência, ADR-0031) na PR #24; M5d (documentação de instalação e uso, processo de release, versão `0.1.0` e CHANGELOG fechado) na PR #25. **A tag `v0.1.0` ainda não foi criada.**
 - M0 a M3 estão concluídos.
 - M4a (canal HTTP, ADR-0024) foi mergeado na PR #15.
 - M4b (alvos reais pela plataforma, ADR-0025) foi mergeado na PR #16. Depois dele veio a tela Segredos (PR #17): só escrita, com `used_by`; segredo em uso não é apagado.
@@ -51,11 +51,15 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
   - `scripts/smoke_container.sh`, rodado no CI em matriz `ubuntu-26.04` (amd64) e `ubuntu-26.04-arm` (arm64);
   - `release.yml`: na tag `vX.Y.Z`, publica no GHCR o índice multiarquitetura, com assinatura cosign keyless, SBOM SPDX como atestação e proveniência SLSA. Em PR, faz só o ensaio, sem publicar.
 
+- M5d, entregue na PR #25:
+  - `docs/installation.md`, `docs/usage.md` e `docs/releasing.md`;
+  - versão `0.1.0` no `pyproject.toml`, no `uv.lock`, na OpenAPI e no relatório de exemplo;
+  - CHANGELOG com a seção `[0.1.0] - 2026-12-17`.
+
 **Próximo passo:** continuar o M5 (ROADMAP). Sugestão de ordem:
-1. M5d: documentação de instalação e uso e a primeira release:
-   - versão `0.1.0` no `pyproject.toml` e CHANGELOG fechado;
-   - **pedir confirmação ao usuário antes de criar a tag**, que publica a imagem;
-   - depois da publicação, tornar público o pacote no GHCR (ação do dono) e verificar com `cosign verify`;
+1. Release `v0.1.0`, seguindo `docs/releasing.md`:
+   - **pedir confirmação ao usuário antes de criar a tag**, que publica a imagem; se a data mudar, corrigir a do CHANGELOG antes;
+   - acompanhar o `release.yml`; depois, o dono torna público o pacote no GHCR; verificar com `cosign verify` e criar a release no GitHub com o trecho do CHANGELOG;
 2. Browser Recorder com aprovação do operador.
 
 **Combinado com o usuário:** ao final, ele fará um teste integrado como usuário do produto, inclusive com a própria chave da Anthropic (canal `model`). Não usar chaves reais antes disso.
@@ -66,7 +70,7 @@ Pendências conhecidas:
 - MCP só por Streamable HTTP; stdio exige executável revisado e embarcado (ADR-0026).
 - Canal de modelo sem streaming e sem Anthropic via Bedrock, Vertex AI ou Foundry (ADR-0027).
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #24 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M4 completos. M4a mergeado na #15, M4b na #16, tela de segredos na #17, M4c na #18 M4d na #19 e M4e na #20 e a matriz de capacidades na #21; M5a na #22, M5b na #23 e M5c na #24. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #25 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M4 completos. M4a mergeado na #15, M4b na #16, tela de segredos na #17, M4c na #18 M4d na #19 e M4e na #20 e a matriz de capacidades na #21; M5a na #22, M5b na #23, M5c na #24 e M5d na #25. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -86,7 +90,7 @@ Pendências conhecidas:
 - No CI, o `gitleaks` varre todos os commits da PR: dados sintéticos com formato de segredo (chave AWS, token) devem ser montados em tempo de execução nos testes, nunca escritos literalmente.
 - Runners do GitHub (Ubuntu 26.04) restringem user namespaces via AppArmor; o CI aplica `kernel.apparmor_restrict_unprivileged_userns=0` para o sandbox do Chromium.
 - Cuidado com o `.gitignore`: uma regra sem `/` inicial ignorou `src/secforge/evidence/` e o módulo não foi commitado (pego pelo CI). Sempre conferir `git status` e o CI, não só os testes locais.
-- `uv` não está instalado globalmente. Ferramentas do projeto: usar `.venv/bin/<ferramenta>` (ruff, mypy, pytest, secforge-ai). Para `uv lock`/`uv sync`, criar um venv descartável e `pip install uv==0.13.15` nele (o CI usa a mesma versão).
+- `uv` não está instalado globalmente. Ferramentas do projeto: usar `.venv/bin/<ferramenta>` (ruff, mypy, pytest, secforge-ai). Para `uv lock`/`uv sync`, criar um venv descartável e `pip install uv==0.13.15` nele (o CI usa a mesma versão). Mudança só de versão do próprio pacote: basta editar a entrada `secforge-ai` do `uv.lock` e reinstalar com `.venv/bin/python -m pip install --no-deps -e .` (o venv não traz pip: `python -m ensurepip` antes); o `uv sync --locked` do CI confere o lock.
 - A proposta original (v1.0) não foi versionada; `docs/SPEC.md` (1.1) é a única fonte de requisitos e lista as mudanças em relação à 1.0.
 
 ## Milestones
@@ -99,11 +103,30 @@ Pendências conhecidas:
 | M2 — Evaluation | Concluído | M2a, M2b e M2c (Promptfoo) |
 | M3 — Plataforma local | Concluído | M3a (persistência), M3b (API e fila), M3c (UI) e M3d (imagem, backup) |
 | M4 — Multicanal | Concluído | M4a (canal HTTP), M4b (alvos reais pela plataforma), M4c (MCP somente leitura com laboratório), M4d (MCP real pela plataforma), M4e (modelo: Ollama, OpenAI-compatível e Anthropic) e matriz de capacidades |
-| M5 — Experiência e distribuição | Em andamento | M5a (telas), M5b (editor guiado e configurações) e M5c (imagens amd64/arm64, SBOM e assinatura) |
+| M5 — Experiência e distribuição | Em andamento | M5a (telas), M5b (editor guiado e configurações), M5c (imagens amd64/arm64, SBOM e assinatura) e M5d (documentação e preparo da 0.1.0); faltam a tag `v0.1.0` e o Browser Recorder |
 | M6 — Assistência IA | Não iniciado | Opcional |
 | M7 — Hardening | Não iniciado | |
 
 ## Registro
+
+### 2026-12-17 — M5d: documentação de instalação e uso e preparo da 0.1.0
+
+Entregue:
+- `docs/installation.md`: imagem publicada com `cosign verify`, imagem local, código-fonte, primeiro acesso, conferência e desinstalação.
+- `docs/usage.md`: laboratório, alvo real autorizado (ambiente, segredos, editor guiado, autorização, plano), triagem, relatórios, histórico, automação e limites.
+- `docs/releasing.md`: preparo, tag, verificação, release no GitHub e o que fazer se falhar.
+- Versão `0.1.0` (`pyproject.toml`, `uv.lock`, `web/openapi.json`, `examples/lab-report.json`) e CHANGELOG com a seção `[0.1.0]`.
+- README com a seção "Instalação e uso"; ROADMAP atualizado.
+
+| Comando | Resultado |
+|---|---|
+| `secforge-ai --version` | `secforge-ai 0.1.0` |
+| `ruff check`, `ruff format --check`, `mypy` | sem erros (148 arquivos) |
+| `export_openapi.py --check`, `gen_example_report.py --check`, `schema export --check`, `check:api` | em dia |
+| `npm --prefix web run typecheck && npm --prefix web test` | 28 testes passam |
+| `pytest -q` (browser, Promptfoo e UI obrigatórios) | 612 passed |
+
+Pendente: a tag `v0.1.0` (publicação no GHCR), que depende de confirmação do usuário.
 
 ### 2026-12-17 — M5c: imagens amd64 e arm64, SBOM e assinatura
 

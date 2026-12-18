@@ -58,8 +58,8 @@ Prioridade inicial: **M0, M1 e M2** (CLI, chat local e relatório) antes da UI c
 - [x] Telas: catálogo, histórico e regressões, relatórios e auditoria
 - [x] Telas: editor guiado de perfis e configurações (só leitura)
 - [x] Imagens amd64 e arm64 testadas separadamente (runners nativos) e pipeline de publicação no GHCR com SBOM, assinatura e proveniência
-- [ ] Primeira publicação no GHCR (com a primeira release)
-- [ ] Documentação de instalação e uso; release com changelog
+- [x] Documentação de instalação e uso, processo de release e CHANGELOG da 0.1.0
+- [ ] Release `v0.1.0`: tag, primeira publicação no GHCR e release no GitHub
 
 ## M6 — Assistência IA (opcional)
 
