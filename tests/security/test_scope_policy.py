@@ -71,6 +71,13 @@ def test_host_match_is_case_insensitive_and_ignores_trailing_dot(approval: Scope
         "0.0.0.0",  # noqa: S104 - não especificado
         "224.0.0.1",  # multicast
         "::ffff:169.254.169.254",  # metadata via IPv4 mapeado
+        # Revisão do M7d (F4, F6):
+        "fd00:ec2::23",  # faixa IPv6 de serviços da AWS
+        "fd20:ce::254",  # metadata GCP IPv6
+        "192.0.0.192",  # metadata OCI
+        "168.63.129.16",  # Azure WireServer (IP público)
+        "fec0::1",  # site-local obsoleto, que o Python considera global
+        "2002:808:808::1",  # 6to4: embute 8.8.8.8, destino diferente do resolvido
     ],
 )
 def test_metadata_and_reserved_are_always_denied(ip: str) -> None:

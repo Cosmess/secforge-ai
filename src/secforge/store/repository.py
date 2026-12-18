@@ -635,11 +635,17 @@ class Store:
             return self._assessment(self._get(s, AssessmentRow, assessment_id, "avaliação"))
 
     def list_assessments(
-        self, *, target_id: str | None = None, limit: int = 100
+        self,
+        *,
+        target_id: str | None = None,
+        limit: int = 100,
+        since: datetime | None = None,
     ) -> list[Assessment]:
         query = select(AssessmentRow).order_by(AssessmentRow.created_at.desc()).limit(limit)
         if target_id is not None:
             query = query.where(AssessmentRow.target_id == target_id)
+        if since is not None:
+            query = query.where(AssessmentRow.created_at >= since)
         with self._session() as s:
             return [self._assessment(r) for r in s.scalars(query).all()]
 
@@ -664,9 +670,18 @@ class Store:
         )
 
     def save_report(
-        self, assessment_id: str, report: AssessmentReport, *, at: datetime, actor: str
+        self,
+        assessment_id: str,
+        report: AssessmentReport,
+        *,
+        at: datetime,
+        actor: str,
+        blocked_egress: int = 0,
     ) -> Assessment:
         """Persiste resultados, findings e evidências do relatório e encerra a avaliação.
+
+        `blocked_egress` conta as requisições que a política bloqueou na execução; vira um
+        evento `egress.blocked` só com a contagem (os destinos vêm do alvo e não são guardados).
 
         O relatório gravado é o retrato da execução; a triagem posterior altera a tabela de
         findings, não o relatório. Avaliação em `cancelling` termina como `cancelled`.
@@ -725,6 +740,15 @@ class Store:
                 **report.summary.model_dump(),
                 findings=len(report.findings),
             )
+            if blocked_egress > 0:
+                self._audit(
+                    s,
+                    AuditEventType.EGRESS_BLOCKED,
+                    at=at,
+                    actor=actor,
+                    subject_id=assessment_id,
+                    count=blocked_egress,
+                )
             try:
                 s.flush()
             except IntegrityError as exc:
@@ -874,11 +898,17 @@ class Store:
     # Auditoria ----------------------------------------------------------------------
 
     def list_audit(
-        self, *, kind: AuditEventType | None = None, limit: int = 200
+        self,
+        *,
+        kind: AuditEventType | None = None,
+        limit: int = 200,
+        since: datetime | None = None,
     ) -> list[AuditEvent]:
         query = select(AuditEventRow).order_by(AuditEventRow.id.desc()).limit(limit)
         if kind is not None:
             query = query.where(AuditEventRow.type == kind.value)
+        if since is not None:
+            query = query.where(AuditEventRow.at >= since)
         with self._session() as s:
             return [
                 AuditEvent(

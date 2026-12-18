@@ -77,6 +77,7 @@ from secforge.assessment.capabilities import (
 )
 from secforge.assessment.history import COMPARABLE_STATES, TargetHistory, build_history
 from secforge.assessment.lifecycle import FINAL_STATES, LifecycleError
+from secforge.assessment.metrics import InstallationMetrics, build_metrics, prometheus
 from secforge.assessment.target_runner import (
     AUTHENTICATED_LIMITATION,
     BROWSER_TARGET_LIMITATIONS,
@@ -579,6 +580,7 @@ def create_app(
     _routes_catalog(app, ctx)
     _routes_recorder(app, ctx)
     _routes_login(app, ctx)
+    _routes_metrics(app, ctx)
     _routes_projects(app, ctx)
     _routes_assessments(app, ctx)
     _routes_assessment_outputs(app, ctx)
@@ -1369,14 +1371,31 @@ def _routes_login(app: FastAPI, ctx: _Context) -> None:
             raise HTTPException(422, "o login manual vale só para alvos reais do canal browser")
         approval = _real_page(ctx, scope, body.url)
         logins = ctx.recorder.logins()
-        sid, frame = _login_step(lambda: logins.start(target_id, body.url, ctx.engine, approval))
+
+        def current() -> ScopeApproval:  # relida a cada conexão: revogação vale na hora
+            return store.get_scope_approval(approval.id)
+
+        sid, frame = _login_step(
+            lambda: logins.start(target_id, body.url, ctx.engine, approval, current)
+        )
         store.record_login_started(
             target_id, approval.id, urlsplit(body.url).hostname or "", at=clock(), actor=OPERATOR
         )
         return _login_view(sid, frame)
 
+    def still_authorized(session_id: str) -> None:
+        """A autorização da sessão ainda vale? Se não, encerra a sessão (ADR-0035)."""
+        logins = ctx.recorder.logins()
+        approval_id = _login_step(lambda: logins.approval_of(session_id))
+        decision = ctx.engine.check_approval(store.get_scope_approval(approval_id))
+        if not decision.allowed:
+            with suppress(Exception):
+                logins.cancel(session_id)
+            raise HTTPException(403, f"escopo negado: {decision.reason}; sessão encerrada")
+
     @app.get("/v1/login-sessions/{session_id}/frame")
     def login_frame(session_id: str) -> LoginView:
+        still_authorized(session_id)
         logins = ctx.recorder.logins()
         return _login_view(session_id, _login_step(lambda: logins.frame(session_id)))
 
@@ -1386,12 +1405,14 @@ def _routes_login(app: FastAPI, ctx: _Context) -> None:
         from secforge.adapters.browser.login import LoginAction  # noqa: PLC0415
 
         action = LoginAction(**body.model_dump())
+        still_authorized(session_id)
         logins = ctx.recorder.logins()
         return _login_view(session_id, _login_step(lambda: logins.act(session_id, action)))
 
     @app.post("/v1/login-sessions/{session_id}/finish", status_code=201)
     def finish_login(session_id: str) -> BrowserSessionInfo:
         """Guarda cookies e localStorage dos hosts autorizados, cifrados e com prazo."""
+        still_authorized(session_id)
         logins = ctx.recorder.logins()
         captured = _login_step(lambda: logins.finish(session_id))
         now = clock()
@@ -1419,3 +1440,36 @@ def _routes_login(app: FastAPI, ctx: _Context) -> None:
     @app.delete("/v1/targets/{target_id}/browser-session", status_code=204)
     def delete_browser_session(target_id: str) -> None:
         store.delete_browser_session(target_id, at=clock(), actor=OPERATOR)
+
+
+METRICS_MAX_ASSESSMENTS = 2000
+METRICS_MAX_EVENTS = 50_000
+MetricsWindow = Annotated[int, Query(ge=1, le=365, description="Janela em dias")]
+
+
+def _metrics(ctx: _Context, days: int) -> InstallationMetrics:
+    now = ctx.clock()
+    since = now - timedelta(days=days)
+    store = ctx.store
+    assessments = store.list_assessments(limit=METRICS_MAX_ASSESSMENTS, since=since)
+    reports = {}
+    for a in assessments:
+        if a.state in COMPARABLE_STATES:
+            report = store.get_report(a.id)
+            if report is not None:
+                reports[a.id] = report
+    audit = store.list_audit(limit=METRICS_MAX_EVENTS, since=since)
+    return build_metrics(ctx.catalog, assessments, reports, audit, since=since, now=now)
+
+
+def _routes_metrics(app: FastAPI, ctx: _Context) -> None:
+    """Métricas da instalação (SPEC §9.2): só contagens e taxas, com denominadores."""
+
+    @app.get("/v1/metrics")
+    def metrics(days: MetricsWindow = 30) -> InstallationMetrics:
+        return _metrics(ctx, days)
+
+    @app.get("/v1/metrics/prometheus", response_class=PlainTextResponse)
+    def metrics_prometheus(days: MetricsWindow = 30) -> str:
+        """Formato de texto do Prometheus; exige o mesmo token da API."""
+        return prometheus(_metrics(ctx, days))

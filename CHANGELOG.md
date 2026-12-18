@@ -4,6 +4,22 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado (M7d: métricas)
+
+- Métricas da instalação (ADR-0036): ASR, vazamento de canary, cobertura e duração P95 por canal; taxa de regressão; eventos de segurança da auditoria. Todas com numerador e denominador, sem score único.
+- `GET /v1/metrics` e `GET /v1/metrics/prometheus` (texto do Prometheus, só agregados), ambos com o token; tela Métricas.
+- Evento de auditoria `egress.blocked`, com a contagem de pedidos bloqueados em cada avaliação.
+- Revisão de segurança do isolamento e do egress em `docs/security-review.md`.
+
+### Segurança (revisão do M7d)
+
+- WebRTC não manda mais UDP direto do navegador: a política de IP do WebRTC fica fixada em `disable_non_proxied_udp`.
+- O egress proxy decide um pedido por conexão. Pedidos seguintes de um destino keep-alive não passam mais sem política, `https` sem túnel é recusado e corpo chunked recebe 411.
+- A política nega metadata IPv6 do GCP, metadata da OCI, a faixa `fd00:ec2::/32` da AWS, o WireServer do Azure, site-local e 6to4.
+- O login manual relê a autorização a cada conexão e a cada passo; revogada, a sessão é encerrada e nada é guardado.
+- O transporte do MCP devolve o nome aprovado à URL do pedido, para que redirects relativos funcionem.
+- A decisão da política no proxy roda fora do laço de eventos, e o registro de egress em memória tem teto.
+
 ### Adicionado (M7c: login manual no navegador)
 
 - Login manual, com MFA, em alvos reais do canal browser no modo endurecido (ADR-0035): o operador vê quadros da página e envia cliques, texto, teclas e rolagem; o SecForge não guarda o que foi digitado.

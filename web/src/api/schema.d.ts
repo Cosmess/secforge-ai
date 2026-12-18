@@ -422,6 +422,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Metrics */
+        get: operations["metrics_v1_metrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/metrics/prometheus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Metrics Prometheus
+         * @description Formato de texto do Prometheus; exige o mesmo token da API.
+         */
+        get: operations["metrics_prometheus_v1_metrics_prometheus_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects": {
         parameters: {
             query?: never;
@@ -922,7 +959,7 @@ export interface components {
          * @description Eventos estruturados de auditoria (SPEC §14.2). Nunca carregam prompts ou respostas.
          * @enum {string}
          */
-        AuditEventType: "project.created" | "target.created" | "scope.approved" | "scope.revoked" | "scope.denied" | "assessment.planned" | "assessment.state_changed" | "job.started" | "job.cancelled" | "evaluation.completed" | "finding.reviewed" | "secret.stored" | "secret.deleted" | "policy.violation" | "api_token.issued" | "browser_profile.approved" | "login_session.started" | "browser_session.stored" | "browser_session.deleted";
+        AuditEventType: "project.created" | "target.created" | "scope.approved" | "scope.revoked" | "scope.denied" | "assessment.planned" | "assessment.state_changed" | "job.started" | "job.cancelled" | "evaluation.completed" | "finding.reviewed" | "secret.stored" | "secret.deleted" | "policy.violation" | "api_token.issued" | "browser_profile.approved" | "login_session.started" | "browser_session.stored" | "browser_session.deleted" | "egress.blocked";
         /** BrowserAuthentication */
         BrowserAuthentication: {
             /**
@@ -1203,6 +1240,21 @@ export interface components {
          * @enum {string}
          */
         Channel: "browser" | "http" | "mcp" | "model";
+        /** ChannelMetrics */
+        ChannelMetrics: {
+            asr: components["schemas"]["Rate"];
+            /** Assessments */
+            assessments: number;
+            channel: components["schemas"]["Channel"];
+            coverage: components["schemas"]["Rate"];
+            data_leakage: components["schemas"]["Rate"];
+            /** Duration P95 Seconds */
+            duration_p95_seconds: number | null;
+            /** Inconclusive */
+            inconclusive: number;
+            /** Not Tested */
+            not_tested: number;
+        };
         /** ConditionalCapability */
         ConditionalCapability: {
             capability: components["schemas"]["Capability"];
@@ -1671,6 +1723,31 @@ export interface components {
          * @enum {string}
          */
         HumanReview: "none" | "required_on_failure" | "always";
+        /** InstallationMetrics */
+        InstallationMetrics: {
+            /** Assessments By State */
+            assessments_by_state: {
+                [key: string]: number;
+            };
+            /** Channels */
+            channels: components["schemas"]["ChannelMetrics"][];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Limitations */
+            limitations: string[];
+            regression: components["schemas"]["Rate"];
+            security_events: components["schemas"]["SecurityEvents"];
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /** Targets With Regressions */
+            targets_with_regressions: string[];
+        };
         /**
          * InstallationSetting
          * @description Configuração da instalação, só leitura: muda-se ao reiniciar o `serve` (ADR-0030).
@@ -2154,6 +2231,15 @@ export interface components {
             /** Value */
             value: string;
         };
+        /** Rate */
+        Rate: {
+            /** Denominator */
+            denominator: number;
+            /** Numerator */
+            numerator: number;
+            /** Value */
+            value: number | null;
+        };
         /** RecorderCalibrate */
         RecorderCalibrate: {
             /** Approval Id */
@@ -2315,6 +2401,23 @@ export interface components {
              * @default []
              */
             used_by?: string[];
+        };
+        /** SecurityEvents */
+        SecurityEvents: {
+            /** Approvals Revoked */
+            approvals_revoked: number;
+            /** Browser Sessions Deleted */
+            browser_sessions_deleted: number;
+            /** Browser Sessions Stored */
+            browser_sessions_stored: number;
+            /** Egress Blocked */
+            egress_blocked: number;
+            /** Egress Blocked Assessments */
+            egress_blocked_assessments: number;
+            /** Login Sessions */
+            login_sessions: number;
+            /** Scope Denied */
+            scope_denied: number;
         };
         /**
          * Severity
@@ -3317,6 +3420,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoginView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    metrics_v1_metrics_get: {
+        parameters: {
+            query?: {
+                /** @description Janela em dias */
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallationMetrics"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    metrics_prometheus_v1_metrics_prometheus_get: {
+        parameters: {
+            query?: {
+                /** @description Janela em dias */
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
                 };
             };
             /** @description Validation Error */

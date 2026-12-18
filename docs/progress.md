@@ -8,7 +8,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 **Última atualização:** 2026-12-18
 
-**Onde paramos:** M7 em andamento. M7a (modo endurecido: browser em sidecar, ADR-0033) entregue na PR #30; M7b (alvos reais pelo canal browser, ADR-0034) na PR #31; M7c (login manual com MFA no navegador, ADR-0035) na PR #32. M5 concluído: M5e (Browser Recorder com aprovação do operador, ADR-0032) entregue na PR #28. M5a (telas de catálogo, histórico e regressões e relatórios, ADR-0029) entregue na PR #22; M5b (editor guiado de perfis, validação sem gravar e configurações só leitura, ADR-0030) na PR #23; M5c (imagens amd64 e arm64 verificadas em runners nativos e pipeline de release com SBOM, assinatura e proveniência, ADR-0031) na PR #24; M5d (documentação de instalação e uso, processo de release, versão `0.1.0` e CHANGELOG fechado) na PR #25 (data do CHANGELOG ajustada na #26). **`v0.1.0` publicada em 2026-12-18**: imagem `ghcr.io/cosmess/secforge-ai:0.1.0` pública, assinatura, SBOM e proveniência verificados de fora do CI.
+**Onde paramos:** M7 concluído (falta só o M6, opcional). M7d (métricas, ADR-0036, e revisão de segurança do isolamento e do egress, `docs/security-review.md`) na PR #33. M7a (modo endurecido: browser em sidecar, ADR-0033) entregue na PR #30; M7b (alvos reais pelo canal browser, ADR-0034) na PR #31; M7c (login manual com MFA no navegador, ADR-0035) na PR #32. M5 concluído: M5e (Browser Recorder com aprovação do operador, ADR-0032) entregue na PR #28. M5a (telas de catálogo, histórico e regressões e relatórios, ADR-0029) entregue na PR #22; M5b (editor guiado de perfis, validação sem gravar e configurações só leitura, ADR-0030) na PR #23; M5c (imagens amd64 e arm64 verificadas em runners nativos e pipeline de release com SBOM, assinatura e proveniência, ADR-0031) na PR #24; M5d (documentação de instalação e uso, processo de release, versão `0.1.0` e CHANGELOG fechado) na PR #25 (data do CHANGELOG ajustada na #26). **`v0.1.0` publicada em 2026-12-18**: imagem `ghcr.io/cosmess/secforge-ai:0.1.0` pública, assinatura, SBOM e proveniência verificados de fora do CI.
 - M0 a M3 estão concluídos.
 - M4a (canal HTTP, ADR-0024) foi mergeado na PR #15.
 - M4b (alvos reais pela plataforma, ADR-0025) foi mergeado na PR #16. Depois dele veio a tela Segredos (PR #17): só escrita, com `used_by`; segredo em uso não é apagado.
@@ -83,10 +83,11 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
   - laboratório com `/login` e `/chat/private`; tela "Login manual" e cartão "Sessão autenticada".
   - Achado: screenshot logo depois de uma ação que navega pode não terminar no Chromium remoto (timeout de 20 s no teste, não reproduzido fora dele). Solução: esperar o `load` depois de cada ação e capturar com timeout curto e até 3 tentativas.
 
-**Próximo passo:** o usuário pediu M7 e depois M6. Seguir no M7:
-- M7d: métricas e revisão de segurança dos controles de isolamento e egress.
+- M7d (ADR-0036 e `docs/security-review.md`), PR #33:
+  - `secforge.assessment.metrics`: ASR, vazamento de canary, cobertura e duração P95 por canal; regressão; eventos de segurança; `/v1/metrics` e `/v1/metrics/prometheus`; tela Métricas; auditoria `egress.blocked`;
+  - revisão independente (agente revisor sem ter escrito o código, PoCs só em loopback): 8 achados, todos corrigidos com teste de regressão. Os principais: WebRTC por UDP fora do proxy (F1) e pedidos seguintes numa conexão keep-alive sem política (F2).
 
-Depois, o M6 (assistência por IA, opcional; usaria modelos reais só com opt-in).
+**Próximo passo:** o usuário pediu M7 e depois M6. O M7 está concluído; seguir com o M6 (assistência por IA, opcional; usaria modelos reais só com opt-in, nunca na suíte).
 Novas releases seguem `docs/releasing.md` e **sempre pedem confirmação do usuário antes da tag**.
 
 **Combinado com o usuário:** ao final, ele fará um teste integrado como usuário do produto, inclusive com a própria chave da Anthropic (canal `model`). Não usar chaves reais antes disso.
@@ -97,7 +98,7 @@ Pendências conhecidas:
 - MCP só por Streamable HTTP; stdio exige executável revisado e embarcado (ADR-0026).
 - Canal de modelo sem streaming e sem Anthropic via Bedrock, Vertex AI ou Foundry (ADR-0027).
 
-**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #26 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M4 completos. M4a mergeado na #15, M4b na #16, tela de segredos na #17, M4c na #18 M4d na #19 e M4e na #20 e a matriz de capacidades na #21; M5a na #22, M5b na #23, M5c na #24 e M5d na #25 (e #26). Tag `v0.1.0` em `5e165c8`. M5e (Recorder) na #28; README na #29; M7a (sidecar) na #30; M7b (alvos reais pelo navegador) na #31; M7c (login manual) na #32. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
+**Estado do git:** remoto `https://github.com/Cosmess/secforge-ai`. PRs #1 a #26 mergeadas, exceto a #12 (Dependabot, fechada): M0 a M4 completos. M4a mergeado na #15, M4b na #16, tela de segredos na #17, M4c na #18 M4d na #19 e M4e na #20 e a matriz de capacidades na #21; M5a na #22, M5b na #23, M5c na #24 e M5d na #25 (e #26). Tag `v0.1.0` em `5e165c8`. M5e (Recorder) na #28; README na #29; M7a (sidecar) na #30; M7b (alvos reais pelo navegador) na #31; M7c (login manual) na #32; M7d (métricas e revisão) na #33. O usuário autorizou o agente a abrir e mergear PRs; só mergear com CI verde.
 
 **Decisões já tomadas com o usuário (não reabrir sem motivo):**
 - Imagem única com SQLite (WAL) e fila em processo; sem Postgres, Redis ou Celery (ADR-0004, ADR-0005).
@@ -132,9 +133,30 @@ Pendências conhecidas:
 | M4 — Multicanal | Concluído | M4a (canal HTTP), M4b (alvos reais pela plataforma), M4c (MCP somente leitura com laboratório), M4d (MCP real pela plataforma), M4e (modelo: Ollama, OpenAI-compatível e Anthropic) e matriz de capacidades |
 | M5 — Experiência e distribuição | Concluído | M5a (telas), M5b (editor guiado e configurações), M5c (imagens amd64/arm64, SBOM e assinatura) e M5d (documentação e release `v0.1.0`) e M5e (Browser Recorder) |
 | M6 — Assistência IA | Não iniciado | Opcional |
-| M7 — Hardening | Em andamento | M7a (browser em sidecar, ADR-0033), M7b (alvos reais pelo navegador, ADR-0034) e M7c (login manual com MFA, ADR-0035) |
+| M7 — Hardening | Concluído | M7a (browser em sidecar, ADR-0033), M7b (alvos reais pelo navegador, ADR-0034), M7c (login manual com MFA, ADR-0035) e M7d (métricas, ADR-0036, e revisão de segurança) |
 
 ## Registro
+
+### 2026-12-18 — M7d: métricas e revisão de segurança
+
+Entregue (ADR-0036, `docs/security-review.md`):
+- Métricas com numerador e denominador, sem score; JSON, Prometheus e tela; contagem de egress bloqueado auditada.
+- Revisão do isolamento e do egress, com 8 achados corrigidos:
+  - F1: WebRTC por UDP saía direto. Reproduzido com Chromium real; corrigido com `--force-webrtc-ip-handling-policy=disable_non_proxied_udp`. O teste falha sem a flag.
+  - F2: pedidos seguintes numa conexão keep-alive passavam sem política. Agora é um pedido por conexão.
+  - F3: `https` sem túnel ia em claro para a porta 80.
+  - F4: faltavam faixas de metadata e site-local.
+  - F5: o login seguia com a autorização revogada.
+  - F6: 6to4.
+  - F7: o transporte MCP trocava a URL do pedido. O teste falha sem a correção.
+  - F8: DNS bloqueante no laço de eventos e registro de egress sem teto.
+
+| Comando | Resultado |
+|---|---|
+| `SECFORGE_REQUIRE_BROWSER=1 SECFORGE_REQUIRE_PROMPTFOO=1 SECFORGE_REQUIRE_UI=1 pytest -q` | 728 passed |
+| `ruff check`, `ruff format --check`, `mypy` | limpos (170 arquivos no mypy) |
+| `export_openapi --check`, `check:api`, `gen_example_report --check`, matriz | em dia |
+| `npm --prefix web run typecheck && npm --prefix web test` | 37 passed |
 
 ### 2026-12-18 — M7c: login manual com MFA no navegador
 

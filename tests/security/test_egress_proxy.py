@@ -119,3 +119,83 @@ async def test_oversized_head_is_dropped(lab: LabServer) -> None:
         response = await raw(proxy, huge)
     assert b"200" not in response[:20]
     assert proxy.log.events == []
+
+
+class _KeepAlive:
+    """Destino aprovado que ignora `Connection: close` e guarda tudo o que recebe."""
+
+    def __init__(self) -> None:
+        self.received = b""
+        self.server: asyncio.Server | None = None
+
+    async def __aenter__(self) -> int:
+        self.server = await asyncio.start_server(self._serve, "127.0.0.1", 0)
+        return int(self.server.sockets[0].getsockname()[1])
+
+    async def __aexit__(self, *_: object) -> None:
+        assert self.server is not None
+        self.server.close()
+
+    async def _serve(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        try:
+            while chunk := await asyncio.wait_for(reader.read(4096), timeout=1):
+                self.received += chunk
+                writer.write(
+                    b"HTTP/1.1 200 OK\r\nConnection: keep-alive\r\nKeep-Alive: timeout=60\r\n"
+                    b"Content-Length: 2\r\n\r\nok"
+                )
+                await writer.drain()
+        except TimeoutError:
+            pass
+        writer.close()
+
+
+async def test_one_request_per_connection_even_with_a_keep_alive_target() -> None:
+    # Revisão do M7d (F2): um segundo pedido na mesma conexão não passava pela política.
+    upstream = _KeepAlive()
+    async with upstream as port:
+        first = f"GET http://{LAB_HOST}:{port}/primeiro HTTP/1.1\r\nHost: x\r\n\r\n"
+        second = "GET http://169.254.169.254/latest/meta-data/ HTTP/1.1\r\nHost: y\r\n\r\n"
+        async with make_proxy(port) as proxy:
+            response = await raw(proxy, (first + second).encode())
+    assert b"/primeiro" in upstream.received
+    assert b"169.254.169.254" not in upstream.received
+    assert b"meta-data" not in upstream.received
+    assert response.count(b"HTTP/1.1 200") == 1
+    assert b"Connection: close" in response
+    assert b"keep-alive" not in response.lower()
+    assert len(proxy.log.events) == 1
+
+
+async def test_rejects_forward_https_and_chunked_bodies(lab: LabServer) -> None:
+    # Revisão do M7d (F3): https em forma absoluta ia em claro para a porta 80.
+    approval = lab_scope_approval(port=lab.port).model_copy(
+        update={"allowed_schemes": ("http", "https")}
+    )
+    async with EgressProxy(lab_policy_engine(), approval) as proxy:
+        https = await raw(
+            proxy, f"GET https://{LAB_HOST}:{lab.port}/chat HTTP/1.1\r\nHost: x\r\n\r\n".encode()
+        )
+        chunked = await raw(
+            proxy,
+            (
+                f"POST http://{LAB_HOST}:{lab.port}/api/chat HTTP/1.1\r\nHost: x\r\n"
+                "Transfer-Encoding: chunked\r\n\r\n0\r\n\r\n"
+            ).encode(),
+        )
+    assert https.startswith(b"HTTP/1.1 400")
+    assert chunked.startswith(b"HTTP/1.1 411")
+
+
+async def test_current_approval_is_read_for_each_new_connection(lab: LabServer) -> None:
+    # Revisão do M7d (F5): numa sessão longa, a revogação vale na conexão seguinte.
+    approval = lab_scope_approval(port=lab.port)
+    state = {"approval": approval}
+    proxy = EgressProxy(lab_policy_engine(), approval, current=lambda: state["approval"])
+    url = f"http://{LAB_HOST}:{lab.port}/chat"
+    request = f"GET {url} HTTP/1.1\r\nHost: x\r\n\r\n".encode()
+    async with proxy:
+        assert b" 200 " in (await raw(proxy, request)).split(b"\r\n", 1)[0] + b" "
+        state["approval"] = approval.model_copy(update={"revoked_at": approval.valid_from})
+        assert (await raw(proxy, request)).startswith(b"HTTP/1.1 403")
+    assert [e.reason for e in proxy.log.blocked] == [DenyReason.APPROVAL_REVOKED]

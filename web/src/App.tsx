@@ -9,6 +9,7 @@ import { CatalogPage } from "./pages/Catalog";
 import { FindingPage } from "./pages/Finding";
 import { HomePage } from "./pages/Home";
 import { LoginPage } from "./pages/Login";
+import { MetricsPage } from "./pages/Metrics";
 import { NewAssessmentPage } from "./pages/NewAssessment";
 import { ProjectPage } from "./pages/Project";
 import { RecorderPage } from "./pages/Recorder";
@@ -38,6 +39,8 @@ function page(route: Route) {
       return <FindingPage id={route.id} />;
     case "audit":
       return <AuditPage />;
+    case "metrics":
+      return <MetricsPage />;
     case "system":
       return <SystemPage />;
     case "secrets":

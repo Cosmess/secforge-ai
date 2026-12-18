@@ -171,6 +171,8 @@ A UI é publicada apenas em `127.0.0.1`. Ambientes compartilhados não são supo
 
 Eventos estruturados com correlação por avaliação, job e sessão e sem prompts, cookies ou respostas brutas por padrão. OpenTelemetry e Langfuse são opcionais e desligados por padrão (SPEC §14.2).
 
+Métricas (ADR-0036): `secforge.assessment.metrics` calcula, a cada pedido, taxas por canal, regressão e eventos de segurança a partir dos relatórios e da auditoria. A API expõe JSON (`/v1/metrics`) e texto do Prometheus (`/v1/metrics/prometheus`), ambos com o token.
+
 ## 10. O que ainda não existe
 
 Tudo acima é alvo de projeto. O estado atual, milestone por milestone, está em [`progress.md`](progress.md).

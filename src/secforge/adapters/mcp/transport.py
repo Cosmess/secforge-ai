@@ -53,7 +53,7 @@ class PolicyTransport(httpx2.AsyncBaseTransport):
     async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
         url = str(request.url)
         decision = self._engine.check_url(url, self._approval)
-        self.log.events.append(
+        self.log.add(
             EgressEvent(
                 at=datetime.now(UTC),
                 method=request.method,
@@ -64,11 +64,16 @@ class PolicyTransport(httpx2.AsyncBaseTransport):
         )
         if not decision.allowed or not decision.resolved_ips:
             raise ScopeDeniedTransportError(url, decision.reason, request)
-        host = request.url.host
+        original = request.url
         # O `Host` já foi montado a partir da URL original; só o destino da conexão muda.
-        request.url = request.url.copy_with(host=decision.resolved_ips[0])
-        request.extensions = {**request.extensions, "sni_hostname": host}
-        response = await self._inner.handle_async_request(request)
+        request.url = original.copy_with(host=decision.resolved_ips[0])
+        request.extensions = {**request.extensions, "sni_hostname": original.host}
+        try:
+            response = await self._inner.handle_async_request(request)
+        finally:
+            # Redirects e mensagens de erro leem `request.url`: devolve o nome aprovado, para
+            # que um `Location` relativo não vire um IP (revisão do M7d, F7).
+            request.url = original
         self.statuses.append(response.status_code)
         return response
 

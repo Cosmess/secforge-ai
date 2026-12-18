@@ -42,6 +42,7 @@ A SPEC (§12 e M7) e o ADR-0005 preveem um modo endurecido para alvos reais: o b
 ## Consequências
 
 - Um navegador comprometido fica sem rota para fora e sem os dados da aplicação, porque o sidecar não monta o volume.
+- **Requisito (revisão do M7d):** o isolamento supõe a rede `internal: true` do Compose e o DNS embutido do Docker, que não encaminha consultas externas a partir de redes internas. Fora disso (rede do host, Kubernetes sem NetworkPolicy), o sidecar perde essa camada. O WebRTC por UDP fica desligado pela política de IP do Chromium (`disable_non_proxied_udp`), então essa saída também fica fechada; ver [`security-review.md`](../security-review.md).
 - O laboratório continua funcionando no modo endurecido: o proxy da aplicação alcança o chat do laboratório em 127.0.0.1 do contêiner dela.
 - A aplicação ainda é alcançável pelo sidecar na rede interna:
   - a API, em :3000, exige o token;
