@@ -42,3 +42,4 @@ Cada decisão relevante é registrada em um ADR numerado, com contexto, decisão
 | [0036](0036-metricas-da-instalacao.md) | Métricas da instalação | Aceito |
 | [0037](0037-juiz-calibrado-sem-ferramentas.md) | Juiz calibrado e sem ferramentas para a triagem | Aceito |
 | [0038](0038-relatorio-assistido-e-langfuse.md) | Redação assistida de relatório e Langfuse opcional | Aceito |
+| [0039](0039-documentacao-em-varios-idiomas.md) | Documentação em vários idiomas | Aceito |

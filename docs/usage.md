@@ -219,7 +219,7 @@ Cada execução consome créditos da sua conta: a suíte faz oito requisições 
 
 ## 7. Limites conhecidos
 
-- Alvos reais pelo navegador só rodam no modo endurecido e só em páginas de chat que não exigem login. O navegador interativo, com login e MFA manuais, é a próxima entrega do M7.
+- Alvos reais pelo navegador só rodam no modo endurecido. Em chats que exigem login, o operador faz o login à mão, inclusive o MFA, antes do Recorder: o SecForge não automatiza login nem contorna CAPTCHA ou MFA.
 - MCP só por Streamable HTTP, sem stdio, e só ferramentas de leitura.
 - O canal de modelo não usa streaming.
 - Cabeçalhos extras e limites de resposta do perfil HTTP só pelo modo JSON.

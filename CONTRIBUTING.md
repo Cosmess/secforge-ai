@@ -8,7 +8,7 @@ Obrigado pelo interesse. Antes de começar, leia a [especificação](docs/SPEC.m
 2. Crie uma branch a partir de `main`, com prefixo do tipo: `feat/...`, `fix/...`, `docs/...`, `test/...`, `chore/...`.
 3. Faça commits pequenos em [Conventional Commits](https://www.conventionalcommits.org/pt-br/), com descrição em português: `feat(scope): adiciona policy engine`. O tipo e o escopo ficam em inglês.
 4. Abra um pull request para `main` com descrição concisa: resumo, mudanças e como testar. Nunca commite direto em `main`.
-5. Atualize README, ADRs, `docs/progress.md` e, quando couber, o `ROADMAP.md` na mesma PR.
+5. Atualize README, ADRs, `docs/progress.md` e, quando couber, o `ROADMAP.md` na mesma PR. A documentação é escrita em português (`README.pt-BR.md` e `docs/`). O `README.md` em inglês e os guias em `docs/en/`, `docs/zh-CN/` e `docs/ru/` são traduções ([ADR-0039](docs/adr/0039-documentacao-em-varios-idiomas.md)): atualize-as junto, se puder, ou deixe o aviso do `scripts/check_translations.py` para outra PR. Correções de tradução são bem-vindas.
 
 ## Ambiente de desenvolvimento
 
