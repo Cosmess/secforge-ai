@@ -75,6 +75,8 @@ uv run secforge-ai serve --data-dir data --ui-dir web/dist   # mostra o token na
 
 O Promptfoo é opcional e instalado à parte, na versão fixada: `npm install --prefix ~/.cache/secforge-promptfoo promptfoo@0.128.0` e `SECFORGE_PROMPTFOO_BIN=~/.cache/secforge-promptfoo/node_modules/.bin/promptfoo` ([ADR-0018](adr/0018-promptfoo-como-executor-isolado.md)).
 
+O juiz opcional (ADR-0037) é ligado com `--judge-config ARQUIVO` ou `SECFORGE_JUDGE_CONFIG` ([exemplos](../examples/judge/)). No Docker, monte o arquivo no contêiner (por exemplo, `./judge.yaml:/config/judge.yaml:ro`) e aponte a variável para ele. A chave do provedor vai na tela Segredos, nunca no arquivo. Detalhes em [`usage.md`](usage.md).
+
 ## Primeiro acesso
 
 1. Abra `http://127.0.0.1:3000` (ou a porta definida em `SECFORGE_HOST_PORT`).

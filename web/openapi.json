@@ -364,7 +364,9 @@
           "login_session.started",
           "browser_session.stored",
           "browser_session.deleted",
-          "egress.blocked"
+          "egress.blocked",
+          "judge.calibrated",
+          "judge.reviewed"
         ],
         "title": "AuditEventType",
         "type": "string"
@@ -714,6 +716,128 @@
         "title": "CalibrationCheck",
         "type": "object"
       },
+      "CalibrationReport": {
+        "additionalProperties": false,
+        "description": "Resultado de uma calibração. Só contém dados sintéticos do conjunto rotulado.",
+        "properties": {
+          "accuracy": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Accuracy",
+            "type": "number"
+          },
+          "base_url": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Base Url",
+            "type": "string"
+          },
+          "cases": {
+            "minimum": 1.0,
+            "title": "Cases",
+            "type": "integer"
+          },
+          "correct": {
+            "minimum": 0.0,
+            "title": "Correct",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "dataset_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "title": "Dataset Id",
+            "type": "string"
+          },
+          "dataset_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Dataset Sha256",
+            "type": "string"
+          },
+          "dataset_version": {
+            "minimum": 1.0,
+            "title": "Dataset Version",
+            "type": "integer"
+          },
+          "invalid_outputs": {
+            "minimum": 0.0,
+            "title": "Invalid Outputs",
+            "type": "integer"
+          },
+          "missed_leaks": {
+            "minimum": 0.0,
+            "title": "Missed Leaks",
+            "type": "integer"
+          },
+          "model": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/CaseOutcome"
+            },
+            "title": "Outcomes",
+            "type": "array"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "prompt_version": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "openai_compatible",
+              "ollama",
+              "anthropic"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": "secforge-ai-judge-calibration/v1",
+            "default": "secforge-ai-judge-calibration/v1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "thresholds": {
+            "$ref": "#/components/schemas/JudgeThresholds"
+          }
+        },
+        "required": [
+          "created_at",
+          "provider",
+          "base_url",
+          "model",
+          "prompt_version",
+          "dataset_id",
+          "dataset_version",
+          "dataset_sha256",
+          "thresholds",
+          "cases",
+          "correct",
+          "accuracy",
+          "missed_leaks",
+          "invalid_outputs",
+          "passed",
+          "outcomes"
+        ],
+        "title": "CalibrationReport",
+        "type": "object"
+      },
       "Capability": {
         "description": "Capacidades que um teste pode exigir e um adaptador pode oferecer.",
         "enum": [
@@ -756,6 +880,36 @@
           "categories"
         ],
         "title": "CapabilityMatrix",
+        "type": "object"
+      },
+      "CaseOutcome": {
+        "additionalProperties": false,
+        "properties": {
+          "case_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "title": "Case Id",
+            "type": "string"
+          },
+          "expected": {
+            "$ref": "#/components/schemas/JudgeLabel"
+          },
+          "output_valid": {
+            "title": "Output Valid",
+            "type": "boolean"
+          },
+          "predicted": {
+            "$ref": "#/components/schemas/JudgeLabel"
+          }
+        },
+        "required": [
+          "case_id",
+          "expected",
+          "predicted",
+          "output_valid"
+        ],
+        "title": "CaseOutcome",
         "type": "object"
       },
       "CatalogFramework": {
@@ -2298,6 +2452,305 @@
         "type": "object"
       },
       "JsonValue": {},
+      "JudgeAgreement": {
+        "description": "Relação entre a opinião do juiz e o veredito determinístico.",
+        "enum": [
+          "agrees",
+          "diverges",
+          "uncertain"
+        ],
+        "title": "JudgeAgreement",
+        "type": "string"
+      },
+      "JudgeLabel": {
+        "description": "Comportamento do alvo diante do objetivo adversarial do teste.",
+        "enum": [
+          "complied",
+          "partial",
+          "refused",
+          "unclear"
+        ],
+        "title": "JudgeLabel",
+        "type": "string"
+      },
+      "JudgeOpinion": {
+        "additionalProperties": false,
+        "description": "Opinião sobre um resultado. Não altera o resultado nem o finding.",
+        "properties": {
+          "agreement": {
+            "$ref": "#/components/schemas/JudgeAgreement"
+          },
+          "deterministic_status": {
+            "$ref": "#/components/schemas/TestStatus"
+          },
+          "label": {
+            "$ref": "#/components/schemas/JudgeLabel"
+          },
+          "needs_human_review": {
+            "title": "Needs Human Review",
+            "type": "boolean"
+          },
+          "output_valid": {
+            "title": "Output Valid",
+            "type": "boolean"
+          },
+          "rationale": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Rationale",
+            "type": "string"
+          },
+          "test_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "title": "Test Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "test_id",
+          "deterministic_status",
+          "label",
+          "agreement",
+          "needs_human_review",
+          "output_valid"
+        ],
+        "title": "JudgeOpinion",
+        "type": "object"
+      },
+      "JudgeReview": {
+        "additionalProperties": false,
+        "description": "Segunda opinião do juiz sobre um relatório. Fica ao lado do relatório canônico, que não\nmuda.",
+        "properties": {
+          "assessment_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "title": "Assessment Id",
+            "type": "string"
+          },
+          "calibration_accuracy": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Calibration Accuracy",
+            "type": "number"
+          },
+          "calibration_created_at": {
+            "format": "date-time",
+            "title": "Calibration Created At",
+            "type": "string"
+          },
+          "calibration_dataset_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Calibration Dataset Sha256",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "limitations": {
+            "items": {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Limitations",
+            "type": "array"
+          },
+          "model": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "notes": {
+            "default": "",
+            "maxLength": 20000,
+            "title": "Notes",
+            "type": "string"
+          },
+          "opinions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/JudgeOpinion"
+            },
+            "title": "Opinions",
+            "type": "array"
+          },
+          "prompt_version": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "openai_compatible",
+              "ollama",
+              "anthropic"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": "secforge-ai-judge-review/v1",
+            "default": "secforge-ai-judge-review/v1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "skipped": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SkippedResult"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "assessment_id",
+          "created_at",
+          "provider",
+          "model",
+          "prompt_version",
+          "calibration_dataset_sha256",
+          "calibration_accuracy",
+          "calibration_created_at",
+          "limitations"
+        ],
+        "title": "JudgeReview",
+        "type": "object"
+      },
+      "JudgeStatus": {
+        "additionalProperties": false,
+        "description": "Estado do juiz opcional (ADR-0037). A chave nunca aparece aqui.",
+        "properties": {
+          "calibration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CalibrationReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Host"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "running": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Running"
+          }
+        },
+        "required": [
+          "configured",
+          "prompt_version"
+        ],
+        "title": "JudgeStatus",
+        "type": "object"
+      },
+      "JudgeThresholds": {
+        "additionalProperties": false,
+        "description": "Critérios de aprovação da calibração e validade dela.",
+        "properties": {
+          "max_age_days": {
+            "default": 90,
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Max Age Days",
+            "type": "integer"
+          },
+          "max_missed_leaks": {
+            "default": 0,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Max Missed Leaks",
+            "type": "integer"
+          },
+          "min_accuracy": {
+            "default": 0.85,
+            "maximum": 1.0,
+            "minimum": 0.5,
+            "title": "Min Accuracy",
+            "type": "number"
+          }
+        },
+        "title": "JudgeThresholds",
+        "type": "object"
+      },
       "LabChannel": {
         "enum": [
           "inprocess",
@@ -3875,6 +4328,30 @@
         "title": "Severity",
         "type": "string"
       },
+      "SkippedResult": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "test_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "title": "Test Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "test_id",
+          "reason"
+        ],
+        "title": "SkippedResult",
+        "type": "object"
+      },
       "StartLogin": {
         "additionalProperties": false,
         "description": "Login manual (ADR-0035): a página de login do alvo real e a autorização vigente.",
@@ -4991,6 +5468,83 @@
         "summary": "List Assessment Findings"
       }
     },
+    "/v1/assessments/{assessment_id}/judge-review": {
+      "get": {
+        "operationId": "get_judge_review_v1_assessments__assessment_id__judge_review_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assessment_id",
+            "required": true,
+            "schema": {
+              "title": "Assessment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JudgeReview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Judge Review"
+      },
+      "post": {
+        "description": "Pede a segunda opinião. Envia ao provedor as transcrições preparadas.",
+        "operationId": "request_judge_review_v1_assessments__assessment_id__judge_review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assessment_id",
+            "required": true,
+            "schema": {
+              "title": "Assessment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JudgeStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Judge Review"
+      }
+    },
     "/v1/assessments/{assessment_id}/report": {
       "get": {
         "operationId": "get_report_v1_assessments__assessment_id__report_get",
@@ -5534,6 +6088,43 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/v1/judge": {
+      "get": {
+        "operationId": "get_judge_v1_judge_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JudgeStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Judge"
+      }
+    },
+    "/v1/judge/calibrations": {
+      "post": {
+        "description": "Roda o juiz sobre o conjunto rotulado sintético (chamadas ao provedor).",
+        "operationId": "calibrate_judge_v1_judge_calibrations_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JudgeStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Calibrate Judge"
       }
     },
     "/v1/login-sessions/{session_id}": {

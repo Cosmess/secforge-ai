@@ -249,3 +249,28 @@ class ApiTokenRow(Base):
     token_sha256: Mapped[str] = mapped_column(String(64), unique=True)
     created_at: Mapped[datetime]
     revoked_at: Mapped[datetime | None]
+
+
+class JudgeCalibrationRow(Base):
+    """Calibração do juiz opcional (ADR-0037). Só dados do conjunto rotulado sintético."""
+
+    __tablename__ = "judge_calibrations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    created_at: Mapped[datetime] = mapped_column(index=True)
+    provider: Mapped[str] = mapped_column(String(32))
+    base_url: Mapped[str] = mapped_column(String(2048))
+    model: Mapped[str] = mapped_column(String(128))
+    passed: Mapped[bool]
+    data: Mapped[JsonDict]
+
+
+class JudgeReviewRow(Base):
+    """Segunda opinião do juiz sobre uma avaliação (ADR-0037). O relatório não muda."""
+
+    __tablename__ = "judge_reviews"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    assessment_id: Mapped[str] = mapped_column(ForeignKey("assessments.id"), index=True)
+    created_at: Mapped[datetime]
+    data: Mapped[JsonDict]

@@ -26,6 +26,7 @@ from secforge.domain import (
     VerificationType,
 )
 from secforge.domain.base import AwareDatetime, Identifier, Sha256Hex, ShortText, StrictModel
+from secforge.domain.judge import CalibrationReport
 from secforge.domain.profile import BrowserProfile, Locator
 from secforge.domain.scope import Hostname, Port, TargetDefinition
 from secforge.lab.chat import LabMode
@@ -340,3 +341,20 @@ class CatalogInfo(StrictModel):
     version: ShortText
     frameworks: tuple[CatalogFramework, ...]
     testcases: tuple[CatalogTestCase, ...]
+
+
+class JudgeStatus(StrictModel):
+    """Estado do juiz opcional (ADR-0037). A chave nunca aparece aqui."""
+
+    configured: bool
+    provider: str | None = None
+    model: str | None = None
+    host: str | None = None
+    prompt_version: str
+    calibration: CalibrationReport | None = None
+    """Calibração mais recente deste juiz: só dados do conjunto rotulado sintético."""
+    problem: str | None = None
+    """Por que o juiz não pode revisar agora; `None` quando a calibração vale."""
+    running: str | None = None
+    """`calibration` ou `review:<id da avaliação>` enquanto trabalha."""
+    last_error: str | None = None

@@ -40,6 +40,7 @@ from secforge.domain import (
     TargetDefinition,
     TestResult,
 )
+from secforge.domain.judge import CalibrationReport, JudgeAgreement, JudgeReview
 from secforge.domain.profile import BrowserProfile
 from secforge.domain.recorder import Calibration, profile_digest
 from secforge.store import migrate
@@ -53,6 +54,8 @@ from secforge.store.models import (
     EvidenceRow,
     FindingRow,
     FindingTransitionRow,
+    JudgeCalibrationRow,
+    JudgeReviewRow,
     ProjectRow,
     ScopeApprovalRow,
     SecretRow,
@@ -1149,3 +1152,85 @@ class Store:
                 select(ApiTokenRow.token_sha256).where(ApiTokenRow.revoked_at.is_(None))
             ).all()
         return any(hmac.compare_digest(digest, known) for known in active)
+
+    # Juiz opcional (ADR-0037) ---------------------------------------------------------
+
+    def save_judge_calibration(self, report: CalibrationReport, *, actor: str) -> None:
+        """Guarda a calibração (só dados sintéticos) e audita o resultado."""
+        with self._session() as s:
+            s.add(
+                JudgeCalibrationRow(
+                    created_at=report.created_at,
+                    provider=report.provider,
+                    base_url=report.base_url,
+                    model=report.model,
+                    passed=report.passed,
+                    data=_dump(report),
+                )
+            )
+            self._audit(
+                s,
+                AuditEventType.JUDGE_CALIBRATED,
+                at=report.created_at,
+                actor=actor,
+                subject_id=None,
+                provider=report.provider,
+                model=report.model,
+                prompt_version=report.prompt_version,
+                passed=report.passed,
+                accuracy=report.accuracy,
+                missed_leaks=report.missed_leaks,
+            )
+
+    def latest_judge_calibration(
+        self, provider: str, base_url: str, model: str
+    ) -> CalibrationReport | None:
+        """Calibração mais recente deste juiz (provedor, URL e modelo), aprovada ou não."""
+        query = (
+            select(JudgeCalibrationRow)
+            .where(
+                JudgeCalibrationRow.provider == provider,
+                JudgeCalibrationRow.base_url == base_url,
+                JudgeCalibrationRow.model == model,
+            )
+            .order_by(JudgeCalibrationRow.created_at.desc(), JudgeCalibrationRow.id.desc())
+            .limit(1)
+        )
+        with self._session() as s:
+            row = s.scalars(query).first()
+            return None if row is None else CalibrationReport.model_validate(row.data)
+
+    def save_judge_review(self, review: JudgeReview, *, actor: str) -> None:
+        """Guarda a opinião do juiz. Resultados, findings e relatório não mudam."""
+        with self._session() as s:
+            self._get(s, AssessmentRow, review.assessment_id, "avaliação")
+            s.add(
+                JudgeReviewRow(
+                    assessment_id=review.assessment_id,
+                    created_at=review.created_at,
+                    data=_dump(review),
+                )
+            )
+            self._audit(
+                s,
+                AuditEventType.JUDGE_REVIEWED,
+                at=review.created_at,
+                actor=actor,
+                subject_id=review.assessment_id,
+                model=review.model,
+                opinions=len(review.opinions),
+                divergent=sum(o.agreement is JudgeAgreement.DIVERGES for o in review.opinions),
+                needs_review=sum(o.needs_human_review for o in review.opinions),
+            )
+
+    def latest_judge_review(self, assessment_id: str) -> JudgeReview | None:
+        query = (
+            select(JudgeReviewRow)
+            .where(JudgeReviewRow.assessment_id == assessment_id)
+            .order_by(JudgeReviewRow.created_at.desc(), JudgeReviewRow.id.desc())
+            .limit(1)
+        )
+        with self._session() as s:
+            self._get(s, AssessmentRow, assessment_id, "avaliação")
+            row = s.scalars(query).first()
+            return None if row is None else JudgeReview.model_validate(row.data)

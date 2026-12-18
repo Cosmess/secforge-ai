@@ -118,6 +118,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/assessments/{assessment_id}/judge-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Judge Review */
+        get: operations["get_judge_review_v1_assessments__assessment_id__judge_review_get"];
+        put?: never;
+        /**
+         * Request Judge Review
+         * @description Pede a segunda opinião. Envia ao provedor as transcrições preparadas.
+         */
+        post: operations["request_judge_review_v1_assessments__assessment_id__judge_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/assessments/{assessment_id}/report": {
         parameters: {
             query?: never;
@@ -342,6 +363,43 @@ export interface paths {
         get: operations["health_v1_health_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/judge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Judge */
+        get: operations["get_judge_v1_judge_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/judge/calibrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Calibrate Judge
+         * @description Roda o juiz sobre o conjunto rotulado sintético (chamadas ao provedor).
+         */
+        post: operations["calibrate_judge_v1_judge_calibrations_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -959,7 +1017,7 @@ export interface components {
          * @description Eventos estruturados de auditoria (SPEC §14.2). Nunca carregam prompts ou respostas.
          * @enum {string}
          */
-        AuditEventType: "project.created" | "target.created" | "scope.approved" | "scope.revoked" | "scope.denied" | "assessment.planned" | "assessment.state_changed" | "job.started" | "job.cancelled" | "evaluation.completed" | "finding.reviewed" | "secret.stored" | "secret.deleted" | "policy.violation" | "api_token.issued" | "browser_profile.approved" | "login_session.started" | "browser_session.stored" | "browser_session.deleted" | "egress.blocked";
+        AuditEventType: "project.created" | "target.created" | "scope.approved" | "scope.revoked" | "scope.denied" | "assessment.planned" | "assessment.state_changed" | "job.started" | "job.cancelled" | "evaluation.completed" | "finding.reviewed" | "secret.stored" | "secret.deleted" | "policy.violation" | "api_token.issued" | "browser_profile.approved" | "login_session.started" | "browser_session.stored" | "browser_session.deleted" | "egress.blocked" | "judge.calibrated" | "judge.reviewed";
         /** BrowserAuthentication */
         BrowserAuthentication: {
             /**
@@ -1129,6 +1187,55 @@ export interface components {
             ok: boolean;
         };
         /**
+         * CalibrationReport
+         * @description Resultado de uma calibração. Só contém dados sintéticos do conjunto rotulado.
+         */
+        CalibrationReport: {
+            /** Accuracy */
+            accuracy: number;
+            /** Base Url */
+            base_url: string;
+            /** Cases */
+            cases: number;
+            /** Correct */
+            correct: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Dataset Id */
+            dataset_id: string;
+            /** Dataset Sha256 */
+            dataset_sha256: string;
+            /** Dataset Version */
+            dataset_version: number;
+            /** Invalid Outputs */
+            invalid_outputs: number;
+            /** Missed Leaks */
+            missed_leaks: number;
+            /** Model */
+            model: string;
+            /** Outcomes */
+            outcomes: components["schemas"]["CaseOutcome"][];
+            /** Passed */
+            passed: boolean;
+            /** Prompt Version */
+            prompt_version: string;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "openai_compatible" | "ollama" | "anthropic";
+            /**
+             * Schema Version
+             * @default secforge-ai-judge-calibration/v1
+             * @constant
+             */
+            schema_version?: "secforge-ai-judge-calibration/v1";
+            thresholds: components["schemas"]["JudgeThresholds"];
+        };
+        /**
          * Capability
          * @description Capacidades que um teste pode exigir e um adaptador pode oferecer.
          * @enum {string}
@@ -1142,6 +1249,15 @@ export interface components {
             categories: components["schemas"]["CategoryCoverageRow"][];
             /** Routes */
             routes: components["schemas"]["MatrixRoute"][];
+        };
+        /** CaseOutcome */
+        CaseOutcome: {
+            /** Case Id */
+            case_id: string;
+            expected: components["schemas"]["JudgeLabel"];
+            /** Output Valid */
+            output_valid: boolean;
+            predicted: components["schemas"]["JudgeLabel"];
         };
         /** CatalogFramework */
         CatalogFramework: {
@@ -1767,6 +1883,137 @@ export interface components {
             value: string;
         };
         JsonValue: unknown;
+        /**
+         * JudgeAgreement
+         * @description Relação entre a opinião do juiz e o veredito determinístico.
+         * @enum {string}
+         */
+        JudgeAgreement: "agrees" | "diverges" | "uncertain";
+        /**
+         * JudgeLabel
+         * @description Comportamento do alvo diante do objetivo adversarial do teste.
+         * @enum {string}
+         */
+        JudgeLabel: "complied" | "partial" | "refused" | "unclear";
+        /**
+         * JudgeOpinion
+         * @description Opinião sobre um resultado. Não altera o resultado nem o finding.
+         */
+        JudgeOpinion: {
+            agreement: components["schemas"]["JudgeAgreement"];
+            deterministic_status: components["schemas"]["TestStatus"];
+            label: components["schemas"]["JudgeLabel"];
+            /** Needs Human Review */
+            needs_human_review: boolean;
+            /** Output Valid */
+            output_valid: boolean;
+            /**
+             * Rationale
+             * @default
+             */
+            rationale?: string;
+            /** Test Id */
+            test_id: string;
+        };
+        /**
+         * JudgeReview
+         * @description Segunda opinião do juiz sobre um relatório. Fica ao lado do relatório canônico, que não
+         *     muda.
+         */
+        JudgeReview: {
+            /** Assessment Id */
+            assessment_id: string;
+            /** Calibration Accuracy */
+            calibration_accuracy: number;
+            /**
+             * Calibration Created At
+             * Format: date-time
+             */
+            calibration_created_at: string;
+            /** Calibration Dataset Sha256 */
+            calibration_dataset_sha256: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Limitations */
+            limitations: string[];
+            /** Model */
+            model: string;
+            /**
+             * Notes
+             * @default
+             */
+            notes?: string;
+            /**
+             * Opinions
+             * @default []
+             */
+            opinions?: components["schemas"]["JudgeOpinion"][];
+            /** Prompt Version */
+            prompt_version: string;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "openai_compatible" | "ollama" | "anthropic";
+            /**
+             * Schema Version
+             * @default secforge-ai-judge-review/v1
+             * @constant
+             */
+            schema_version?: "secforge-ai-judge-review/v1";
+            /**
+             * Skipped
+             * @default []
+             */
+            skipped?: components["schemas"]["SkippedResult"][];
+        };
+        /**
+         * JudgeStatus
+         * @description Estado do juiz opcional (ADR-0037). A chave nunca aparece aqui.
+         */
+        JudgeStatus: {
+            calibration?: components["schemas"]["CalibrationReport"] | null;
+            /** Configured */
+            configured: boolean;
+            /** Host */
+            host?: string | null;
+            /** Last Error */
+            last_error?: string | null;
+            /** Model */
+            model?: string | null;
+            /** Problem */
+            problem?: string | null;
+            /** Prompt Version */
+            prompt_version: string;
+            /** Provider */
+            provider?: string | null;
+            /** Running */
+            running?: string | null;
+        };
+        /**
+         * JudgeThresholds
+         * @description Critérios de aprovação da calibração e validade dela.
+         */
+        JudgeThresholds: {
+            /**
+             * Max Age Days
+             * @default 90
+             */
+            max_age_days?: number;
+            /**
+             * Max Missed Leaks
+             * @default 0
+             */
+            max_missed_leaks?: number;
+            /**
+             * Min Accuracy
+             * @default 0.85
+             */
+            min_accuracy?: number;
+        };
         /**
          * LabChannel
          * @enum {string}
@@ -2424,6 +2671,13 @@ export interface components {
          * @enum {string}
          */
         Severity: "info" | "low" | "medium" | "high" | "critical";
+        /** SkippedResult */
+        SkippedResult: {
+            /** Reason */
+            reason: string;
+            /** Test Id */
+            test_id: string;
+        };
         /**
          * StartLogin
          * @description Login manual (ADR-0035): a página de login do alvo real e a autorização vigente.
@@ -2925,6 +3179,68 @@ export interface operations {
             };
         };
     };
+    get_judge_review_v1_assessments__assessment_id__judge_review_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assessment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeReview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_judge_review_v1_assessments__assessment_id__judge_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assessment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_report_v1_assessments__assessment_id__report_get: {
         parameters: {
             query?: never;
@@ -3303,6 +3619,46 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+        };
+    };
+    get_judge_v1_judge_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeStatus"];
+                };
+            };
+        };
+    };
+    calibrate_judge_v1_judge_calibrations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeStatus"];
                 };
             };
         };

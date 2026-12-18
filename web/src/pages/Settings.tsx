@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { api, call } from "../api/client";
+import { JudgeSettingsCard } from "../components/Judge";
 import { PageTitle } from "../components/Layout";
 import { Card, CardHeader } from "../components/ui/card";
 import { ErrorText } from "../components/ui/field";
@@ -44,6 +45,7 @@ export function SettingsPage() {
           </tbody>
         </table>
       </Card>
+      <JudgeSettingsCard />
     </>
   );
 }

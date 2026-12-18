@@ -121,6 +121,8 @@ class AuditEventType(StrEnum):
     BROWSER_SESSION_STORED = "browser_session.stored"
     BROWSER_SESSION_DELETED = "browser_session.deleted"
     EGRESS_BLOCKED = "egress.blocked"
+    JUDGE_CALIBRATED = "judge.calibrated"
+    JUDGE_REVIEWED = "judge.reviewed"
 
 
 class VerificationType(StrEnum):

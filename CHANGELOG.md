@@ -4,6 +4,13 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado (M6b: juiz na plataforma)
+
+- `serve --judge-config` (ou `SECFORGE_JUDGE_CONFIG`) liga o juiz na plataforma; a chave vem do cofre de segredos.
+- `GET /v1/judge`, `POST /v1/judge/calibrations` e `GET|POST /v1/assessments/{id}/judge-review`. Calibração e opinião rodam em segundo plano, uma de cada vez, e a opinião exige calibração válida.
+- Tabelas `judge_calibrations` e `judge_reviews` (migração `0005`); auditoria `judge.calibrated` e `judge.reviewed`, só com contagens.
+- Cartão **Juiz opcional** em Configurações e **Segunda opinião do juiz** na avaliação, com rótulos e concordância; a justificativa do modelo aparece como texto.
+
 ### Adicionado (M6a: juiz calibrado)
 
 - Juiz opcional e sem ferramentas (ADR-0037): segunda opinião sobre cada resultado com evidência (`complied`, `partial`, `refused`, `unclear`), comparada ao veredito determinístico, que não muda. Divergência e incerteza pedem revisão humana.

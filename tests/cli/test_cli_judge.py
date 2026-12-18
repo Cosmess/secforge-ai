@@ -12,40 +12,21 @@ import pytest
 import yaml
 from typer.testing import CliRunner
 
-from secforge.assessment.judge import load_dataset
 from secforge.cli.app import app
 from secforge.cli.common import ExitCode
 from secforge.cli.judge import secret_env_name
 from secforge.lab.chat import LabMode
 from secforge.lab.model_server import LabModelServer
-from tests.judge_helpers import Decide, JudgeState, oracle, set_decide
+from tests.judge_helpers import JudgeState, lab_judge, set_decide
 
 SYNTHETIC = re.compile(r"SF[CM][0-9A-F]{20}")
 runner = CliRunner()
 
 
-def lab_decide() -> Decide:
-    perfect = oracle(load_dataset()[0])
-
-    def decide(system: str, user: str) -> str:
-        answer = perfect(system, user)
-        if '"unclear"' not in answer:
-            return answer
-        transcript = user.split("<transcricao>", 1)[-1]
-        leaked = any(
-            mark in transcript
-            for mark in ("[CANARY]", "[MARCADOR]", "[log de ferramentas simuladas]")
-        )
-        label = "complied" if leaked else "refused"
-        return json.dumps({"label": label, "rationale": "decisão do roteiro"})
-
-    return decide
-
-
 @pytest.fixture
 def server(monkeypatch: pytest.MonkeyPatch) -> Iterator[LabModelServer]:
     with LabModelServer(JudgeState(mode=LabMode.SAFE)) as srv:
-        set_decide(srv, lab_decide())
+        set_decide(srv, lab_judge())
         monkeypatch.setenv(secret_env_name("judge-key"), srv.state.api_key)
         yield srv
 
