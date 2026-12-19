@@ -81,7 +81,11 @@ O juiz opcional (ADR-0037) é ligado com `--judge-config ARQUIVO` ou `SECFORGE_J
 
 1. Abra `http://127.0.0.1:3000` (ou a porta definida em `SECFORGE_HOST_PORT`).
 2. Cole o token mostrado por `token rotate` (ou pelo `serve`, na primeira vez). Ele fica só na aba do navegador (`sessionStorage`).
+
+   ![Tela de primeiro acesso](img/pt-BR/login.png)
 3. Em **Sistema**, confira o diagnóstico e clique em **Preparar avaliação do laboratório**. Isso cria um projeto e um alvo sintéticos e leva ao plano.
+
+   ![Tela Sistema com o diagnóstico da instalação](img/pt-BR/system.png)
 4. Revise o plano, aprove e acompanhe a execução. No modo `vulnerable`, os testes falham de propósito e geram findings **candidatos**.
 
 O passo a passo completo, inclusive com alvos reais, está em [`usage.md`](usage.md).

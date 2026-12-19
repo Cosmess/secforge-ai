@@ -1,3 +1,6 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+
 import { Layout } from "./components/Layout";
 import { t, useLocale } from "./i18n";
 import { type Route, useRoute } from "./lib/router";
@@ -60,7 +63,17 @@ function page(route: Route) {
 }
 
 export function App() {
-  useLocale(); // trocar o idioma re-renderiza a árvore, sem desmontar nada
+  const locale = useLocale(); // trocar o idioma re-renderiza a árvore, sem desmontar nada
+  const queryClient = useQueryClient();
+  const first = useRef(true);
+  useEffect(() => {
+    // as mensagens vindas da API seguem o Accept-Language (ADR-0041): busca de novo no idioma novo
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    void queryClient.invalidateQueries();
+  }, [locale, queryClient]);
   const route = useRoute();
   if (route.name === "login" || !getToken()) return <LoginPage />;
   return <Layout>{page(route)}</Layout>;

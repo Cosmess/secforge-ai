@@ -268,6 +268,7 @@ class FindingPage(StrictModel):
 
 class SystemCheck(StrictModel):
     name: ShortText
+    label: ShortText = Field(description="Nome para exibir, no idioma da requisição (ADR-0041).")
     ok: bool
     detail: ShortText
     required: bool

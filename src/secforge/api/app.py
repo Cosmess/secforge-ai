@@ -92,7 +92,7 @@ from secforge.assessment.target_runner import (
 )
 from secforge.assessment.triage import ALLOWED_TRANSITIONS, TransitionError
 from secforge.catalog import Catalog
-from secforge.diagnostics import Check, run_checks
+from secforge.diagnostics import Check, check_label, run_checks
 from secforge.domain import (
     AssessmentReport,
     AssessmentState,
@@ -756,13 +756,21 @@ def _routes_system(
         checks = run_checks()
         current, head = migrate.current_revision(store.engine), migrate.head_revision()
         checks.append(
-            Check("Banco de dados", current == head, f"revisão {current} (mais recente: {head})")
+            Check(
+                "Banco de dados",
+                current == head,
+                tr("api.system.db_revision", current=current, head=head),
+            )
         )
         checks.append(
             Check(
                 "Engine Promptfoo",
                 promptfoo_configured,
-                "binário configurado" if promptfoo_configured else "não configurado (opcional)",
+                tr(
+                    "api.system.promptfoo_set"
+                    if promptfoo_configured
+                    else "api.system.promptfoo_unset"
+                ),
                 required=False,
             )
         )
@@ -771,7 +779,13 @@ def _routes_system(
             catalog_version=ctx.catalog.version,
             healthy=all(c.ok for c in checks if c.required),
             checks=tuple(
-                SystemCheck(name=c.name, ok=c.ok, detail=c.detail, required=c.required)
+                SystemCheck(
+                    name=c.name,
+                    label=check_label(c.name),
+                    ok=c.ok,
+                    detail=c.detail,
+                    required=c.required,
+                )
                 for c in checks
             ),
             allowed_environments=tuple(e for e in Environment if ctx.engine.environment_allowed(e)),

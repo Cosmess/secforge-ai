@@ -4,6 +4,17 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado
+
+- Capturas de tela no README e nos guias de instalação e uso, nos quatro idiomas (`docs/img/<idioma>/`), geradas por `scripts/capture_screenshots.py` só com o laboratório sintético.
+- `GET /v1/system`: campo `label` em cada verificação, com o nome no idioma da requisição; o `name` segue como identificador estável.
+
+### Corrigido
+
+- Trocar o idioma da interface busca de novo os dados da API, que passam a vir no idioma novo.
+- O menu do topo quebrava palavras em idiomas com rótulos longos; agora os itens passam para a linha de baixo inteiros.
+- Os detalhes de banco de dados e do Promptfoo na tela Sistema eram sempre em português.
+
 ## [0.2.0] - 2026-12-18
 
 Internacionalização (documentação, interface, CLI e erros da API em inglês, chinês simplificado e russo), correções da auditoria de segurança de dezembro de 2026 e teste integrado com a API da Anthropic.

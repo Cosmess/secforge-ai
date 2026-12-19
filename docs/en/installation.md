@@ -1,4 +1,4 @@
-<!-- i18n-source: docs/installation.md sha256:81a756a1110c6d6360819cc6b56f3969c5c1f5ae95752109398cf797a3b2a566 -->
+<!-- i18n-source: docs/installation.md sha256:1830dde17bc81212093571bdefc294a310a2554e4bf2ea73eeb042bbe79e80f2 -->
 # Installation
 
 *Translated from the [Portuguese original](../installation.md). If they differ, the Portuguese version is authoritative.*
@@ -84,7 +84,11 @@ The optional judge (ADR-0037) is enabled with `--judge-config ARQUIVO` or `SECFO
 
 1. Open `http://127.0.0.1:3000` (or the port set in `SECFORGE_HOST_PORT`).
 2. Paste the token shown by `token rotate` (or by `serve`, the first time). It is kept only in the browser tab (`sessionStorage`).
+
+   ![First access screen](../img/en/login.png)
 3. In **System**, check the diagnostics and click **Prepare lab assessment**. This creates a synthetic project and target and takes you to the plan.
+
+   ![System screen with the installation checks](../img/en/system.png)
 4. Review the plan, approve it and follow the run. In `vulnerable` mode, the tests fail on purpose and produce **candidate** findings.
 
 The complete walkthrough, including real targets, is in [`usage.md`](usage.md).

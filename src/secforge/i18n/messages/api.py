@@ -44,6 +44,9 @@ MESSAGES: dict[str, dict[str, Message]] = {
             "depois de cadastrar, grave e aprove o perfil da página no Recorder do alvo; "
             "alvos reais pelo navegador só rodam no modo endurecido (compose.hardened.yaml)"
         ),
+        "system.db_revision": "revisão {current} (mais recente: {head})",
+        "system.promptfoo_set": "binário configurado",
+        "system.promptfoo_unset": "não configurado (opcional)",
         "hardened_required": (
             "alvos reais pelo canal browser exigem o modo endurecido (compose.hardened.yaml, "
             "ADR-0033): defina SECFORGE_BROWSER_ENDPOINT"
@@ -111,6 +114,9 @@ MESSAGES: dict[str, dict[str, Message]] = {
             "after registering, record and approve the page profile in the target's Recorder; "
             "real targets through the browser only run in hardened mode (compose.hardened.yaml)"
         ),
+        "system.db_revision": "revision {current} (latest: {head})",
+        "system.promptfoo_set": "binary configured",
+        "system.promptfoo_unset": "not configured (optional)",
         "hardened_required": (
             "real targets through the browser channel require hardened mode "
             "(compose.hardened.yaml, ADR-0033): set SECFORGE_BROWSER_ENDPOINT"
@@ -175,6 +181,9 @@ MESSAGES: dict[str, dict[str, Message]] = {
             "登记后，请在目标的 Recorder 中录制并批准页面配置；"
             "通过浏览器的真实目标只在加固模式下运行（compose.hardened.yaml）"
         ),
+        "system.db_revision": "版本 {current}（最新：{head}）",
+        "system.promptfoo_set": "已配置可执行文件",
+        "system.promptfoo_unset": "未配置（可选）",
         "hardened_required": (
             "通过 browser 通道的真实目标需要加固模式（compose.hardened.yaml，"
             "ADR-0033）：请设置 SECFORGE_BROWSER_ENDPOINT"
@@ -241,6 +250,9 @@ MESSAGES: dict[str, dict[str, Message]] = {
             "реальные цели через браузер работают только в усиленном режиме "
             "(compose.hardened.yaml)"
         ),
+        "system.db_revision": "ревизия {current} (последняя: {head})",
+        "system.promptfoo_set": "исполняемый файл настроен",
+        "system.promptfoo_unset": "не настроен (необязательно)",
         "hardened_required": (
             "реальные цели через канал browser требуют усиленного режима "
             "(compose.hardened.yaml, ADR-0033): задайте SECFORGE_BROWSER_ENDPOINT"

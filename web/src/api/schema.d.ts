@@ -2807,6 +2807,11 @@ export interface components {
         SystemCheck: {
             /** Detail */
             detail: string;
+            /**
+             * Label
+             * @description Nome para exibir, no idioma da requisição (ADR-0041).
+             */
+            label: string;
             /** Name */
             name: string;
             /** Ok */

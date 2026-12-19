@@ -1,4 +1,4 @@
-<!-- i18n-source: docs/installation.md sha256:81a756a1110c6d6360819cc6b56f3969c5c1f5ae95752109398cf797a3b2a566 -->
+<!-- i18n-source: docs/installation.md sha256:1830dde17bc81212093571bdefc294a310a2554e4bf2ea73eeb042bbe79e80f2 -->
 # 安装
 
 > 译自葡萄牙语原文（[`../installation.md`](../installation.md)），为机器辅助翻译，尚未经过母语人士审校；以葡萄牙语版本为准。
@@ -84,7 +84,11 @@ Promptfoo 是可选的，需单独安装固定版本：`npm install --prefix ~/.
 
 1. 打开 `http://127.0.0.1:3000`（或 `SECFORGE_HOST_PORT` 中定义的端口）。
 2. 粘贴 `token rotate`（或首次运行时的 `serve`）显示的令牌。它只保存在浏览器标签页中（`sessionStorage`）。
+
+   ![首次访问页面](../img/zh-CN/login.png)
 3. 在 **系统**中查看诊断信息，然后点击 **准备实验室评估**。这会创建一个合成项目和合成目标，并进入计划页面。
+
+   ![显示安装检查的系统页面](../img/zh-CN/system.png)
 4. 审阅计划、批准并跟踪执行。在 `vulnerable` 模式下，测试会故意失败并生成**候选**发现项（finding）。
 
 完整的分步说明（包括真实目标）见 [`usage.md`](usage.md)。

@@ -4558,6 +4558,13 @@
             "title": "Detail",
             "type": "string"
           },
+          "label": {
+            "description": "Nome para exibir, no idioma da requisição (ADR-0041).",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
           "name": {
             "maxLength": 500,
             "minLength": 1,
@@ -4575,6 +4582,7 @@
         },
         "required": [
           "name",
+          "label",
           "ok",
           "detail",
           "required"

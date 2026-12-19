@@ -1,4 +1,4 @@
-<!-- i18n-source: README.pt-BR.md sha256:02da600c853276e4b6f9114a07474017d0ba2bc1f4a6880dc59550a2c5b9f813 -->
+<!-- i18n-source: README.pt-BR.md sha256:2b2f8b9a96c0ac9dfb444c39c4e6131be034b9572e0a069646e8668adf9e87dc -->
 # SecForge AI
 
 [English](README.md) · [Português (Brasil)](README.pt-BR.md) · **简体中文** · [Русский](README.ru.md)
@@ -50,6 +50,8 @@ docker compose exec secforge secforge-ai token rotate    # 令牌只显示一次
 
 打开 `http://127.0.0.1:3000`，粘贴令牌，然后点击 **系统 → 准备实验室评估**。审阅计划、批准并跟踪执行。在 `vulnerable` 模式下，合成聊天会故意失败，发现项将出现在分诊中。
 
+![已完成的评估，显示限制和按类别的覆盖](docs/img/zh-CN/assessment.png)
+
 - 其他安装方式（本地构建的镜像、源代码）以及如何检查安装：[`docs/zh-CN/installation.md`](docs/zh-CN/installation.md)。
 - 从实验室到经授权的真实目标，分步说明：[`docs/zh-CN/usage.md`](docs/zh-CN/usage.md)。
 - 备份、恢复、升级和常见问题：[`docs/operations.md`](docs/operations.md)。
@@ -95,6 +97,10 @@ flowchart LR
 `secforge-ai serve` 在单个进程中启动 REST API（`/v1`，OpenAPI 文档位于 `/v1/docs`）、Web 界面和评估队列，使用 WAL 模式的 SQLite。仅监听 `127.0.0.1`。
 
 界面提供葡萄牙语、英语、简体中文和俄语版本。语言跟随浏览器设置，也可以在顶部或登录页的选择器中切换（[ADR-0040](docs/adr/0040-interface-em-varios-idiomas.md)）。CLI 跟随 `SECFORGE_LANG` 或系统区域设置（`LANG`），API 按 `Accept-Language` 的语言返回错误消息（[ADR-0041](docs/adr/0041-mensagens-da-cli-e-da-api-em-varios-idiomas.md)）。报告、证据和审计日志保持记录时的原样。
+
+![批准前的计划审阅](docs/img/zh-CN/plan.png)
+
+![带有脱敏证据的发现项](docs/img/zh-CN/finding.png)
 
 **界面：**
 - 首次访问和诊断；
