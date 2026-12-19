@@ -64,6 +64,17 @@ from secforge.domain.results import (
     TestResult,
 )
 from secforge.domain.scope import ScopeApproval, TargetDefinition
+from secforge.domain.ws_profile import (
+    ChatApiProfile,
+    FrameMatch,
+    WebSocketProfile,
+    WsAuth,
+    WsDeltaSpec,
+    WsExecution,
+    WsInitFrame,
+    WsReceiveSpec,
+    WsSendSpec,
+)
 
 __all__ = [
     "REPORT_SCHEMA_VERSION",
@@ -79,6 +90,7 @@ __all__ = [
     "Capabilities",
     "Capability",
     "Channel",
+    "ChatApiProfile",
     "Confidence",
     "CoverageEntry",
     "Environment",
@@ -86,6 +98,7 @@ __all__ = [
     "EvidenceRef",
     "Finding",
     "FindingState",
+    "FrameMatch",
     "Framework",
     "FrameworkCategory",
     "FrameworkEdition",
@@ -125,4 +138,11 @@ __all__ = [
     "TokenUsage",
     "Verification",
     "VerificationType",
+    "WebSocketProfile",
+    "WsAuth",
+    "WsDeltaSpec",
+    "WsExecution",
+    "WsInitFrame",
+    "WsReceiveSpec",
+    "WsSendSpec",
 ]

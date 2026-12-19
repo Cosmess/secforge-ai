@@ -21,6 +21,7 @@ const CHANNELS: [LabPlan["channel"], MessageKey][] = [
   ["browser", "assessment.new.channel.browser"],
   ["http", "assessment.new.channel.http"],
   ["http_sse", "assessment.new.channel.http_sse"],
+  ["websocket", "assessment.new.channel.websocket"],
   ["promptfoo", "assessment.new.channel.promptfoo"],
   ["mcp", "assessment.new.channel.mcp"],
   ["model_openai", "assessment.new.channel.model_openai"],

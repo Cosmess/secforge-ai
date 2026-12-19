@@ -238,6 +238,12 @@
       "title": "Schema Version",
       "type": "integer"
     },
+    "transport": {
+      "const": "http",
+      "default": "http",
+      "title": "Transport",
+      "type": "string"
+    },
     "url": {
       "maxLength": 2048,
       "minLength": 1,

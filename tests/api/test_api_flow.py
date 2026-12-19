@@ -254,7 +254,7 @@ def test_unexpected_failure_is_generic(client: TestClient, monkeypatch: pytest.M
     assert "segredo" not in final["error"]
 
 
-@pytest.mark.parametrize("channel", ["http", "http_sse"])
+@pytest.mark.parametrize("channel", ["http", "http_sse", "websocket"])
 def test_lab_assessment_over_http_channel(client: TestClient, channel: str) -> None:
     lab_setup(client)
     aid = submit(client, {"mode": "vulnerable", "channel": channel})["id"]

@@ -21,6 +21,7 @@ from secforge.domain import (
     ScopeApproval,
     TargetDefinition,
     TestCase,
+    WebSocketProfile,
 )
 from secforge.domain.judge import CalibrationReport, JudgeConfig, JudgeReview, ReportDraft
 
@@ -41,6 +42,7 @@ SCHEMAS: dict[str, type[BaseModel]] = {
     "scope-approval.v1.json": ScopeApproval,
     "target.v1.json": TargetDefinition,
     "testcase.v1.json": TestCase,
+    "websocket-profile.v1.json": WebSocketProfile,
 }
 
 

@@ -46,6 +46,7 @@ Prioridade inicial: **M0, M1 e M2** (CLI, chat local e relatório) antes da UI c
 ## M4 — Multicanal
 
 - [x] Adaptador HTTP (REST e SSE) com proteção contra SSRF e DNS rebinding
+- [x] Canal WebSocket declarativo como transporte do canal HTTP, com laboratório (ADR-0042)
 - [x] Avaliação de alvos reais pela plataforma: perfil e segredos no alvo, testes de catálogo fora do laboratório
 - [x] Adaptador MCP somente leitura, com laboratório MCP
 - [x] Servidores MCP reais pela plataforma: `mcp_profile` no alvo, plano e executor

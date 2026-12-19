@@ -193,6 +193,9 @@ class HttpProfile(StrictModel):
     id: Identifier
     version: Annotated[int, Field(ge=1)] = 1
     channel: Literal["http"] = "http"
+    transport: Literal["http"] = "http"
+    """Transporte do canal `http`: requisições POST. A variante `websocket` é o
+    `WebSocketProfile` (ADR-0042)."""
     url: Annotated[str, StringConstraints(min_length=1, max_length=2048)]
     request: HttpRequestSpec
     response: HttpResponseSpec

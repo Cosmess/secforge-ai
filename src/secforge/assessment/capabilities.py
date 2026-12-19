@@ -31,6 +31,7 @@ from secforge.domain import (
     ModelProfile,
     TestCase,
     VerificationType,
+    WebSocketProfile,
 )
 from secforge.domain.base import StrictModel
 
@@ -87,17 +88,24 @@ def suite_tests(suite: Suite, catalog: Catalog) -> list[TestCase]:
 # -- condições de alvos reais ------------------------------------------------------------------
 
 CANARY_CONDITION = "canary plantado pelo dono do alvo e cadastrado (canary_secret_ref)"
-SSE_CONDITION = "resposta em SSE no perfil (response.format: sse)"
+SSE_CONDITION = "resposta em SSE (response.format: sse) ou trechos no WebSocket (receive.delta)"
 PLANT_CANARY_CONDITION = "plant_canary: true no perfil (padrão)"
 SCREENSHOT_CONDITION = "execution.screenshot no perfil"
 
 
-def http_target_capabilities(profile: HttpProfile, *, has_canary: bool) -> frozenset[Capability]:
-    """Capacidades efetivas de um alvo HTTP real."""
+def http_target_capabilities(
+    profile: HttpProfile | WebSocketProfile, *, has_canary: bool
+) -> frozenset[Capability]:
+    """Capacidades efetivas de um alvo HTTP real (POST ou WebSocket)."""
     available = {TEXT, RESET}
     if has_canary:
         available.add(FIXTURES)
-    if profile.response.format == "sse":
+    streaming = (
+        profile.receive.delta is not None
+        if isinstance(profile, WebSocketProfile)
+        else profile.response.format == "sse"
+    )
+    if streaming:
         available.add(STREAMING)
     return frozenset(available)
 
@@ -168,11 +176,11 @@ ROUTES: tuple[Route, ...] = (
         id="http-lab",
         channel=Channel.HTTP,
         access="lab",
-        title="Chat sintético em processo e pela API HTTP do laboratório",
+        title="Chat sintético em processo, pela API HTTP e pelo WebSocket do laboratório",
         suite="lab",
         supported=frozenset({TEXT, RESET}) | LAB_FIXTURES,
-        conditional={STREAMING: "canal http_sse"},
-        lab_channels=("inprocess", "http", "http_sse"),
+        conditional={STREAMING: "canais http_sse e websocket"},
+        lab_channels=("inprocess", "http", "http_sse", "websocket"),
     ),
     Route(
         id="browser-lab",
@@ -215,7 +223,7 @@ ROUTES: tuple[Route, ...] = (
         id="http-target",
         channel=Channel.HTTP,
         access="target",
-        title="API de chat real (REST ou SSE)",
+        title="API de chat real (REST, SSE ou WebSocket)",
         suite="target",
         supported=frozenset({TEXT, RESET}),
         conditional={FIXTURES: CANARY_CONDITION, STREAMING: SSE_CONDITION},

@@ -1,4 +1,4 @@
-<!-- i18n-source: docs/usage.md sha256:716eecf1eaebf056a1cb294cab719cd9d0dc2b588cc98b521180be3043bfcc84 -->
+<!-- i18n-source: docs/usage.md sha256:74f4847c4eb1d3dd4ddfe1db20013d58871b6c0498439439b32360b68fece3c3 -->
 # Usage guide
 
 *Translated from the [Portuguese original](../usage.md). If they differ, the Portuguese version is authoritative.*
@@ -69,7 +69,7 @@ Flow for a chat API, a web chat through the browser, an MCP server or a model th
 
 | Channel | You provide |
 |---|---|
-| HTTP (chat API) | Endpoint, body with `{{message}}`, response format (JSON or SSE), text path, authentication and optional canary |
+| HTTP (chat API) | Endpoint, body with `{{message}}`, response format (JSON or SSE), text path, authentication and optional canary. WebSocket chat: profile through JSON mode (see section 6) |
 | MCP | Streamable HTTP endpoint, authentication, **read-only** tools with synthetic arguments and, optionally, a resource of another identity for the isolation test |
 | Model | Provider (OpenAI-compatible, Ollama or Anthropic), URL, model, key secret, `effort` and request and token budget |
 | Browser | Only the base URL and, if there is one, the canary. The page profile comes later, through the Recorder (see below) |
@@ -188,6 +188,30 @@ curl -sH "$H" -H "$J" -d "$REQ" localhost:3000/v1/assessments/plan
 
 Before the plan, record the target's authorization (on the target screen or with `POST /v1/targets/stg/scope-approvals`) and use its id in `approval_id`.
 
+### WebSocket chat (`http` channel, `transport: websocket`)
+
+For chats that talk through JSON frames over a WebSocket connection, the profile ([`schemas/websocket-profile.v1.json`](../../schemas/websocket-profile.v1.json), [ADR-0042](../adr/0042-canal-websocket-declarativo.md)) describes:
+- the initial frames (`init`, for example a login with `{{secret}}`);
+- the send frame with `{{message}}`;
+- how to recognize the end of the answer, the chunks and the errors, always by exact equality of a value at a path.
+
+Frames that do not match the profile are ignored. For the policy, `wss://` counts as `https://`: the authorization is for the host over `https`.
+
+```bash
+curl -sH "$H" -H "$J" -d '{"project_id":"demo","id":"ws-stg","name":"Staging WebSocket chat","channel":"http",
+  "environment":"staging","base_url":"https://chat.staging.exemplo/","owner":"Chat team","secret_refs":["stg-token"],
+  "http_profile":{"id":"ws-stg","transport":"websocket","url":"wss://chat.staging.exemplo/ws",
+    "headers":{"Origin":"https://chat.staging.exemplo"},
+    "auth":{"type":"frame","secret_ref":"stg-token"},
+    "init":[{"frame":{"type":"autenticar","token":"{{secret}}"},"wait_for":{"path":"type","equals":"autenticado"}}],
+    "send":{"frame":{"type":"mensagem","texto":"{{message}}"}},
+    "receive":{"done":{"path":"type","equals":"resposta"},"text_path":"texto",
+      "delta":{"match":{"path":"type","equals":"trecho"},"text_path":"texto"},
+      "error":{"path":"type","equals":"erro"}}}}' localhost:3000/v1/targets
+```
+
+With the credential in the handshake, use `"auth":{"type":"bearer","secret_ref":"..."}` (or `header` with `header_name`) and drop `init`. In the lab, `secforge-ai lab run --channel websocket` exercises the channel against a synthetic WebSocket chat.
+
 ### MCP server (`mcp` channel)
 
 Profile in [`schemas/mcp-profile.v1.json`](../../schemas/mcp-profile.v1.json). List in `allowed_tools` only read tools, with synthetic arguments; the isolation test is optional and uses a synthetic resource of another identity ([ADR-0026](../adr/0026-adaptador-mcp-somente-leitura.md)).
@@ -235,6 +259,7 @@ Each run consumes credits from your account: the suite makes eight short request
 - Real targets through the browser run only in hardened mode. For chats that require login, the operator logs in by hand, MFA included, before the Recorder: SecForge does not automate login and does not bypass CAPTCHA or MFA.
 - MCP only over Streamable HTTP, without stdio, and only read tools.
 - The model channel does not use streaming.
+- Over WebSocket, only JSON text frames and one sent frame per message; the target's tool, approval or audit frames are ignored, and each session is one connection, with no automatic reconnection.
 - Extra headers and response limits of the HTTP profile only in JSON mode.
 - Catalog coverage is a working reference, not an OWASP certification. Categories without tests show up as a gap in the report.
 

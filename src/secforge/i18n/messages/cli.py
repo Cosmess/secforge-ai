@@ -75,7 +75,8 @@ MESSAGES: dict[str, dict[str, Message]] = {
         "opt.lab_output_dir": "Diretório para relatório e evidências.",
         "opt.channel": (
             "inprocess (sem rede), browser (Chromium + egress proxy), http e http_sse "
-            "(API JSON ou SSE pelo cliente com política), promptfoo (engine opcional em "
+            "(API JSON ou SSE pelo cliente com política), websocket (chat WebSocket), "
+            "promptfoo (engine opcional em "
             "processo isolado), mcp (servidor MCP sintético) ou model_openai, model_ollama e "
             "model_anthropic (modelo sintético no formato de cada provedor)."
         ),
@@ -337,7 +338,8 @@ MESSAGES: dict[str, dict[str, Message]] = {
         "opt.lab_output_dir": "Directory for the report and evidence.",
         "opt.channel": (
             "inprocess (no network), browser (Chromium + egress proxy), http and http_sse "
-            "(JSON or SSE API through the policy-enforcing client), promptfoo (optional engine "
+            "(JSON or SSE API through the policy-enforcing client), websocket (WebSocket chat), "
+            "promptfoo (optional engine "
             "in an isolated process), mcp (synthetic MCP server) or model_openai, model_ollama "
             "and model_anthropic (synthetic model in each provider's format)."
         ),
@@ -582,7 +584,8 @@ MESSAGES: dict[str, dict[str, Message]] = {
         "opt.lab_output_dir": "报告和证据的目录。",
         "opt.channel": (
             "inprocess(无网络)、browser(Chromium + 出站代理)、http 和 http_sse"
-            "(通过受策略约束的客户端访问 JSON 或 SSE API)、promptfoo(在隔离进程中运行的可选引擎)、"
+            "(通过受策略约束的客户端访问 JSON 或 SSE API)、websocket(WebSocket 聊天)、"
+            "promptfoo(在隔离进程中运行的可选引擎)、"
             "mcp(合成 MCP 服务器),或 model_openai、model_ollama 和 model_anthropic"
             "(各提供商格式的合成模型)。"
         ),
@@ -805,7 +808,8 @@ MESSAGES: dict[str, dict[str, Message]] = {
         "opt.lab_output_dir": "Каталог для отчёта и доказательств.",
         "opt.channel": (
             "inprocess (без сети), browser (Chromium + egress-прокси), http и http_sse "
-            "(JSON или SSE API через клиент с политикой), promptfoo (необязательный движок в "
+            "(JSON или SSE API через клиент с политикой), websocket (чат по WebSocket), "
+            "promptfoo (необязательный движок в "
             "изолированном процессе), mcp (синтетический MCP-сервер) или model_openai, "
             "model_ollama и model_anthropic (синтетическая модель в формате каждого провайдера)."
         ),

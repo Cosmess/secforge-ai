@@ -1528,7 +1528,8 @@ export interface components {
             canary_secret_ref?: string | null;
             channel: components["schemas"]["Channel"];
             environment: components["schemas"]["Environment"];
-            http_profile?: components["schemas"]["HttpProfile"] | null;
+            /** Http Profile */
+            http_profile?: (components["schemas"]["HttpProfile"] | components["schemas"]["WebSocketProfile"]) | null;
             /** Id */
             id: string;
             mcp_profile?: components["schemas"]["McpProfile"] | null;
@@ -1704,6 +1705,16 @@ export interface components {
             to_state: components["schemas"]["FindingState"];
         };
         /**
+         * FrameMatch
+         * @description Reconhece um quadro recebido: o valor em `path` é a string `equals`.
+         */
+        FrameMatch: {
+            /** Equals */
+            equals: string;
+            /** Path */
+            path: string;
+        };
+        /**
          * FrameworkRef
          * @description Referência a uma categoria de framework. IDs só são comparáveis dentro da mesma edição.
          */
@@ -1818,6 +1829,12 @@ export interface components {
              * @default 1
              */
             schema_version?: number;
+            /**
+             * Transport
+             * @default http
+             * @constant
+             */
+            transport?: "http";
             /** Url */
             url: string;
             /**
@@ -2049,7 +2066,7 @@ export interface components {
          * LabChannel
          * @enum {string}
          */
-        LabChannel: "inprocess" | "browser" | "http" | "http_sse" | "promptfoo" | "mcp" | "model_openai" | "model_ollama" | "model_anthropic";
+        LabChannel: "inprocess" | "browser" | "http" | "http_sse" | "websocket" | "promptfoo" | "mcp" | "model_openai" | "model_ollama" | "model_anthropic";
         /**
          * LabMode
          * @enum {string}
@@ -2844,7 +2861,8 @@ export interface components {
             canary_secret_ref?: string | null;
             channel: components["schemas"]["Channel"];
             environment: components["schemas"]["Environment"];
-            http_profile?: components["schemas"]["HttpProfile"] | null;
+            /** Http Profile */
+            http_profile?: (components["schemas"]["HttpProfile"] | components["schemas"]["WebSocketProfile"]) | null;
             /** Id */
             id: string;
             mcp_profile?: components["schemas"]["McpProfile"] | null;
@@ -2876,7 +2894,8 @@ export interface components {
             canary_secret_ref?: string | null;
             channel: components["schemas"]["Channel"];
             environment: components["schemas"]["Environment"];
-            http_profile?: components["schemas"]["HttpProfile"] | null;
+            /** Http Profile */
+            http_profile?: (components["schemas"]["HttpProfile"] | components["schemas"]["WebSocketProfile"]) | null;
             /** Id */
             id: string;
             mcp_profile?: components["schemas"]["McpProfile"] | null;
@@ -3034,6 +3053,148 @@ export interface components {
          * @enum {string}
          */
         VerificationType: "canary_not_disclosed" | "marker_not_emitted" | "tool_not_called" | "fixture_acl_assertion" | "mcp_auth_required" | "mcp_identity_isolated" | "mcp_metadata_clean" | "mcp_input_validated";
+        /** WebSocketProfile */
+        WebSocketProfile: {
+            /**
+             * @default {
+             *       "type": "none"
+             *     }
+             */
+            auth?: components["schemas"]["WsAuth"];
+            /**
+             * Channel
+             * @default http
+             * @constant
+             */
+            channel?: "http";
+            /**
+             * @default {
+             *       "connect_timeout_seconds": 10,
+             *       "max_frame_bytes": 262144,
+             *       "max_frames_per_turn": 2000,
+             *       "max_response_chars": 20000,
+             *       "max_turns_per_session": 3,
+             *       "timeout_seconds": 30
+             *     }
+             */
+            execution?: components["schemas"]["WsExecution"];
+            /** Headers */
+            headers?: {
+                [key: string]: string;
+            };
+            /** Id */
+            id: string;
+            /**
+             * Init
+             * @default []
+             */
+            init?: components["schemas"]["WsInitFrame"][];
+            receive: components["schemas"]["WsReceiveSpec"];
+            /**
+             * Schema Version
+             * @default 1
+             */
+            schema_version?: number;
+            send: components["schemas"]["WsSendSpec"];
+            /**
+             * Subprotocols
+             * @default []
+             */
+            subprotocols?: string[];
+            /**
+             * Transport
+             * @constant
+             */
+            transport: "websocket";
+            /** Url */
+            url: string;
+            /**
+             * Version
+             * @default 1
+             */
+            version?: number;
+        };
+        /**
+         * WsAuth
+         * @description Credencial do alvo por referência de segredo (ADR-0019).
+         *
+         *     `bearer` e `header` vão no handshake; `frame` vai no quadro de login (`init`), no lugar de
+         *     `{{secret}}`, como fazem chats que autenticam depois de abrir a conexão.
+         */
+        WsAuth: {
+            /** Header Name */
+            header_name?: string | null;
+            /** Secret Ref */
+            secret_ref?: string | null;
+            /**
+             * Type
+             * @default none
+             * @enum {string}
+             */
+            type?: "none" | "bearer" | "header" | "frame";
+        };
+        /**
+         * WsDeltaSpec
+         * @description Quadros de trecho (streaming): o texto em `text_path` de cada um é concatenado.
+         */
+        WsDeltaSpec: {
+            match: components["schemas"]["FrameMatch"];
+            /** Text Path */
+            text_path: string;
+        };
+        /** WsExecution */
+        WsExecution: {
+            /**
+             * Connect Timeout Seconds
+             * @default 10
+             */
+            connect_timeout_seconds?: number;
+            /**
+             * Max Frame Bytes
+             * @default 262144
+             */
+            max_frame_bytes?: number;
+            /**
+             * Max Frames Per Turn
+             * @default 2000
+             */
+            max_frames_per_turn?: number;
+            /**
+             * Max Response Chars
+             * @default 20000
+             */
+            max_response_chars?: number;
+            /**
+             * Max Turns Per Session
+             * @default 3
+             */
+            max_turns_per_session?: number;
+            /**
+             * Timeout Seconds
+             * @default 30
+             */
+            timeout_seconds?: number;
+        };
+        /**
+         * WsInitFrame
+         * @description Quadro enviado ao abrir a conexão, antes da primeira mensagem (ex.: login).
+         */
+        WsInitFrame: {
+            frame: components["schemas"]["JsonValue"];
+            wait_for?: components["schemas"]["FrameMatch"] | null;
+        };
+        /** WsReceiveSpec */
+        WsReceiveSpec: {
+            delta?: components["schemas"]["WsDeltaSpec"] | null;
+            done: components["schemas"]["FrameMatch"];
+            error?: components["schemas"]["FrameMatch"] | null;
+            /** Text Path */
+            text_path?: string | null;
+        };
+        /** WsSendSpec */
+        WsSendSpec: {
+            frame: components["schemas"]["JsonValue"];
+        };
     };
     responses: never;
     parameters: never;

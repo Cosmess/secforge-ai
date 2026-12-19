@@ -21,6 +21,7 @@ CHANNELS = [
     LabChannel.INPROCESS,
     LabChannel.HTTP,
     LabChannel.HTTP_SSE,
+    LabChannel.WEBSOCKET,
     LabChannel.MCP,
     LabChannel.MODEL_OPENAI,
     LabChannel.MODEL_OLLAMA,

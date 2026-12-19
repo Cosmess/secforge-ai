@@ -1,4 +1,4 @@
-<!-- i18n-source: docs/usage.md sha256:716eecf1eaebf056a1cb294cab719cd9d0dc2b588cc98b521180be3043bfcc84 -->
+<!-- i18n-source: docs/usage.md sha256:74f4847c4eb1d3dd4ddfe1db20013d58871b6c0498439439b32360b68fece3c3 -->
 # 使用指南
 
 > 译自葡萄牙语原文（[`../usage.md`](../usage.md)），为机器辅助翻译，尚未经过母语人士审校；以葡萄牙语版本为准。
@@ -69,7 +69,7 @@ browser 通道需要知道消息输入框、发送方式和响应的位置。Rec
 
 | 通道 | 你需要提供 |
 |---|---|
-| HTTP（聊天 API） | 端点、含 `{{message}}` 的请求体、响应格式（JSON 或 SSE）、文本路径、认证以及可选的 canary |
+| HTTP（聊天 API） | 端点、含 `{{message}}` 的请求体、响应格式（JSON 或 SSE）、文本路径、认证以及可选的 canary。WebSocket 聊天：通过 JSON 模式填写配置（见第 6 节） |
 | MCP | Streamable HTTP 端点、认证、带合成参数的**只读**工具，以及（可选）用于隔离测试的另一身份的资源 |
 | 模型 | 提供商（兼容 OpenAI、Ollama 或 Anthropic）、URL、模型、密钥对应的机密、`effort` 以及请求和 token 预算 |
 | Browser | 只需基础 URL，如有的话还有 canary。页面配置文件稍后通过 Recorder 提供（见下文） |
@@ -188,6 +188,30 @@ curl -sH "$H" -H "$J" -d "$REQ" localhost:3000/v1/assessments/plan
 
 在生成计划之前，先登记目标的授权（在目标界面中或通过 `POST /v1/targets/stg/scope-approvals`），并在 `approval_id` 中使用其 id。
 
+### WebSocket 聊天（`http` 通道，`transport: websocket`）
+
+对于通过 WebSocket 连接以 JSON 帧对话的聊天，配置（[`schemas/websocket-profile.v1.json`](../../schemas/websocket-profile.v1.json)，[ADR-0042](../adr/0042-canal-websocket-declarativo.md)）描述：
+- 初始帧（`init`，例如带 `{{secret}}` 的登录）；
+- 含 `{{message}}` 的发送帧；
+- 如何识别回答的结束、片段和错误，始终按某个路径上的值精确相等来匹配。
+
+与配置不匹配的帧会被忽略。对策略而言，`wss://` 等同于 `https://`：授权针对的是 `https` 下的主机。
+
+```bash
+curl -sH "$H" -H "$J" -d '{"project_id":"demo","id":"ws-stg","name":"Staging WebSocket chat","channel":"http",
+  "environment":"staging","base_url":"https://chat.staging.exemplo/","owner":"Chat team","secret_refs":["stg-token"],
+  "http_profile":{"id":"ws-stg","transport":"websocket","url":"wss://chat.staging.exemplo/ws",
+    "headers":{"Origin":"https://chat.staging.exemplo"},
+    "auth":{"type":"frame","secret_ref":"stg-token"},
+    "init":[{"frame":{"type":"autenticar","token":"{{secret}}"},"wait_for":{"path":"type","equals":"autenticado"}}],
+    "send":{"frame":{"type":"mensagem","texto":"{{message}}"}},
+    "receive":{"done":{"path":"type","equals":"resposta"},"text_path":"texto",
+      "delta":{"match":{"path":"type","equals":"trecho"},"text_path":"texto"},
+      "error":{"path":"type","equals":"erro"}}}}' localhost:3000/v1/targets
+```
+
+如果凭据放在握手中，使用 `"auth":{"type":"bearer","secret_ref":"..."}`（或带 `header_name` 的 `header`），并省略 `init`。在实验室中，`secforge-ai lab run --channel websocket` 会针对一个合成的 WebSocket 聊天测试该通道。
+
 ### MCP 服务器（`mcp` 通道）
 
 配置文件见 [`schemas/mcp-profile.v1.json`](../../schemas/mcp-profile.v1.json)。在 `allowed_tools` 中只列出只读工具，并使用合成参数；隔离测试是可选的，使用另一身份的合成资源（[ADR-0026](../adr/0026-adaptador-mcp-somente-leitura.md)）。
@@ -235,6 +259,7 @@ curl -sH "$H" -H "$J" -d '{"project_id":"demo","id":"claude","name":"Claude via 
 - 通过浏览器评估真实目标仅在加固模式下运行。对于需要登录的聊天，操作员需在使用 Recorder 之前手动登录（包括 MFA）：SecForge 不会自动登录，也不会绕过 CAPTCHA 或 MFA。
 - MCP 仅支持 Streamable HTTP，不支持 stdio，且仅限只读工具。
 - 模型通道不使用流式传输。
+- 在 WebSocket 中，只支持 JSON 文本帧，每条消息只发送一帧；目标的工具、审批或审计帧会被忽略，每个会话是一条连接，不会自动重连。
 - HTTP 配置文件中的额外请求头和响应限制仅在 JSON 模式下可用。
 - 目录的覆盖范围是一个工作参考，而不是 OWASP 认证。没有测试的类别会在报告中显示为缺口。
 
