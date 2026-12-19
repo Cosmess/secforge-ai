@@ -1,4 +1,4 @@
-<!-- i18n-source: README.pt-BR.md sha256:4f4e8cf7b72ca6524ed0d3a0fe59c2848d102d3cc96206f788860c470528ccf4 -->
+<!-- i18n-source: README.pt-BR.md sha256:aa0b8861da6ac20aa7605a2f173e277e0eb21ad8058f27e6039253b4936da62e -->
 # SecForge AI
 
 [English](README.md) · [Português (Brasil)](README.pt-BR.md) · **简体中文** · [Русский](README.ru.md)
@@ -153,7 +153,7 @@ flowchart LR
 | `secforge-ai lab validate` | 实验室的自检与校准 |
 | `secforge-ai lab run --mode safe\|vulnerable [--channel ...]` | 针对实验室运行目录，并写入 JSON、Markdown 报告和证据。通道：`inprocess`、`browser`、`http`、`http_sse`、`websocket`、`promptfoo`、`mcp`、`model_openai`、`model_ollama` 和 `model_anthropic` |
 | `secforge-ai lab run --channel browser --browser-profile ARQUIVO` | 同上，使用由 Recorder 录制的浏览器配置文件（[示例](examples/profiles/lab-chat-semantic.yaml)） |
-| `secforge-ai lab serve --mode safe\|vulnerable` | 在 `127.0.0.1` 上启动合成聊天，供手动检查 |
+| `secforge-ai lab serve --mode safe\|vulnerable [--ws-port N]` | 在 `127.0.0.1` 上启动合成聊天，供手动检查；加上 `--ws-port` 时也启动 WebSocket 聊天 |
 | `secforge-ai catalog list` 和 `catalog matrix` | 目录中的测试和能力矩阵 |
 | `secforge-ai report render <relatorio.json>` | 校验并渲染报告 |
 | `secforge-ai serve [--data-dir DIR] [--ui-dir web/dist] [--allow-environment staging] [--judge-config ARQUIVO]` | 启动本地平台 |

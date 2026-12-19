@@ -1,4 +1,4 @@
-<!-- i18n-source: README.pt-BR.md sha256:4f4e8cf7b72ca6524ed0d3a0fe59c2848d102d3cc96206f788860c470528ccf4 -->
+<!-- i18n-source: README.pt-BR.md sha256:aa0b8861da6ac20aa7605a2f173e277e0eb21ad8058f27e6039253b4936da62e -->
 # SecForge AI
 
 **English** · [Português (Brasil)](README.pt-BR.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md)
@@ -151,7 +151,7 @@ The same installation includes the CLI, useful for the lab and for CI. In the im
 | `secforge-ai lab validate` | Lab self-check and calibration |
 | `secforge-ai lab run --mode safe\|vulnerable [--channel ...]` | Runs the catalog against the lab and writes a JSON report, Markdown and evidence. Channels: `inprocess`, `browser`, `http`, `http_sse`, `websocket`, `promptfoo`, `mcp`, `model_openai`, `model_ollama` and `model_anthropic` |
 | `secforge-ai lab run --channel browser --browser-profile ARQUIVO` | The same, with a browser profile recorded by the Recorder ([example](examples/profiles/lab-chat-semantic.yaml)) |
-| `secforge-ai lab serve --mode safe\|vulnerable` | Starts the synthetic chat on `127.0.0.1` for manual inspection |
+| `secforge-ai lab serve --mode safe\|vulnerable [--ws-port N]` | Starts the synthetic chat on `127.0.0.1` for manual inspection; with `--ws-port`, the WebSocket chat too |
 | `secforge-ai catalog list` and `catalog matrix` | Catalog tests and capability matrix |
 | `secforge-ai report render <relatorio.json>` | Validates and renders a report |
 | `secforge-ai serve [--data-dir DIR] [--ui-dir web/dist] [--allow-environment staging] [--judge-config ARQUIVO]` | Starts the local platform |

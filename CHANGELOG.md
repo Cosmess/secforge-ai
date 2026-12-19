@@ -4,6 +4,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+## [0.3.0] - 2026-12-19
+
+Canal WebSocket: chats que conversam por quadros JSON passam a ser avaliados sem navegador, com a mesma política, autorização e relatório da API de chat.
+
 ### Adicionado
 
 - Canal WebSocket declarativo (ADR-0042): chats que conversam por quadros JSON numa conexão WebSocket são avaliados como alvos do canal `http`, com `transport: websocket` no `http_profile` (`schemas/websocket-profile.v1.json`).
@@ -11,7 +15,13 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
   - A credencial vai no handshake ou num quadro inicial, sempre por referência de segredo, e é removida do texto observado.
   - A política decide `ws`/`wss` como `http`/`https`, a conexão vai só aos IPs aprovados e o handshake não segue redirect.
 - `lab run --channel websocket` e o canal `websocket` nas avaliações de laboratório pela API e pela interface, com um chat WebSocket sintético em 127.0.0.1.
+- `lab serve --ws-port N`: sobe também o chat WebSocket do laboratório em 127.0.0.1, para inspeção manual.
 - Dependência `wsproto` 1.3.2 (MIT, sans-IO, depende só do `h11`).
+
+### Alterado
+
+- `HttpProfile` ganha `transport: http` (padrão). Perfis sem o campo continuam válidos, e o `http_profile` do alvo aceita os dois transportes (`schemas/target.v1.json`).
+- A especificação (`docs/SPEC.md`) registra o WebSocket como variante de transporte do canal HTTP.
 
 ### Corrigido
 
@@ -375,7 +385,8 @@ Primeira release. Plataforma local de avaliação de segurança de aplicações 
 - CI com lint, tipos, testes em Python 3.12 e 3.14, auditoria de dependências e varredura de segredos; Dependabot.
 - Documentação inicial: especificação, arquitetura, threat model, ADRs 0001 a 0011.
 
-[Não lançado]: https://github.com/Cosmess/secforge-ai/compare/v0.2.1...HEAD
+[Não lançado]: https://github.com/Cosmess/secforge-ai/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Cosmess/secforge-ai/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/Cosmess/secforge-ai/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/Cosmess/secforge-ai/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Cosmess/secforge-ai/releases/tag/v0.1.0

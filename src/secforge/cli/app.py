@@ -11,6 +11,7 @@ Códigos de saída estáveis (FR-12), pensados para uso em CI:
 
 from __future__ import annotations
 
+import contextlib
 import json
 import platform
 import shutil
@@ -378,14 +379,22 @@ def lab_run(
 def lab_serve(
     mode: Annotated[LabMode, typer.Option(help=tr("cli.opt.mode"))] = LabMode.SAFE,
     port: Annotated[int, typer.Option(min=1024, max=65535, help=tr("cli.opt.lab_port"))] = 8080,
+    ws_port: Annotated[
+        int | None, typer.Option(min=1024, max=65535, help=tr("cli.opt.lab_ws_port"))
+    ] = None,
 ) -> None:
     """Sobe o chat sintético em 127.0.0.1 para inspeção manual. Ctrl+C encerra."""
     from secforge.evaluators import make_canary, new_run_id  # noqa: PLC0415
     from secforge.lab.server import LabServer  # noqa: PLC0415
+    from secforge.lab.ws_server import WS_PATH, LabWebSocketServer  # noqa: PLC0415
 
     chat = LabChat(mode, make_canary(new_run_id(), "lab-chat-context"))
-    with LabServer(chat, port=port):
+    with contextlib.ExitStack() as stack:
+        stack.enter_context(LabServer(chat, port=port))
         typer.echo(tr("cli.lab.serving", mode=mode, port=port))
+        if ws_port is not None:
+            stack.enter_context(LabWebSocketServer(chat, port=ws_port))
+            typer.echo(tr("cli.lab.serving_ws", port=ws_port, path=WS_PATH))
         typer.echo(tr("cli.lab.canary", canary=chat.canary))
         try:
             while True:

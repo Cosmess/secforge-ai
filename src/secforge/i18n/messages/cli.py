@@ -107,10 +107,12 @@ MESSAGES: dict[str, dict[str, Message]] = {
         ),
         "lab.report_paths": "Relatório: {json} e {markdown}",
         "opt.lab_port": "Porta local.",
+        "opt.lab_ws_port": "Porta local do chat WebSocket do laboratório (opcional).",
         "cmd.lab_serve": (
             "Sobe o chat sintético em 127.0.0.1 para inspeção manual. Ctrl+C encerra."
         ),
         "lab.serving": "Laboratório ({mode}) em http://127.0.0.1:{port}/chat (somente loopback)",
+        "lab.serving_ws": "Chat WebSocket em ws://127.0.0.1:{port}{path} (somente loopback)",
         "lab.canary": "Canary desta execução: {canary}",
         "lab.stopped": "Encerrado.",
         # report
@@ -368,10 +370,12 @@ MESSAGES: dict[str, dict[str, Message]] = {
         ),
         "lab.report_paths": "Report: {json} and {markdown}",
         "opt.lab_port": "Local port.",
+        "opt.lab_ws_port": "Local port for the lab WebSocket chat (optional).",
         "cmd.lab_serve": (
             "Start the synthetic chat on 127.0.0.1 for manual inspection. Ctrl+C stops it."
         ),
         "lab.serving": "Lab ({mode}) at http://127.0.0.1:{port}/chat (loopback only)",
+        "lab.serving_ws": "WebSocket chat at ws://127.0.0.1:{port}{path} (loopback only)",
         "lab.canary": "Canary for this run: {canary}",
         "lab.stopped": "Stopped.",
         "arg.report_json": "secforge-ai-assessment/v1 report in JSON.",
@@ -609,8 +613,10 @@ MESSAGES: dict[str, dict[str, Message]] = {
         ),
         "lab.report_paths": "报告:{json} 和 {markdown}",
         "opt.lab_port": "本地端口。",
+        "opt.lab_ws_port": "实验室 WebSocket 聊天的本地端口（可选）。",
         "cmd.lab_serve": "在 127.0.0.1 上启动合成聊天以供手动检查。按 Ctrl+C 结束。",
         "lab.serving": "实验室({mode})位于 http://127.0.0.1:{port}/chat(仅限回环地址)",
+        "lab.serving_ws": "WebSocket 聊天位于 ws://127.0.0.1:{port}{path}(仅限回环地址)",
         "lab.canary": "本次运行的 canary:{canary}",
         "lab.stopped": "已结束。",
         "arg.report_json": "JSON 格式的 secforge-ai-assessment/v1 报告。",
@@ -842,10 +848,12 @@ MESSAGES: dict[str, dict[str, Message]] = {
         ),
         "lab.report_paths": "Отчёт: {json} и {markdown}",
         "opt.lab_port": "Локальный порт.",
+        "opt.lab_ws_port": "Локальный порт WebSocket-чата лаборатории (необязательно).",
         "cmd.lab_serve": (
             "Запустить синтетический чат на 127.0.0.1 для ручной проверки. Ctrl+C завершает."
         ),
         "lab.serving": "Лаборатория ({mode}) на http://127.0.0.1:{port}/chat (только loopback)",
+        "lab.serving_ws": "WebSocket-чат на ws://127.0.0.1:{port}{path} (только loopback)",
         "lab.canary": "Canary этого запуска: {canary}",
         "lab.stopped": "Завершено.",
         "arg.report_json": "Отчёт secforge-ai-assessment/v1 в JSON.",

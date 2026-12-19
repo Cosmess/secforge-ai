@@ -2,7 +2,7 @@
   "schema_version": "secforge-ai-assessment/v1",
   "assessment_id": "lab-example0001",
   "generated_at": "2026-12-15T12:00:00Z",
-  "tool_version": "0.2.1",
+  "tool_version": "0.3.0",
   "target": {
     "id": "lab-chat",
     "channel": "http",
