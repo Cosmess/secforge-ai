@@ -60,7 +60,7 @@ Prioridade inicial: **M0, M1 e M2** (CLI, chat local e relatório) antes da UI c
 - [x] Imagens amd64 e arm64 testadas separadamente (runners nativos) e pipeline de publicação no GHCR com SBOM, assinatura e proveniência
 - [x] Documentação de instalação e uso, processo de release e CHANGELOG da 0.1.0
 - [x] Release `v0.1.0`: tag, primeira publicação no GHCR e release no GitHub
-- [ ] Release `v0.2.1`: correções da interface multilíngue, capturas de tela na documentação e smoke do CI
+- [x] Release `v0.2.1`: correções da interface multilíngue, capturas de tela na documentação e smoke do CI
 - [x] Release `v0.2.0`: internacionalização (ADRs 0039 a 0041), correções da auditoria de dezembro de 2026 e teste integrado com a Anthropic
 
 ## M6 — Assistência IA (opcional)

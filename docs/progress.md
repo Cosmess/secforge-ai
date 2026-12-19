@@ -101,7 +101,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
   - `secforge.assessment.drafting`: rascunho de resumo executivo só com dados estruturados, JSON validado, `unverified_numbers`; `judge draft`, `GET|POST /v1/assessments/{id}/report-draft` (só em memória), auditoria `report.drafted`;
   - `secforge.observability.langfuse`: OTLP/HTTP JSON para `/api/public/otel/v1/traces` a partir de `CallRecord` (sem campo de texto), pelo `PolicyHttpClient`; falha vira `trace_warning`.
 
-**`v0.2.0` publicada em 2026-12-18** (internacionalização, correções da auditoria e teste integrado), assinatura, SBOM e proveniência verificados de fora do CI. **Próximo passo:** `0.2.1` preparada (PR de release); tag com confirmação do usuário, já dada para a `v0.2.1`. Depois, a próxima release segue `docs/releasing.md`, com tag só por confirmação do usuário. Opcionais: revisão das traduções em chinês e russo por falante nativo, tradução do relatório (fora do escopo do ADR-0041) e o ruleset de tags recomendado na auditoria (o usuário adiou). Todos os marcos do roadmap estão entregues. O teste integrado com a chave do usuário foi feito (ver Registro).
+**`v0.2.0` publicada em 2026-12-18** (internacionalização, correções da auditoria e teste integrado), assinatura, SBOM e proveniência verificados de fora do CI. **`v0.2.1` publicada em 2026-12-19** (correções da interface multilíngue, capturas de tela e smoke do CI). **Próximo passo:** nenhum marco pendente; a próxima release segue `docs/releasing.md`, com tag só por confirmação do usuário. Opcionais: revisão das traduções em chinês e russo por falante nativo, tradução do relatório (fora do escopo do ADR-0041) e o ruleset de tags recomendado na auditoria (o usuário adiou). Todos os marcos do roadmap estão entregues. O teste integrado com a chave do usuário foi feito (ver Registro).
 Novas releases seguem `docs/releasing.md` e **sempre pedem confirmação do usuário antes da tag**.
 
 **Combinado com o usuário:** ao final, ele fará um teste integrado como usuário do produto, inclusive com a própria chave da Anthropic (canal `model`). Não usar chaves reais antes disso.
@@ -150,6 +150,19 @@ Pendências conhecidas:
 | M7 — Hardening | Concluído | M7a (browser em sidecar, ADR-0033), M7b (alvos reais pelo navegador, ADR-0034), M7c (login manual com MFA, ADR-0035) e M7d (métricas, ADR-0036, e revisão de segurança) |
 
 ## Registro
+
+### 2026-12-19 — Release `v0.2.1`
+
+Tag `v0.2.1` em `5918aa0`, criada com confirmação do usuário. Workflow `release.yml`, run 50522913162: jobs amd64, arm64 e publicação verdes. Antes dela, a PR #46 trocou a porta fixa do smoke da API (que colidiu uma vez no CI) por uma porta livre; as outras falhas recentes do CI eram de rede do GitHub no checkout.
+
+| Item | Valor |
+|---|---|
+| Índice `ghcr.io/cosmess/secforge-ai:0.2.1` (e `:0.2`) | `sha256:f5639c5600f889eb2b94a010a70d795c09e14ba987ed4059803dc8635342b5ff` |
+| `linux/amd64` | `sha256:5022c0b9e46e84b21289899e58554d61a013196efef0ebd3d35bfdb2610492ee` |
+| `linux/arm64` | `sha256:5b7c47e036a1128d1a39553530d0414bd06fc195e60b4bcf03696d87809470d0` |
+| Release no GitHub | https://github.com/Cosmess/secforge-ai/releases/tag/v0.2.1 |
+
+Verificação fora do CI: `cosign verify` (cosign v3.1.5 em contêiner, identidade `release.yml@refs/tags/v0.2.1`) válido e no log de transparência; `cosign verify-attestation --type spdxjson` na imagem amd64 válido; `gh attestation verify` com `--signer-workflow` e `--source-ref refs/tags/v0.2.1`: 1 atestação SLSA `provenance/v1`.
 
 ### 2026-12-19 — Capturas de tela na documentação
 

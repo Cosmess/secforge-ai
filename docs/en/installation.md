@@ -1,4 +1,4 @@
-<!-- i18n-source: docs/installation.md sha256:1830dde17bc81212093571bdefc294a310a2554e4bf2ea73eeb042bbe79e80f2 -->
+<!-- i18n-source: docs/installation.md sha256:ad91f0cf0add31b3ef4dc8e7a4b1723973d226fb2020f6fee3fe822e4e8ba695 -->
 # Installation
 
 *Translated from the [Portuguese original](../installation.md). If they differ, the Portuguese version is authoritative.*
@@ -20,7 +20,7 @@ The image is at `ghcr.io/cosmess/secforge-ai:<versão>`, with no `latest` tag: p
 **Verify before running.** The signature is keyless (cosign) and issued for the repository's release workflow:
 
 ```bash
-VERSION=0.2.0
+VERSION=0.2.1
 cosign verify ghcr.io/cosmess/secforge-ai:$VERSION \
   --certificate-identity "https://github.com/Cosmess/secforge-ai/.github/workflows/release.yml@refs/tags/v$VERSION" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
