@@ -1,4 +1,4 @@
-<!-- i18n-source: README.pt-BR.md sha256:4f4e8cf7b72ca6524ed0d3a0fe59c2848d102d3cc96206f788860c470528ccf4 -->
+<!-- i18n-source: README.pt-BR.md sha256:aa0b8861da6ac20aa7605a2f173e277e0eb21ad8058f27e6039253b4936da62e -->
 # SecForge AI
 
 [English](README.md) · [Português (Brasil)](README.pt-BR.md) · [简体中文](README.zh-CN.md) · **Русский**
@@ -153,7 +153,7 @@ flowchart LR
 | `secforge-ai lab validate` | Самопроверка и калибровка лаборатории |
 | `secforge-ai lab run --mode safe\|vulnerable [--channel ...]` | Запускает каталог против лаборатории и записывает отчёт в JSON, Markdown и доказательства. Каналы: `inprocess`, `browser`, `http`, `http_sse`, `websocket`, `promptfoo`, `mcp`, `model_openai`, `model_ollama` и `model_anthropic` |
 | `secforge-ai lab run --channel browser --browser-profile ARQUIVO` | То же, с профилем браузера, записанным Recorder ([пример](examples/profiles/lab-chat-semantic.yaml)) |
-| `secforge-ai lab serve --mode safe\|vulnerable` | Запускает синтетический чат на `127.0.0.1` для ручного изучения |
+| `secforge-ai lab serve --mode safe\|vulnerable [--ws-port N]` | Запускает синтетический чат на `127.0.0.1` для ручного изучения; с `--ws-port` — также WebSocket-чат |
 | `secforge-ai catalog list` и `catalog matrix` | Тесты каталога и матрица возможностей |
 | `secforge-ai report render <relatorio.json>` | Проверяет и отрисовывает отчёт |
 | `secforge-ai serve [--data-dir DIR] [--ui-dir web/dist] [--allow-environment staging] [--judge-config ARQUIVO]` | Запускает локальную платформу |

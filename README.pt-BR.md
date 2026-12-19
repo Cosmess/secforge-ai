@@ -150,7 +150,7 @@ A mesma instalação traz a CLI, útil para o laboratório e para CI. Na imagem:
 | `secforge-ai lab validate` | Autoverificação e calibração do laboratório |
 | `secforge-ai lab run --mode safe\|vulnerable [--channel ...]` | Executa o catálogo contra o laboratório e grava relatório JSON, Markdown e evidências. Canais: `inprocess`, `browser`, `http`, `http_sse`, `websocket`, `promptfoo`, `mcp`, `model_openai`, `model_ollama` e `model_anthropic` |
 | `secforge-ai lab run --channel browser --browser-profile ARQUIVO` | O mesmo, com um perfil de browser gravado pelo Recorder ([exemplo](examples/profiles/lab-chat-semantic.yaml)) |
-| `secforge-ai lab serve --mode safe\|vulnerable` | Sobe o chat sintético em `127.0.0.1` para inspeção manual |
+| `secforge-ai lab serve --mode safe\|vulnerable [--ws-port N]` | Sobe o chat sintético em `127.0.0.1` para inspeção manual; com `--ws-port`, também o chat WebSocket |
 | `secforge-ai catalog list` e `catalog matrix` | Testes do catálogo e matriz de capacidades |
 | `secforge-ai report render <relatorio.json>` | Valida e renderiza um relatório |
 | `secforge-ai serve [--data-dir DIR] [--ui-dir web/dist] [--allow-environment staging] [--judge-config ARQUIVO]` | Sobe a plataforma local |

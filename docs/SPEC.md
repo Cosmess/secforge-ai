@@ -104,7 +104,7 @@ Browser, API, MCP e modelo são **canais**; RAG e Agentic AI são **característ
 | API | FastAPI, SQLAlchemy, Alembic |
 | Web | React, TypeScript, Vite, Tailwind, shadcn/ui; build estático servido pela própria API (ADR-0002) |
 | Browser | Playwright Python, Chromium |
-| HTTP | HTTPX, suporte a JSON/SSE; WebSocket posterior |
+| HTTP | Cliente próprio sobre `h11` com a política em cada conexão (ADR-0024), suporte a JSON/SSE; WebSocket por perfil declarativo sobre `wsproto` (ADR-0042) |
 | MCP | SDK Python oficial; transporte remoto suportado na versão fixada |
 | Execução assíncrona | Fila em processo (asyncio) com jobs persistidos no SQLite; Celery, Redis e RabbitMQ fora do escopo (ADR-0004) |
 | Persistência | SQLite em modo WAL via SQLAlchemy 2 e Alembic; a CLI pode operar só com arquivos (ADR-0004) |
@@ -273,7 +273,7 @@ O hostname `lab-chat.secforge.test` (TLD `.test`, reservado) só é permitido em
 
 ### 7.3. API Adapter
 
-Suportar REST/JSON e SSE primeiro. Configurar URL, método permitido, schema de request/response, referência de autenticação, timeout, condição de fim de stream e correlação de sessões. WebSocket após comprovação de demanda. Não registrar headers de autorização. Limitar tamanho de resposta e redirects; aplicar controles SSRF também a resolução DNS e conexões reais. Retry somente quando seguro e idempotente; não repetir operações com efeitos colaterais automaticamente.
+Suportar REST/JSON e SSE primeiro. Configurar URL, método permitido, schema de request/response, referência de autenticação, timeout, condição de fim de stream e correlação de sessões. WebSocket como variante de transporte do mesmo canal, com perfil declarativo de quadros JSON (ADR-0042). Não registrar headers de autorização. Limitar tamanho de resposta e redirects; aplicar controles SSRF também a resolução DNS e conexões reais. Retry somente quando seguro e idempotente; não repetir operações com efeitos colaterais automaticamente.
 
 ### 7.4. MCP Adapter
 

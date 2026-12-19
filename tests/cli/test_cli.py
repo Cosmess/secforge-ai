@@ -384,3 +384,41 @@ def test_browser_profile_option_is_validated(tmp_path: Path) -> None:
     )
     assert outside.exit_code == 3
     assert "laboratório" in outside.output
+
+
+def _free_port() -> int:
+    import socket  # noqa: PLC0415
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+def test_lab_serve_with_websocket_chat(monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio  # noqa: PLC0415
+
+    from secforge.adapters.websocket.adapter import WebSocketAdapter  # noqa: PLC0415
+    from secforge.lab.profile import lab_websocket_profile  # noqa: PLC0415
+    from secforge.lab.scope import lab_policy_engine, lab_scope_approval  # noqa: PLC0415
+
+    http_port, ws_port = _free_port(), _free_port()
+    replies: list[str] = []
+
+    async def talk() -> None:
+        profile = lab_websocket_profile(f"ws://lab-chat.secforge.test:{ws_port}/ws")
+        approval = lab_scope_approval(port=ws_port)
+        async with WebSocketAdapter(profile, lab_policy_engine(), approval) as adapter:
+            obs = await adapter.interact(await adapter.open_session(), "oi")
+            replies.append(obs.transport_status)
+
+    def stop(_: float) -> None:
+        asyncio.run(talk())
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("secforge.cli.app.time.sleep", stop)
+    result = runner.invoke(
+        app, ["lab", "serve", "--port", str(http_port), "--ws-port", str(ws_port)]
+    )
+    assert result.exit_code == 0, result.output
+    assert f"ws://127.0.0.1:{ws_port}/ws" in result.output
+    assert replies == ["ok"]
