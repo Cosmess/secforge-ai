@@ -14,6 +14,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - Trocar o idioma da interface busca de novo os dados da API, que passam a vir no idioma novo.
 - O menu do topo quebrava palavras em idiomas com rótulos longos; agora os itens passam para a linha de baixo inteiros.
 - Os detalhes de banco de dados e do Promptfoo na tela Sistema eram sempre em português.
+- CI: o smoke da CLI sobe a API numa porta livre escolhida na hora e espera o `/v1/health`, em vez da porta fixa 38080, que podia colidir com portas efêmeras.
 
 ## [0.2.0] - 2026-12-18
 

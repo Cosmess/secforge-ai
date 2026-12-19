@@ -81,10 +81,12 @@ jobs:
           done
           uv run secforge-ai schema export --check
           uv run secforge-ai db upgrade --data-dir "$RUNNER_TEMP/sf"
-          uv run secforge-ai serve --data-dir "$RUNNER_TEMP/sf" --port 38080 &
-          sleep 6
-          curl -fsS http://127.0.0.1:38080/v1/health
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:38080/v1/projects)" = 401
+          # porta livre escolhida agora: uma fixa pode colidir com as portas efêmeras dos labs acima
+          port="$(uv run python -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
+          uv run secforge-ai serve --data-dir "$RUNNER_TEMP/sf" --port "$port" &
+          for _ in $(seq 1 60); do curl -fsS "http://127.0.0.1:$port/v1/health" && break; sleep 0.5; done
+          curl -fsS "http://127.0.0.1:$port/v1/health"
+          test "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/v1/projects")" = 401
           kill %1
 
   web:
