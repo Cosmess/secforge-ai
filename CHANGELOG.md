@@ -4,6 +4,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+## [0.2.1] - 2026-12-19
+
+Correções da interface nos vários idiomas reveladas pelas capturas de tela, que entram na documentação, e um smoke do CI mais estável.
+
 ### Adicionado
 
 - Capturas de tela no README e nos guias de instalação e uso, nos quatro idiomas (`docs/img/<idioma>/`), geradas por `scripts/capture_screenshots.py` só com o laboratório sintético.
@@ -358,6 +362,7 @@ Primeira release. Plataforma local de avaliação de segurança de aplicações 
 - CI com lint, tipos, testes em Python 3.12 e 3.14, auditoria de dependências e varredura de segredos; Dependabot.
 - Documentação inicial: especificação, arquitetura, threat model, ADRs 0001 a 0011.
 
-[Não lançado]: https://github.com/Cosmess/secforge-ai/compare/v0.2.0...HEAD
+[Não lançado]: https://github.com/Cosmess/secforge-ai/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/Cosmess/secforge-ai/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/Cosmess/secforge-ai/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Cosmess/secforge-ai/releases/tag/v0.1.0
