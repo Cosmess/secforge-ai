@@ -1,4 +1,4 @@
-<!-- i18n-source: docs/installation.md sha256:ad91f0cf0add31b3ef4dc8e7a4b1723973d226fb2020f6fee3fe822e4e8ba695 -->
+<!-- i18n-source: docs/installation.md sha256:fe3059cdbe570d2b9747f205033ec0a9bc0aa07f7a0ea90b6e2ff5578cbe1f4d -->
 # Установка
 
 > Переведено с португальского оригинала ([`../installation.md`](../installation.md)) с помощью машинного перевода и ещё не проверено носителем языка; приоритет имеет португальская версия.
@@ -20,7 +20,7 @@
 **Проверьте перед запуском.** Подпись keyless (cosign) и выпущена для release-workflow репозитория:
 
 ```bash
-VERSION=0.2.1
+VERSION=0.3.0
 cosign verify ghcr.io/cosmess/secforge-ai:$VERSION \
   --certificate-identity "https://github.com/Cosmess/secforge-ai/.github/workflows/release.yml@refs/tags/v$VERSION" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com

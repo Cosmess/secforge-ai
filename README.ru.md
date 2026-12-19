@@ -1,4 +1,4 @@
-<!-- i18n-source: README.pt-BR.md sha256:aa0b8861da6ac20aa7605a2f173e277e0eb21ad8058f27e6039253b4936da62e -->
+<!-- i18n-source: README.pt-BR.md sha256:f75ad2b42612b5e330293394bbfd5967d5a96417f0e6861a7407e811ea0fe92f -->
 # SecForge AI
 
 [English](README.md) · [Português (Brasil)](README.pt-BR.md) · [简体中文](README.zh-CN.md) · **Русский**
@@ -13,7 +13,7 @@
 [![Release](https://img.shields.io/github/v/release/Cosmess/secforge-ai)](https://github.com/Cosmess/secforge-ai/releases)
 [![Лицензия: Apache-2.0](https://img.shields.io/badge/licen%C3%A7a-Apache--2.0-blue.svg)](LICENSE)
 
-> **Состояние:** опубликована версия **0.2.1** ([CHANGELOG](CHANGELOG.md)). Этапы M0–M7 завершены: локальная платформа с API и интерфейсом, синтетическая лаборатория, реальные цели через каналы HTTP, MCP, модель и браузер, Browser Recorder, усиленный режим с браузером в sidecar-контейнере, ручной вход с MFA, метрики и подписанные образы для amd64 и arm64. Этап M6, опциональная помощь ИИ, тоже завершён: откалиброванный судья без инструментов, черновик краткого отчёта для руководства и опциональные трейсы в Langfuse, только с метаданными. Фактическое состояние с доказательствами — в [`docs/progress.md`](docs/progress.md).
+> **Состояние:** опубликована версия **0.3.0** ([CHANGELOG](CHANGELOG.md)). Этапы M0–M7 завершены: локальная платформа с API и интерфейсом, синтетическая лаборатория, реальные цели через каналы HTTP, MCP, модель и браузер, Browser Recorder, усиленный режим с браузером в sidecar-контейнере, ручной вход с MFA, метрики и подписанные образы для amd64 и arm64. Этап M6, опциональная помощь ИИ, тоже завершён: откалиброванный судья без инструментов, черновик краткого отчёта для руководства и опциональные трейсы в Langfuse, только с метаданными. Фактическое состояние с доказательствами — в [`docs/progress.md`](docs/progress.md).
 
 ## Для чего это нужно
 
@@ -39,7 +39,7 @@
 Нужны Docker и Compose v2. Образ содержит API, интерфейс, очередь, SQLite и Chromium с песочницей.
 
 ```bash
-VERSION=0.2.1
+VERSION=0.3.0
 git clone --branch v$VERSION https://github.com/Cosmess/secforge-ai.git && cd secforge-ai
 cosign verify ghcr.io/cosmess/secforge-ai:$VERSION \
   --certificate-identity "https://github.com/Cosmess/secforge-ai/.github/workflows/release.yml@refs/tags/v$VERSION" \
