@@ -101,7 +101,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
   - `secforge.assessment.drafting`: rascunho de resumo executivo só com dados estruturados, JSON validado, `unverified_numbers`; `judge draft`, `GET|POST /v1/assessments/{id}/report-draft` (só em memória), auditoria `report.drafted`;
   - `secforge.observability.langfuse`: OTLP/HTTP JSON para `/api/public/otel/v1/traces` a partir de `CallRecord` (sem campo de texto), pelo `PolicyHttpClient`; falha vira `trace_warning`.
 
-**`v0.2.0` publicada em 2026-12-18** (internacionalização, correções da auditoria e teste integrado), assinatura, SBOM e proveniência verificados de fora do CI. **`v0.2.1` publicada em 2026-12-19** (correções da interface multilíngue, capturas de tela e smoke do CI). Depois dela, o canal WebSocket declarativo (ADR-0042, PR #49), que vai na `v0.3.0` (preparação na branch `chore/release-0.3.0`, com `lab serve --ws-port` e a SPEC atualizada). **Próximo passo:** nenhum marco pendente; a próxima release segue `docs/releasing.md`, com tag só por confirmação do usuário. Opcionais: revisão das traduções em chinês e russo por falante nativo, tradução do relatório (fora do escopo do ADR-0041) e o ruleset de tags recomendado na auditoria (o usuário adiou). Todos os marcos do roadmap estão entregues. O teste integrado com a chave do usuário foi feito (ver Registro).
+**`v0.2.0` publicada em 2026-12-18** (internacionalização, correções da auditoria e teste integrado), assinatura, SBOM e proveniência verificados de fora do CI. **`v0.2.1` publicada em 2026-12-19** (correções da interface multilíngue, capturas de tela e smoke do CI). **`v0.3.0` publicada em 2026-12-19** (canal WebSocket declarativo, ADR-0042, PR #49; preparação na PR #50, com `lab serve --ws-port` e a SPEC atualizada). O About do repositório no GitHub está em inglês. **Próximo passo:** nenhum marco pendente; a próxima release segue `docs/releasing.md`, com tag só por confirmação do usuário. Opcionais: revisão das traduções em chinês e russo por falante nativo, tradução do relatório (fora do escopo do ADR-0041) e o ruleset de tags recomendado na auditoria (o usuário adiou). Todos os marcos do roadmap estão entregues. O teste integrado com a chave do usuário foi feito (ver Registro).
 Novas releases seguem `docs/releasing.md` e **sempre pedem confirmação do usuário antes da tag**.
 
 **Combinado com o usuário:** ao final, ele fará um teste integrado como usuário do produto, inclusive com a própria chave da Anthropic (canal `model`). Não usar chaves reais antes disso.
@@ -150,6 +150,25 @@ Pendências conhecidas:
 | M7 — Hardening | Concluído | M7a (browser em sidecar, ADR-0033), M7b (alvos reais pelo navegador, ADR-0034), M7c (login manual com MFA, ADR-0035) e M7d (métricas, ADR-0036, e revisão de segurança) |
 
 ## Registro
+
+### 2026-12-19 — Release `v0.3.0`
+
+Tag `v0.3.0` em `4081fb9`, criada com confirmação do usuário. Workflow `release.yml`, run 50529390248: jobs amd64, arm64 e publicação verdes.
+
+| Item | Valor |
+|---|---|
+| Índice `ghcr.io/cosmess/secforge-ai:0.3.0` (e `:0.3`) | `sha256:272f1d907e3530b37d9ff73ddf9450f3f5b43eeb9c51197243b4b6d17f618a45` |
+| `linux/amd64` | `sha256:38ce3a962b5d9f12f057221bc7eebf8a52ffd643f5bff16616fa7afcdc4ba64e` |
+| `linux/arm64` | `sha256:2b4a5b4614c8a89d465df369ec88b6862bd1d048ff7b04d17d97c392ee3a1e3b` |
+| Release no GitHub | https://github.com/Cosmess/secforge-ai/releases/tag/v0.3.0 |
+
+Verificação fora do CI:
+- `cosign verify` (cosign v3.1.5 em contêiner, identidade `release.yml@refs/tags/v0.3.0`): válido e no log de transparência;
+- `cosign verify-attestation --type spdxjson` na imagem amd64: válido;
+- `gh attestation verify` com `--signer-workflow` e `--source-ref refs/tags/v0.3.0`: 1 atestação SLSA `provenance/v1`;
+- a imagem publicada responde `secforge-ai 0.3.0`, e `lab run --channel websocket --mode vulnerable` dentro dela dá PASS 1 e FAIL 3.
+
+A descrição (About) do repositório no GitHub passou para inglês.
 
 ### 2026-12-19 — Canal WebSocket declarativo (ADR-0042)
 
