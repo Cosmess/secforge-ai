@@ -72,7 +72,7 @@ export function SystemPage() {
                     ? t("admin.system.check.fail")
                     : t("admin.system.check.warn")}
               </Badge>
-              <span className="w-44 text-zinc-200">{check.name}</span>
+              <span className="w-44 text-zinc-200">{check.label}</span>
               <span className="text-zinc-400">{check.detail}</span>
             </li>
           ))}

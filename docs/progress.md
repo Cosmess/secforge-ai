@@ -151,6 +151,13 @@ Pendências conhecidas:
 
 ## Registro
 
+### 2026-12-19 — Capturas de tela na documentação
+
+- `scripts/capture_screenshots.py`: sobe `serve` num diretório temporário, percorre o laboratório sintético no Chromium e grava 6 telas (acesso, sistema, plano, avaliação, finding, capacidades) nos quatro idiomas em `docs/img/<idioma>/` (2,4 MB). O token nunca aparece: a tela de acesso é fotografada vazia.
+- Imagens no README e nos guias de instalação e uso, em cada idioma.
+- Correções que as capturas revelaram: a troca de idioma agora busca os dados de novo (erros e diagnóstico vêm no idioma novo); o menu não quebra palavras; a tela Sistema mostra os nomes das verificações traduzidos (`label` em `/v1/system`) e os detalhes de banco e Promptfoo.
+- Evidência: suíte completa 851 passed; `npm --prefix web test` 65 passed; `check_translations.py --strict` ok.
+
 ### 2026-12-18 — Release `v0.2.0`
 
 Tag `v0.2.0` em `842849d`, criada com confirmação do usuário. Workflow `release.yml`, run 50383209287: jobs amd64, arm64 e publicação verdes.

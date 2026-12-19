@@ -1,4 +1,4 @@
-<!-- i18n-source: README.pt-BR.md sha256:02da600c853276e4b6f9114a07474017d0ba2bc1f4a6880dc59550a2c5b9f813 -->
+<!-- i18n-source: README.pt-BR.md sha256:2b2f8b9a96c0ac9dfb444c39c4e6131be034b9572e0a069646e8668adf9e87dc -->
 # SecForge AI
 
 **English** · [Português (Brasil)](README.pt-BR.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md)
@@ -48,6 +48,8 @@ docker compose exec secforge secforge-ai token rotate    # shows the token once
 
 Open `http://127.0.0.1:3000`, paste the token and click **System → Prepare lab assessment**. Review the plan, approve it and follow the run. In `vulnerable` mode, the synthetic chat fails on purpose, and the findings show up for triage.
 
+![Completed assessment with limitations and coverage by category](docs/img/en/assessment.png)
+
 - Other ways to install (locally built image, source code) and how to check the installation: [`docs/en/installation.md`](docs/en/installation.md).
 - From the lab to an authorized real target, step by step: [`docs/en/usage.md`](docs/en/usage.md).
 - Backup, restore, upgrade and common problems: [`docs/operations.md`](docs/operations.md).
@@ -93,6 +95,10 @@ The [capability matrix](docs/capability-matrix.md) states, for each test and eac
 `secforge-ai serve` starts the REST API (`/v1`, OpenAPI documentation at `/v1/docs`), the web interface and the assessment queue in a single process, with SQLite in WAL mode. It listens only on `127.0.0.1`.
 
 The interface is available in Portuguese, English, Simplified Chinese and Russian. It follows the browser's language and can be switched in the selector at the top or on the sign-in screen ([ADR-0040](docs/adr/0040-interface-em-varios-idiomas.md)). The CLI follows `SECFORGE_LANG` or the system locale (`LANG`), and the API returns errors in the language of `Accept-Language` ([ADR-0041](docs/adr/0041-mensagens-da-cli-e-da-api-em-varios-idiomas.md)). Reports, evidence and the audit log stay as they were recorded.
+
+![Plan review before approval](docs/img/en/plan.png)
+
+![Finding with the redacted evidence](docs/img/en/finding.png)
 
 **Screens:**
 - first access and diagnostics;

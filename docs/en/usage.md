@@ -1,4 +1,4 @@
-<!-- i18n-source: docs/usage.md sha256:36d8ccd484aa80a9fd88a5d14ce11af6327fc2514d1042186859bd24fc6ebac0 -->
+<!-- i18n-source: docs/usage.md sha256:716eecf1eaebf056a1cb294cab719cd9d0dc2b588cc98b521180be3043bfcc84 -->
 # Usage guide
 
 *Translated from the [Portuguese original](../usage.md). If they differ, the Portuguese version is authoritative.*
@@ -33,8 +33,12 @@ The lab is a built-in synthetic chat, with `safe` and `vulnerable` modes. It doe
 1. In **System**, click **Prepare lab assessment**.
 2. Choose the channel and mode. The `vulnerable` mode fails on purpose on the checked mechanisms; `safe` should pass.
 3. Click **Review plan**. The plan shows the tests that run, those left out and the limitations. A test can be marked as not applicable, with a justification that goes into the report.
+
+   ![Plan review before approval](../img/en/plan.png)
 4. Click **Approve and run**. The run is shown live and can be cancelled.
 5. At the end, see the limitations, coverage per OWASP category, results and findings, which are kept separate from the failures.
+
+   ![Completed assessment with limitations and coverage by category](../img/en/assessment.png)
 
 From the CLI, without the platform: `secforge-ai lab run --mode vulnerable --output-dir reports/lab` (exits with `4`, because there is a FAIL).
 
@@ -84,9 +88,13 @@ Click **Validate** to see errors, warnings and the tests that would run, without
 
 What each channel runs, in the lab and on real targets, is in the **Capabilities** screen and in [`capability-matrix.md`](../capability-matrix.md).
 
+![Capability matrix by channel](../img/en/capabilities.png)
+
 ## 3. Triage
 
 Open the finding from the assessment. It shows the evidence as redacted plain text, the reproduction step in the lab and the suggested mitigation. Choose the new state, write the justification and click **Record decision**. Accepted risk requires an owner and a deadline; when it expires, the finding goes back to `reopened`. Each decision is kept in the finding's history and in the audit log.
+
+![Finding with the redacted evidence](../img/en/finding.png)
 
 ### Second opinion from the judge (optional)
 

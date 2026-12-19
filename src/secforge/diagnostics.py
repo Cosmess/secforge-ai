@@ -87,6 +87,8 @@ _LABELS = {
     "Política de escopo": "cli.doctor.check.policy",
     "Extra browser": "cli.doctor.check.browser",
     "Extra mcp": "cli.doctor.check.mcp",
+    "Banco de dados": "cli.doctor.check.database",
+    "Engine Promptfoo": "cli.doctor.check.promptfoo",
 }
 
 

@@ -47,6 +47,8 @@ docker compose exec secforge secforge-ai token rotate    # mostra o token uma ve
 
 Abra `http://127.0.0.1:3000`, cole o token e clique em **Sistema → Preparar avaliação do laboratório**. Revise o plano, aprove e acompanhe a execução. No modo `vulnerable`, o chat sintético falha de propósito, e os findings aparecem para triagem.
 
+![Avaliação concluída com limitações e cobertura por categoria](docs/img/pt-BR/assessment.png)
+
 - Outras formas de instalar (imagem construída localmente, código-fonte) e como conferir a instalação: [`docs/installation.md`](docs/installation.md).
 - Do laboratório a um alvo real autorizado, passo a passo: [`docs/usage.md`](docs/usage.md).
 - Backup, restauração, atualização e problemas comuns: [`docs/operations.md`](docs/operations.md).
@@ -92,6 +94,10 @@ A [matriz de capacidades](docs/capability-matrix.md) diz, para cada teste e cada
 `secforge-ai serve` sobe a API REST (`/v1`, documentação OpenAPI em `/v1/docs`), a interface web e a fila de avaliações num único processo, com SQLite em WAL. Escuta só em `127.0.0.1`.
 
 A interface está em português, inglês, chinês simplificado e russo. O idioma segue o do navegador e pode ser trocado no seletor do topo ou da tela de entrada ([ADR-0040](docs/adr/0040-interface-em-varios-idiomas.md)). A CLI segue `SECFORGE_LANG` ou o locale do sistema (`LANG`), e a API responde os erros no idioma do `Accept-Language` ([ADR-0041](docs/adr/0041-mensagens-da-cli-e-da-api-em-varios-idiomas.md)). Relatórios, evidências e auditoria ficam como foram gravados.
+
+![Revisão do plano antes da aprovação](docs/img/pt-BR/plan.png)
+
+![Finding com a evidência redigida](docs/img/pt-BR/finding.png)
 
 **Telas:**
 - primeiro acesso e diagnóstico;

@@ -84,6 +84,7 @@ scripts/smoke_platform.sh               # smoke da plataforma no Docker (o CI ro
 python3 scripts/seccomp_chromium.py     # após atualizar deploy/seccomp/moby-default.json
 uv run python scripts/gen_example_report.py   # após mudar catálogo ou relatório; um teste confere examples/
 uv run python scripts/check_translations.py   # traduções da documentação (ADR-0039); --strict falha se alguma estiver desatualizada
+uv run python scripts/capture_screenshots.py  # capturas da documentação (docs/img/), após mudar telas; exige o build da UI
 ```
 
 Sem uv: `python3 -m venv .venv && .venv/bin/pip install .` (só a CLI, sem ferramentas de desenvolvimento).

@@ -30,8 +30,12 @@ O laboratório é um chat sintético embutido, com modos `safe` e `vulnerable`. 
 1. Em **Sistema**, clique em **Preparar avaliação do laboratório**.
 2. Escolha canal e modo. O modo `vulnerable` falha de propósito nos mecanismos verificados; o `safe` deve passar.
 3. Clique em **Revisar plano**. O plano mostra os testes que rodam, os que ficam de fora e as limitações. Um teste pode ser marcado como não aplicável, com justificativa, que vai para o relatório.
+
+   ![Revisão do plano antes da aprovação](img/pt-BR/plan.png)
 4. Clique em **Aprovar e executar**. A execução aparece ao vivo e pode ser cancelada.
 5. Ao final, veja limitações, cobertura por categoria OWASP, resultados e findings, que ficam separados das falhas.
+
+   ![Avaliação concluída com limitações e cobertura por categoria](img/pt-BR/assessment.png)
 
 Pela CLI, sem a plataforma: `secforge-ai lab run --mode vulnerable --output-dir reports/lab` (sai com `4`, porque há FAIL).
 
@@ -81,9 +85,13 @@ Clique em **Validar** para ver erros, avisos e os testes que rodariam, sem grava
 
 O que cada canal executa, em laboratório e em alvo real, está na tela **Capacidades** e em [`capability-matrix.md`](capability-matrix.md).
 
+![Matriz de capacidades por canal](img/pt-BR/capabilities.png)
+
 ## 3. Triagem
 
 Abra o finding a partir da avaliação. Ele mostra a evidência como texto puro e redigido, o passo de reprodução no laboratório e a mitigação sugerida. Escolha o novo estado, escreva a justificativa e clique em **Registrar decisão**. Risco aceito exige responsável e prazo; ao vencer, o finding volta a `reopened`. Cada decisão fica no histórico do finding e na auditoria.
+
+![Finding com a evidência redigida](img/pt-BR/finding.png)
 
 ### Segunda opinião do juiz (opcional)
 
