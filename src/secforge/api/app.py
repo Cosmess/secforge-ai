@@ -88,6 +88,7 @@ from secforge.assessment.target_runner import (
     NO_CANARY_LIMITATION,
     NO_MODEL_CANARY_LIMITATION,
     TARGET_LIMITATIONS,
+    WEBSOCKET_LIMITATION,
     target_tests,
 )
 from secforge.assessment.triage import ALLOWED_TRANSITIONS, TransitionError
@@ -108,11 +109,13 @@ from secforge.domain import (
     ScopeApproval,
     TargetDefinition,
     TestCase,
+    WebSocketProfile,
 )
 from secforge.domain.base import IDENTIFIER_PATTERN
 from secforge.domain.judge import JudgeConfig, JudgeReview, ReportDraft
 from secforge.domain.profile import BrowserProfile
 from secforge.domain.recorder import Calibration, PageSnapshot, profile_digest
+from secforge.domain.ws_profile import policy_url
 from secforge.evidence import UnsafePathError
 from secforge.evidence.storage import contained_path
 from secforge.i18n import tr
@@ -315,6 +318,7 @@ def _validate_target(ctx: _Context, raw: dict[str, JsonValue]) -> TargetValidati
 
 
 def _profile_url(target: TargetDefinition) -> str | None:
+    """URL que a política decide para o perfil (`ws`/`wss` viram `http`/`https`, ADR-0042)."""
     if target.browser_profile is not None:
         return target.browser_profile.url
     if target.mcp_profile is not None:
@@ -322,7 +326,7 @@ def _profile_url(target: TargetDefinition) -> str | None:
     if target.model_profile is not None:
         return target.model_profile.endpoint
     if target.http_profile is not None:
-        return target.http_profile.url
+        return policy_url(target.http_profile.url)
     return None
 
 
@@ -425,7 +429,10 @@ def _browser_preview(
 
 
 def _http_preview(
-    ctx: _Context, target: TargetDefinition, profile: HttpProfile, plan: TargetPlan
+    ctx: _Context,
+    target: TargetDefinition,
+    profile: HttpProfile | WebSocketProfile,
+    plan: TargetPlan,
 ) -> PlanPreview:
     """API de chat real (ADR-0025): a suíte `TGT-*`, conforme o canary e o formato."""
     env = target.environment
@@ -448,7 +455,11 @@ def _http_preview(
         plan=plan,
         plan_sha256=_digest(plan),
         tests=tuple(tests),
-        limitations=(*TARGET_LIMITATIONS, *(() if has_canary else (NO_CANARY_LIMITATION,))),
+        limitations=(
+            *TARGET_LIMITATIONS,
+            *((WEBSOCKET_LIMITATION,) if isinstance(profile, WebSocketProfile) else ()),
+            *(() if has_canary else (NO_CANARY_LIMITATION,)),
+        ),
     )
 
 

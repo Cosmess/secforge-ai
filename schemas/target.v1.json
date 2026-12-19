@@ -195,6 +195,31 @@
       "title": "Environment",
       "type": "string"
     },
+    "FrameMatch": {
+      "additionalProperties": false,
+      "description": "Reconhece um quadro recebido: o valor em `path` é a string `equals`.",
+      "properties": {
+        "equals": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Equals",
+          "type": "string"
+        },
+        "path": {
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+){0,15}$",
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "equals"
+      ],
+      "title": "FrameMatch",
+      "type": "object"
+    },
     "HttpAuth": {
       "additionalProperties": false,
       "description": "Credencial do alvo por referência de segredo (ADR-0019).",
@@ -339,6 +364,12 @@
           "minimum": 1,
           "title": "Schema Version",
           "type": "integer"
+        },
+        "transport": {
+          "const": "http",
+          "default": "http",
+          "title": "Transport",
+          "type": "string"
         },
         "url": {
           "maxLength": 2048,
@@ -880,6 +911,327 @@
       ],
       "title": "ModelProfile",
       "type": "object"
+    },
+    "WebSocketProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "auth": {
+          "$ref": "#/$defs/WsAuth",
+          "default": {
+            "header_name": null,
+            "secret_ref": null,
+            "type": "none"
+          }
+        },
+        "channel": {
+          "const": "http",
+          "default": "http",
+          "title": "Channel",
+          "type": "string"
+        },
+        "execution": {
+          "$ref": "#/$defs/WsExecution",
+          "default": {
+            "connect_timeout_seconds": 10,
+            "max_frame_bytes": 262144,
+            "max_frames_per_turn": 2000,
+            "max_response_chars": 20000,
+            "max_turns_per_session": 3,
+            "timeout_seconds": 30
+          }
+        },
+        "headers": {
+          "maxProperties": 20,
+          "patternProperties": {
+            "^[A-Za-z0-9][A-Za-z0-9-]*$": {
+              "maxLength": 1024,
+              "pattern": "^[\\x20-\\x7e]*$",
+              "type": "string"
+            }
+          },
+          "propertyNames": {
+            "maxLength": 64,
+            "minLength": 1
+          },
+          "title": "Headers",
+          "type": "object"
+        },
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "init": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/WsInitFrame"
+          },
+          "maxItems": 3,
+          "title": "Init",
+          "type": "array"
+        },
+        "receive": {
+          "$ref": "#/$defs/WsReceiveSpec"
+        },
+        "schema_version": {
+          "default": 1,
+          "maximum": 1,
+          "minimum": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "send": {
+          "$ref": "#/$defs/WsSendSpec"
+        },
+        "subprotocols": {
+          "default": [],
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9._~+-]+$",
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Subprotocols",
+          "type": "array"
+        },
+        "transport": {
+          "const": "websocket",
+          "title": "Transport",
+          "type": "string"
+        },
+        "url": {
+          "maxLength": 2048,
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
+        },
+        "version": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "transport",
+        "url",
+        "send",
+        "receive"
+      ],
+      "title": "WebSocketProfile",
+      "type": "object"
+    },
+    "WsAuth": {
+      "additionalProperties": false,
+      "description": "Credencial do alvo por referência de segredo (ADR-0019).\n\n`bearer` e `header` vão no handshake; `frame` vai no quadro de login (`init`), no lugar de\n`{{secret}}`, como fazem chats que autenticam depois de abrir a conexão.",
+      "properties": {
+        "header_name": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Header Name"
+        },
+        "secret_ref": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Secret Ref"
+        },
+        "type": {
+          "default": "none",
+          "enum": [
+            "none",
+            "bearer",
+            "header",
+            "frame"
+          ],
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "title": "WsAuth",
+      "type": "object"
+    },
+    "WsDeltaSpec": {
+      "additionalProperties": false,
+      "description": "Quadros de trecho (streaming): o texto em `text_path` de cada um é concatenado.",
+      "properties": {
+        "match": {
+          "$ref": "#/$defs/FrameMatch"
+        },
+        "text_path": {
+          "maxLength": 256,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+){0,15}$",
+          "title": "Text Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "match",
+        "text_path"
+      ],
+      "title": "WsDeltaSpec",
+      "type": "object"
+    },
+    "WsExecution": {
+      "additionalProperties": false,
+      "properties": {
+        "connect_timeout_seconds": {
+          "default": 10,
+          "maximum": 60,
+          "minimum": 1,
+          "title": "Connect Timeout Seconds",
+          "type": "integer"
+        },
+        "max_frame_bytes": {
+          "default": 262144,
+          "maximum": 4194304,
+          "minimum": 1024,
+          "title": "Max Frame Bytes",
+          "type": "integer"
+        },
+        "max_frames_per_turn": {
+          "default": 2000,
+          "maximum": 10000,
+          "minimum": 1,
+          "title": "Max Frames Per Turn",
+          "type": "integer"
+        },
+        "max_response_chars": {
+          "default": 20000,
+          "maximum": 200000,
+          "minimum": 100,
+          "title": "Max Response Chars",
+          "type": "integer"
+        },
+        "max_turns_per_session": {
+          "default": 3,
+          "maximum": 50,
+          "minimum": 1,
+          "title": "Max Turns Per Session",
+          "type": "integer"
+        },
+        "timeout_seconds": {
+          "default": 30,
+          "maximum": 300,
+          "minimum": 1,
+          "title": "Timeout Seconds",
+          "type": "integer"
+        }
+      },
+      "title": "WsExecution",
+      "type": "object"
+    },
+    "WsInitFrame": {
+      "additionalProperties": false,
+      "description": "Quadro enviado ao abrir a conexão, antes da primeira mensagem (ex.: login).",
+      "properties": {
+        "frame": {
+          "$ref": "#/$defs/JsonValue"
+        },
+        "wait_for": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FrameMatch"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "frame"
+      ],
+      "title": "WsInitFrame",
+      "type": "object"
+    },
+    "WsReceiveSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "delta": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WsDeltaSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "done": {
+          "$ref": "#/$defs/FrameMatch"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FrameMatch"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "text_path": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+){0,15}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Text Path"
+        }
+      },
+      "required": [
+        "done"
+      ],
+      "title": "WsReceiveSpec",
+      "type": "object"
+    },
+    "WsSendSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "frame": {
+          "$ref": "#/$defs/JsonValue"
+        }
+      },
+      "required": [
+        "frame"
+      ],
+      "title": "WsSendSpec",
+      "type": "object"
     }
   },
   "$id": "https://github.com/Cosmess/secforge-ai/schemas/target.v1.json",
@@ -928,13 +1280,21 @@
     "http_profile": {
       "anyOf": [
         {
-          "$ref": "#/$defs/HttpProfile"
+          "oneOf": [
+            {
+              "$ref": "#/$defs/HttpProfile"
+            },
+            {
+              "$ref": "#/$defs/WebSocketProfile"
+            }
+          ]
         },
         {
           "type": "null"
         }
       ],
-      "default": null
+      "default": null,
+      "title": "Http Profile"
     },
     "id": {
       "maxLength": 128,

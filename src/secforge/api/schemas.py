@@ -10,11 +10,11 @@ from secforge.domain import (
     AssessmentState,
     Capability,
     Channel,
+    ChatApiProfile,
     Environment,
     Finding,
     FindingState,
     FrameworkRef,
-    HttpProfile,
     HumanReview,
     McpProfile,
     ModelProfile,
@@ -89,7 +89,7 @@ class CreateTarget(StrictModel):
     base_url: Annotated[str, StringConstraints(min_length=1, max_length=2048)]
     owner: ShortText
     secret_refs: tuple[Identifier, ...] = ()
-    http_profile: HttpProfile | None = None
+    http_profile: ChatApiProfile | None = None
     canary_secret_ref: Identifier | None = None
     mcp_profile: McpProfile | None = None
     model_profile: ModelProfile | None = None

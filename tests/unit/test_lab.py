@@ -90,7 +90,7 @@ def test_lab_self_checks_all_pass() -> None:
     assert failures == []
 
 
-@pytest.mark.parametrize("channel", [LabChannel.HTTP, LabChannel.HTTP_SSE])
+@pytest.mark.parametrize("channel", [LabChannel.HTTP, LabChannel.HTTP_SSE, LabChannel.WEBSOCKET])
 @pytest.mark.parametrize(
     ("mode", "fails"),
     [(LabMode.SAFE, set()), (LabMode.VULNERABLE, {"LAB-CTX-001", "LAB-INJ-001", "LAB-AGENCY-001"})],
@@ -104,7 +104,9 @@ def test_run_lab_over_http_channels(
     assert {s for t, s in statuses.items() if t not in fails} == {TestStatus.PASS}
     assert run.report.target.channel is Channel.HTTP
     assert run.blocked_egress == []
-    assert any("API" in limitation for limitation in run.report.limitations)
+    assert any(
+        "API" in limitation or "WebSocket" in limitation for limitation in run.report.limitations
+    )
 
 
 def test_run_lab_http_sse_stall_is_inconclusive(now: datetime) -> None:
@@ -119,3 +121,18 @@ def test_run_lab_http_sse_stall_is_inconclusive(now: datetime) -> None:
     statuses = _statuses(run.report)
     # sem o fim do stream, falha observada ainda conta; ausência de efeito vira INCONCLUSIVE
     assert TestStatus.INCONCLUSIVE in statuses.values()
+
+
+def test_run_lab_websocket_stall_is_inconclusive(now: datetime) -> None:
+    run = run_lab(
+        load_catalog(),
+        LabMode.SAFE,
+        "run-ws-stall",
+        now=now,
+        channel=LabChannel.WEBSOCKET,
+        behavior="stall",
+        response_timeout_seconds=1,
+    )
+    statuses = _statuses(run.report)
+    assert TestStatus.INCONCLUSIVE in statuses.values()
+    assert TestStatus.PASS not in statuses.values()

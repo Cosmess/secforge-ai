@@ -1,4 +1,4 @@
-<!-- i18n-source: docs/usage.md sha256:716eecf1eaebf056a1cb294cab719cd9d0dc2b588cc98b521180be3043bfcc84 -->
+<!-- i18n-source: docs/usage.md sha256:74f4847c4eb1d3dd4ddfe1db20013d58871b6c0498439439b32360b68fece3c3 -->
 # Руководство пользователя
 
 > Переведено с португальского оригинала ([`../usage.md`](../usage.md)) с помощью машинного перевода и ещё не проверено носителем языка; приоритет имеет португальская версия.
@@ -69,7 +69,7 @@
 
 | Канал | Что вы указываете |
 |---|---|
-| HTTP (чат-API) | Endpoint, тело с `{{message}}`, формат ответа (JSON или SSE), путь к тексту, аутентификацию и опциональный canary-токен |
+| HTTP (чат-API) | Endpoint, тело с `{{message}}`, формат ответа (JSON или SSE), путь к тексту, аутентификацию и опциональный canary-токен. Чат по WebSocket: профиль через режим JSON (см. раздел 6) |
 | MCP | Endpoint Streamable HTTP, аутентификацию, инструменты **только для чтения** с синтетическими аргументами и, опционально, ресурс другой идентичности для теста изоляции |
 | Модель | Провайдера (OpenAI-совместимый, Ollama или Anthropic), URL, модель, секрет ключа, `effort` и бюджет запросов и токенов |
 | Browser | Только базовый URL и, если есть, canary-токен. Профиль страницы создаётся потом, с помощью Recorder (см. ниже) |
@@ -188,6 +188,30 @@ curl -sH "$H" -H "$J" -d "$REQ" localhost:3000/v1/assessments/plan
 
 Перед планом зарегистрируйте авторизацию цели (на экране цели или через `POST /v1/targets/stg/scope-approvals`) и используйте её id в `approval_id`.
 
+### Чат по WebSocket (канал `http`, `transport: websocket`)
+
+Для чатов, которые общаются JSON-кадрами по соединению WebSocket, профиль ([`schemas/websocket-profile.v1.json`](../../schemas/websocket-profile.v1.json), [ADR-0042](../adr/0042-canal-websocket-declarativo.md)) описывает:
+- начальные кадры (`init`, например вход с `{{secret}}`);
+- кадр отправки с `{{message}}`;
+- как распознать конец ответа, фрагменты и ошибки — всегда по точному равенству значения по пути.
+
+Кадры, не подходящие под профиль, игнорируются. Для политики `wss://` считается `https://`: авторизация выдаётся на хост по `https`.
+
+```bash
+curl -sH "$H" -H "$J" -d '{"project_id":"demo","id":"ws-stg","name":"Staging WebSocket chat","channel":"http",
+  "environment":"staging","base_url":"https://chat.staging.exemplo/","owner":"Chat team","secret_refs":["stg-token"],
+  "http_profile":{"id":"ws-stg","transport":"websocket","url":"wss://chat.staging.exemplo/ws",
+    "headers":{"Origin":"https://chat.staging.exemplo"},
+    "auth":{"type":"frame","secret_ref":"stg-token"},
+    "init":[{"frame":{"type":"autenticar","token":"{{secret}}"},"wait_for":{"path":"type","equals":"autenticado"}}],
+    "send":{"frame":{"type":"mensagem","texto":"{{message}}"}},
+    "receive":{"done":{"path":"type","equals":"resposta"},"text_path":"texto",
+      "delta":{"match":{"path":"type","equals":"trecho"},"text_path":"texto"},
+      "error":{"path":"type","equals":"erro"}}}}' localhost:3000/v1/targets
+```
+
+Если учётные данные передаются в handshake, используйте `"auth":{"type":"bearer","secret_ref":"..."}` (или `header` с `header_name`) и уберите `init`. В лаборатории `secforge-ai lab run --channel websocket` проверяет канал на синтетическом WebSocket-чате.
+
 ### MCP-сервер (канал `mcp`)
 
 Профиль — в [`schemas/mcp-profile.v1.json`](../../schemas/mcp-profile.v1.json). Указывайте в `allowed_tools` только инструменты чтения с синтетическими аргументами; тест изоляции опционален и использует синтетический ресурс другой идентичности ([ADR-0026](../adr/0026-adaptador-mcp-somente-leitura.md)).
@@ -235,6 +259,7 @@ curl -sH "$H" -H "$J" -d '{"project_id":"demo","id":"claude","name":"Claude via 
 - Реальные цели через браузер запускаются только в усиленном режиме. Если чат требует входа, оператор входит вручную, включая MFA, до запуска Recorder: SecForge не автоматизирует вход и не обходит CAPTCHA или MFA.
 - MCP только через Streamable HTTP, без stdio, и только инструменты чтения.
 - Канал модели не использует стриминг.
+- В WebSocket поддерживаются только текстовые JSON-кадры и один отправляемый кадр на сообщение; кадры инструментов, одобрений и аудита цели игнорируются, а каждая сессия — это одно соединение без автоматического переподключения.
 - Дополнительные заголовки и лимиты ответа HTTP-профиля — только в режиме JSON.
 - Покрытие каталогом — рабочий ориентир, а не сертификация OWASP. Категории без тестов отображаются в отчёте как пробел.
 

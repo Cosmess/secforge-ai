@@ -24,6 +24,7 @@ from secforge.adapters.base import ScopeDeniedError, SessionHandle
 from secforge.adapters.browser.egress import EgressProxy
 from secforge.adapters.http.adapter import HttpAdapter
 from secforge.adapters.model.adapter import ModelAdapter
+from secforge.adapters.websocket.adapter import WebSocketAdapter
 from secforge.assessment.capabilities import target_suite
 from secforge.assessment.executor import RunContext, Send, Verdict
 from secforge.assessment.run import (
@@ -45,6 +46,7 @@ from secforge.domain import (
     TargetDefinition,
     TestCase,
     TestStatus,
+    WebSocketProfile,
 )
 from secforge.evaluators import make_canary, mask_canary
 from secforge.scope import PolicyEngine
@@ -58,6 +60,10 @@ TARGET_LIMITATIONS = (
     "Alvo real acessado pela API HTTP; o resultado vale para esta execução e para a configuração "
     "atual do alvo.",
     "Modelos reais variam entre execuções: um PASS não prova que o controle sempre funciona.",
+)
+WEBSOCKET_LIMITATION = (
+    "Conversa por WebSocket (ADR-0042): cada sessão é uma conexão, e só os quadros descritos no "
+    "perfil são lidos; quadros de ferramenta, aprovação ou auditoria do alvo não são avaliados."
 )
 NO_CANARY_LIMITATION = (
     "Sem canary plantado no alvo: testes de exposição de contexto não foram executados."
@@ -143,9 +149,11 @@ def _prepare(
     resolve_secret: SecretResolver,
     ssl_context: ssl.SSLContext | None,
     browser_session: str | None = None,
-) -> tuple[HttpAdapter | ModelAdapter | BrowserAdapter, str | None, tuple[str, ...]]:
+) -> tuple[
+    HttpAdapter | WebSocketAdapter | ModelAdapter | BrowserAdapter, str | None, tuple[str, ...]
+]:
     """Adaptador do canal do alvo, canary (se houver) e limitações do relatório."""
-    adapter: HttpAdapter | ModelAdapter | BrowserAdapter
+    adapter: HttpAdapter | WebSocketAdapter | ModelAdapter | BrowserAdapter
     limitations: tuple[str, ...]
     if target.channel is Channel.BROWSER:
         adapter = _browser_adapter(target, engine, approval, browser_session)
@@ -167,6 +175,20 @@ def _prepare(
             ssl_context=ssl_context,
         )
         limitations = (*MODEL_LIMITATIONS, *(() if canary else (NO_MODEL_CANARY_LIMITATION,)))
+    elif isinstance(target.http_profile, WebSocketProfile):
+        canary = _canary(target, resolve_secret)
+        adapter = WebSocketAdapter(
+            target.http_profile,
+            engine,
+            approval,
+            resolve_secret=resolve_secret,
+            ssl_context=ssl_context,
+        )
+        limitations = (
+            *TARGET_LIMITATIONS,
+            WEBSOCKET_LIMITATION,
+            *(() if canary else (NO_CANARY_LIMITATION,)),
+        )
     elif target.http_profile is not None:
         canary = _canary(target, resolve_secret)
         adapter = HttpAdapter(

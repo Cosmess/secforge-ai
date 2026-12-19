@@ -16,12 +16,12 @@ Rodar não significa cobrir a categoria inteira, e ausência de evidência não 
 
 | Rota | Canal | Acesso | Suíte | Capacidades | Condicionais | Canais do `lab run` |
 |---|---|---|---|---|---|---|
-| Chat sintético em processo e pela API HTTP do laboratório (`http-lab`) | http | laboratório | `lab` | `reset_session`, `synthetic_fixtures`, `text_interaction`, `tool_calls` | `streaming`: canal http_sse | `inprocess`, `http`, `http_sse` |
+| Chat sintético em processo, pela API HTTP e pelo WebSocket do laboratório (`http-lab`) | http | laboratório | `lab` | `reset_session`, `synthetic_fixtures`, `text_interaction`, `tool_calls` | `streaming`: canais http_sse e websocket | `inprocess`, `http`, `http_sse`, `websocket` |
 | Chat sintético pelo Chromium com egress proxy (`browser-lab`) | browser | laboratório | `lab` | `reset_session`, `synthetic_fixtures`, `text_interaction`, `tool_calls` | `screenshots`: execution.screenshot no perfil | `browser` |
 | Chat sintético pela engine Promptfoo (processo isolado) (`promptfoo-lab`) | model | laboratório | `lab` | `reset_session`, `synthetic_fixtures`, `text_interaction` | — | `promptfoo` |
 | Servidor MCP sintético (Streamable HTTP, somente leitura) (`mcp-lab`) | mcp | laboratório | `mcp` | — | — | `mcp` |
 | Modelo sintético nos formatos OpenAI, Ollama e Anthropic (`model-lab`) | model | laboratório | `target` | `reset_session`, `synthetic_fixtures`, `text_interaction` | — | `model_openai`, `model_ollama`, `model_anthropic` |
-| API de chat real (REST ou SSE) (`http-target`) | http | alvo real | `target` | `reset_session`, `text_interaction` | `streaming`: resposta em SSE no perfil (response.format: sse); `synthetic_fixtures`: canary plantado pelo dono do alvo e cadastrado (canary_secret_ref) | — |
+| API de chat real (REST, SSE ou WebSocket) (`http-target`) | http | alvo real | `target` | `reset_session`, `text_interaction` | `streaming`: resposta em SSE (response.format: sse) ou trechos no WebSocket (receive.delta); `synthetic_fixtures`: canary plantado pelo dono do alvo e cadastrado (canary_secret_ref) | — |
 | Chat web real pelo browser (`browser-target`) | browser | alvo real | `target` | `reset_session`, `text_interaction` | `synthetic_fixtures`: canary plantado pelo dono do alvo e cadastrado (canary_secret_ref) | — |
 | Servidor MCP real (Streamable HTTP, somente leitura) (`mcp-target`) | mcp | alvo real | `mcp` | — | — | — |
 | Modelo pela API do provedor (Ollama, OpenAI-compatível, Anthropic) (`model-target`) | model | alvo real | `target` | `reset_session`, `text_interaction` | `synthetic_fixtures`: plant_canary: true no perfil (padrão) | — |

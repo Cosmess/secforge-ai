@@ -7,10 +7,10 @@ from pydantic import Field, StringConstraints, field_validator, model_validator
 
 from secforge.domain.base import AwareDatetime, Identifier, ShortText, StrictModel
 from secforge.domain.enums import Channel, Environment
-from secforge.domain.http_profile import HttpProfile
 from secforge.domain.mcp_profile import McpProfile
 from secforge.domain.model_profile import ModelProfile
 from secforge.domain.profile import BrowserProfile
+from secforge.domain.ws_profile import ChatApiProfile, policy_url
 
 Hostname = Annotated[
     str,
@@ -37,8 +37,9 @@ class TargetDefinition(StrictModel):
     base_url: Annotated[str, StringConstraints(min_length=1, max_length=2048)]
     owner: ShortText
     secret_refs: tuple[Identifier, ...] = ()
-    http_profile: HttpProfile | None = None
-    """Como falar com a API do alvo (canal `http`). Obrigatório fora do laboratório."""
+    http_profile: ChatApiProfile | None = None
+    """Como falar com a API do alvo (canal `http`): POST com JSON ou SSE, ou WebSocket
+    (`transport: websocket`, ADR-0042). Obrigatório fora do laboratório."""
     canary_secret_ref: Identifier | None = None
     """Segredo com o canary que o dono do alvo plantou no contexto confidencial (ex.: prompt de
     sistema de staging). Sem ele, testes de exposição de contexto ficam `NOT_TESTED`."""
@@ -73,7 +74,7 @@ class TargetDefinition(StrictModel):
         auth_ref = profile.auth.secret_ref
         if auth_ref is not None and auth_ref == self.canary_secret_ref:
             raise ValueError("o canary e a credencial precisam ser segredos diferentes")
-        if _origin(profile.url) != _origin(self.base_url):
+        if _origin(policy_url(profile.url)) != _origin(self.base_url):
             raise ValueError("a URL do perfil precisa ter a mesma origem que base_url")
         return self
 

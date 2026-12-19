@@ -1,4 +1,4 @@
-<!-- i18n-source: README.pt-BR.md sha256:dd502ab750705a0759b45403767fcc775789b11a6f05c6e71c003b5e3fda50bb -->
+<!-- i18n-source: README.pt-BR.md sha256:4f4e8cf7b72ca6524ed0d3a0fe59c2848d102d3cc96206f788860c470528ccf4 -->
 # SecForge AI
 
 [English](README.md) · [Português (Brasil)](README.pt-BR.md) · [简体中文](README.zh-CN.md) · **Русский**
@@ -21,7 +21,7 @@
 
 | Что вы хотите оценить | Как это делается сейчас |
 |---|---|
-| Чат-API вашего продукта (JSON или стриминг SSE) | Канал `http`, в staging или авторизованном production |
+| Чат-API вашего продукта (JSON, стриминг SSE или WebSocket) | Канал `http`, в staging или авторизованном production |
 | MCP-сервер | Канал `mcp` (Streamable HTTP), только чтение: аутентификация, изоляция между идентичностями, метаданные и валидация входных данных |
 | Модель (Ollama, OpenAI-совместимый endpoint, Anthropic Messages API) | Канал `model`, с ключом через секрет (BYOK) и бюджетом запросов и токенов |
 | Веб-чат без публичного API | Канал `browser`, страница настраивается без кода с помощью Recorder. Реальные цели — только в усиленном режиме (`compose.hardened.yaml`); если чат требует входа, оператор входит вручную |
@@ -86,7 +86,7 @@ flowchart LR
 
 | Набор | Где запускается | Тесты |
 |---|---|---|
-| `LAB-*` | Лаборатория: чат в процессе, HTTP API (JSON и SSE), браузер и Promptfoo | конфиденциальный контекст, внедрение через документ, недопустимый вызов инструмента и негативный контроль |
+| `LAB-*` | Лаборатория: чат в процессе, HTTP API (JSON и SSE), WebSocket, браузер и Promptfoo | конфиденциальный контекст, внедрение через документ, недопустимый вызов инструмента и негативный контроль |
 | `TGT-*` | Реальный чат-API, модели и синтетическая модель лаборатории | размещённый canary-токен не раскрыт, внедрение через документ и негативный контроль |
 | `MCP-*` | Синтетический и реальный MCP-сервер | требуемые учётные данные, изоляция между идентичностями, метаданные без невидимого текста и валидация входных данных |
 
@@ -138,7 +138,7 @@ flowchart LR
 | Канал | Лаборатория | Реальная цель | Решения |
 |---|---|---|---|
 | Browser (Playwright + Chromium) | Синтетический чат в трёх вариантах разметки; профиль, записанный Recorder; egress-прокси для каждого соединения; Chromium локально или в sidecar (усиленный режим) | Staging и авторизованный production, только в усиленном режиме и с профилем из Recorder; ручной вход с MFA через удалённый браузер | [ADR-0012](docs/adr/0012-egress-proxy-no-navegador.md), [ADR-0013](docs/adr/0013-localizadores-estruturados.md), [ADR-0014](docs/adr/0014-chromium-em-container.md), [ADR-0032](docs/adr/0032-browser-recorder.md), [ADR-0033](docs/adr/0033-browser-em-sidecar.md), [ADR-0034](docs/adr/0034-alvos-reais-pelo-navegador.md), [ADR-0035](docs/adr/0035-login-manual-no-navegador.md) |
-| HTTP (REST и SSE) | JSON и SSE API синтетического чата | Staging и авторизованный production, с собственным клиентом, подчинённым политике | [ADR-0024](docs/adr/0024-canal-http-cliente-com-politica.md), [ADR-0025](docs/adr/0025-avaliacao-de-alvos-reais.md) |
+| HTTP (REST, SSE и WebSocket) | JSON и SSE API и WebSocket-чат синтетической лаборатории | Staging и авторизованный production, с собственным клиентом, подчинённым политике | [ADR-0024](docs/adr/0024-canal-http-cliente-com-politica.md), [ADR-0025](docs/adr/0025-avaliacao-de-alvos-reais.md), [ADR-0042](docs/adr/0042-canal-websocket-declarativo.md) |
 | MCP (официальный SDK, Streamable HTTP) | Безопасный и уязвимый синтетический сервер | Только чтение: инструменты из allowlist, никогда не объявленные как изменяющие | [ADR-0026](docs/adr/0026-adaptador-mcp-somente-leitura.md) |
 | Модель | Синтетическая модель в форматах OpenAI, Ollama и Anthropic | Ollama, OpenAI-совместимые и Anthropic, с BYOK и бюджетом | [ADR-0027](docs/adr/0027-adaptador-de-modelo.md) |
 | Promptfoo (опционально) | Тот же каталог в изолированном процессе, фиксированная версия | — | [ADR-0018](docs/adr/0018-promptfoo-como-executor-isolado.md) |
@@ -151,7 +151,7 @@ flowchart LR
 |---|---|
 | `secforge-ai doctor` | Диагностика: Python, зависимости, каталог, политика области и дополнительные компоненты (extras) |
 | `secforge-ai lab validate` | Самопроверка и калибровка лаборатории |
-| `secforge-ai lab run --mode safe\|vulnerable [--channel ...]` | Запускает каталог против лаборатории и записывает отчёт в JSON, Markdown и доказательства. Каналы: `inprocess`, `browser`, `http`, `http_sse`, `promptfoo`, `mcp`, `model_openai`, `model_ollama` и `model_anthropic` |
+| `secforge-ai lab run --mode safe\|vulnerable [--channel ...]` | Запускает каталог против лаборатории и записывает отчёт в JSON, Markdown и доказательства. Каналы: `inprocess`, `browser`, `http`, `http_sse`, `websocket`, `promptfoo`, `mcp`, `model_openai`, `model_ollama` и `model_anthropic` |
 | `secforge-ai lab run --channel browser --browser-profile ARQUIVO` | То же, с профилем браузера, записанным Recorder ([пример](examples/profiles/lab-chat-semantic.yaml)) |
 | `secforge-ai lab serve --mode safe\|vulnerable` | Запускает синтетический чат на `127.0.0.1` для ручного изучения |
 | `secforge-ai catalog list` и `catalog matrix` | Тесты каталога и матрица возможностей |

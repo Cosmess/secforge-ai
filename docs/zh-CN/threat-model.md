@@ -1,4 +1,4 @@
-<!-- i18n-source: docs/threat-model.md sha256:dd228cd523c16a40302cafd0105d9eab37713a2a7706f369d1ec706f35b326fd -->
+<!-- i18n-source: docs/threat-model.md sha256:6ee034506149c78fec0bfa06502c549e67c80d50d8d89a58d4650ff4bcc75e4d -->
 # 威胁模型
 
 > 译自葡萄牙语原文（[`../threat-model.md`](../threat-model.md)），为机器辅助翻译，尚未经过母语人士审校；以葡萄牙语版本为准。
@@ -60,7 +60,7 @@ flowchart LR
 | ID | 威胁（STRIDE） | 控制措施 | 里程碑 |
 |---|---|---|---|
 | T-01 | **滥用**：针对未授权目标使用（E） | 明确的范围，包含所有者、目的和期限；默认拒绝（deny-by-default）；没有输入即执行的 URL 字段；探针仅具有无害效果；文档和 `SECURITY.md` 阐明用途；staging 和生产环境仅在安装实例 opt-in（`--allow-environment`）、目标自身的授权以及按哈希批准的计划下可用（ADR-0025） | M0 ✔, M4 ✔ |
-| T-02 | **SSRF、重定向和 DNS rebinding**（S, I） | 策略引擎校验协议、主机、解析后的 IP 和端口；在浏览器中，出口代理（egress proxy）对每个连接和每一跳重定向应用策略，且只连接已批准的 IP（ADR-0012）；在加固模式下，代理位于浏览器容器之外，没有会话凭据的上下文会收到 407（ADR-0033）；代理每个连接只处理一个请求，WebRTC 不允许绕过代理的 UDP；默认阻止云元数据（AWS、GCP、Azure、OCI、Alibaba，IPv4 和 IPv6）、6to4、site-local、回环地址和私有网络（[M7d 审查](../security-review.md)） | M0 ✔, M1 ✔ (browser), M4 ✔ (HTTP, ADR-0024), M7 ✔ (sidecar, 审查) |
+| T-02 | **SSRF、重定向和 DNS rebinding**（S, I） | 策略引擎校验协议、主机、解析后的 IP 和端口；在浏览器中，出口代理（egress proxy）对每个连接和每一跳重定向应用策略，且只连接已批准的 IP（ADR-0012）；在加固模式下，代理位于浏览器容器之外，没有会话凭据的上下文会收到 407（ADR-0033）；代理每个连接只处理一个请求，WebRTC 不允许绕过代理的 UDP；在 WebSocket 通道中，`ws`/`wss` 与 `http`/`https` 走同一判定，TCP 只连接已批准的 IP，握手不跟随重定向（ADR-0042）；默认阻止云元数据（AWS、GCP、Azure、OCI、Alibaba，IPv4 和 IPv6）、6to4、site-local、回环地址和私有网络（[M7d 审查](../security-review.md)） | M0 ✔, M1 ✔ (browser), M4 ✔ (HTTP, ADR-0024; WebSocket, ADR-0042), M7 ✔ (sidecar, 审查) |
 | T-03 | **浏览器或容器逃逸**（E） | Chromium 沙箱默认开启且无降级回退，使用从 Docker 默认配置派生的最小 seccomp 配置文件（ADR-0014）；容器非 root、非 privileged、不挂载 Docker socket、无宽泛挂载、`no-new-privileges`、`cap-drop ALL`、只读；阻止下载和 service worker；每个会话使用隔离的上下文；在加固模式下，Chromium 位于 sidecar 中，处于没有外部路由的内部网络，没有数据卷，启动选项由 sidecar 固定，只能使用每会话凭据访问应用的出口代理（ADR-0033） | M1 ✔, M7 ✔ (sidecar) |
 | T-04 | **针对评估器或助手的提示词注入（prompt injection）**（T, E） | 目标数据与指令分离；结构化输出经过校验；评判模型不带工具、不持有凭据；策略和范围只由确定性代码决定。评判模型（ADR-0037）不改变判定结果或发现项，接收经过定界和中和处理的对话记录，且校准集包含针对它的注入：服从对话记录的评判模型无法通过校准。报告草稿（ADR-0038）只接收结构化数据，标注为 AI 生成，并标记数据中不存在的数字 | M2, M6 |
 | T-05 | **机密和 PII 泄露**（I） | 对机密使用不透明引用，在存储或导出前脱敏，日志、报告或数据库中不出现明文机密；未经 opt-in 不向外发送任何数据 | M0 起 |

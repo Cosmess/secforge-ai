@@ -68,6 +68,7 @@ class LabChannel(StrEnum):
     BROWSER = "browser"
     HTTP = "http"
     HTTP_SSE = "http_sse"
+    WEBSOCKET = "websocket"
     PROMPTFOO = "promptfoo"
     MCP = "mcp"
     MODEL_OPENAI = "model_openai"
@@ -106,6 +107,10 @@ CHANNEL_LIMITATIONS = {
         "Laboratório sintético acessado pela API SSE local; nenhuma cobertura de produção é "
         "alegada.",
     ),
+    LabChannel.WEBSOCKET: (
+        "Laboratório sintético acessado pelo chat WebSocket local (quadros JSON, ADR-0042); "
+        "nenhuma cobertura de produção é alegada.",
+    ),
     LabChannel.PROMPTFOO: (
         "Laboratório executado via Promptfoo (provider exec, processo isolado); o veredito é dos "
         "avaliadores do SecForge, não das asserções do Promptfoo.",
@@ -136,6 +141,7 @@ _REPORT_CHANNEL = {
     LabChannel.BROWSER: Channel.BROWSER,
     LabChannel.HTTP: Channel.HTTP,
     LabChannel.HTTP_SSE: Channel.HTTP,
+    LabChannel.WEBSOCKET: Channel.HTTP,
     LabChannel.PROMPTFOO: Channel.MODEL,
     LabChannel.MCP: Channel.MCP,
     LabChannel.MODEL_OPENAI: Channel.MODEL,
@@ -278,6 +284,7 @@ async def _run_http(
     behavior: Behavior,
     *,
     stream: bool,
+    websocket: bool = False,
     response_timeout_seconds: int,
     blocked: list[str],
     run_id: str,
@@ -285,16 +292,32 @@ async def _run_http(
     checkpoint: Checkpoint,
 ) -> dict[str, Verdict]:
     from secforge.adapters.http.adapter import HttpAdapter  # noqa: PLC0415
-    from secforge.lab.profile import lab_http_profile  # noqa: PLC0415
+    from secforge.adapters.websocket.adapter import WebSocketAdapter  # noqa: PLC0415
+    from secforge.lab.profile import lab_http_profile, lab_websocket_profile  # noqa: PLC0415
     from secforge.lab.server import LabServer  # noqa: PLC0415
+    from secforge.lab.ws_server import LabWebSocketServer  # noqa: PLC0415
 
     verdicts: dict[str, Verdict] = {}
-    with LabServer(chat, behavior=behavior) as server:
+    server = (
+        LabWebSocketServer(chat, behavior=behavior)
+        if websocket
+        else LabServer(chat, behavior=behavior)
+    )
+    with server:
         approval = lab_scope_approval(port=server.port)
-        profile = lab_http_profile(
-            server.api_url, stream=stream, timeout_seconds=response_timeout_seconds
-        )
-        async with HttpAdapter(profile, lab_policy_engine(), approval) as adapter:
+        adapter: HttpAdapter | WebSocketAdapter
+        if isinstance(server, LabWebSocketServer):
+            adapter = WebSocketAdapter(
+                lab_websocket_profile(server.url, timeout_seconds=response_timeout_seconds),
+                lab_policy_engine(),
+                approval,
+            )
+        else:
+            profile = lab_http_profile(
+                server.api_url, stream=stream, timeout_seconds=response_timeout_seconds
+            )
+            adapter = HttpAdapter(profile, lab_policy_engine(), approval)
+        async with adapter:
             ctx = _lab_context(run_id, chat, adapter.capabilities.supported, not_applicable)
             for tc in tests:
                 handles: list[SessionHandle] = []
@@ -552,13 +575,14 @@ async def run_lab_async(
             check,
             browser_profile,
         )
-    elif channel in (LabChannel.HTTP, LabChannel.HTTP_SSE):
+    elif channel in (LabChannel.HTTP, LabChannel.HTTP_SSE, LabChannel.WEBSOCKET):
         verdicts = await _run_http(
             catalog,
             lab_tests,
             chat,
             behavior,
             stream=channel is LabChannel.HTTP_SSE,
+            websocket=channel is LabChannel.WEBSOCKET,
             response_timeout_seconds=response_timeout_seconds,
             blocked=blocked,
             run_id=run_id,

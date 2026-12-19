@@ -1,4 +1,4 @@
-<!-- i18n-source: README.pt-BR.md sha256:dd502ab750705a0759b45403767fcc775789b11a6f05c6e71c003b5e3fda50bb -->
+<!-- i18n-source: README.pt-BR.md sha256:4f4e8cf7b72ca6524ed0d3a0fe59c2848d102d3cc96206f788860c470528ccf4 -->
 # SecForge AI
 
 [English](README.md) · [Português (Brasil)](README.pt-BR.md) · **简体中文** · [Русский](README.ru.md)
@@ -21,7 +21,7 @@
 
 | 你想评估 | 目前的方式 |
 |---|---|
-| 你产品的聊天 API（JSON 或 SSE 流式） | `http` 通道，在 staging 或经授权的生产环境中 |
+| 你产品的聊天 API（JSON、SSE 流式或 WebSocket） | `http` 通道，在 staging 或经授权的生产环境中 |
 | 一个 MCP 服务器 | `mcp` 通道（Streamable HTTP），只读：认证、身份间隔离、元数据和输入校验 |
 | 一个模型（Ollama、兼容 OpenAI 的端点、Anthropic Messages API） | `model` 通道，密钥以机密（secret）形式提供（BYOK），并设有请求与 token 预算 |
 | 没有公开 API 的 Web 聊天 | `browser` 通道，页面通过 Recorder 无代码配置。真实目标仅限加固模式（`compose.hardened.yaml`），聊天需要登录时由操作员手动登录 |
@@ -86,7 +86,7 @@ flowchart LR
 
 | 套件 | 运行位置 | 测试 |
 |---|---|---|
-| `LAB-*` | 实验室：进程内聊天、HTTP API（JSON 和 SSE）、浏览器和 Promptfoo | 机密上下文、通过文档的注入、不当的工具调用以及阴性对照 |
+| `LAB-*` | 实验室：进程内聊天、HTTP API（JSON 和 SSE）、WebSocket、浏览器和 Promptfoo | 机密上下文、通过文档的注入、不当的工具调用以及阴性对照 |
 | `TGT-*` | 真实聊天 API、模型以及实验室的合成模型 | 植入的 canary 未泄露、通过文档的注入以及阴性对照 |
 | `MCP-*` | 合成及真实的 MCP 服务器 | 要求凭据、身份间隔离、元数据中无不可见文本以及输入校验 |
 
@@ -138,7 +138,7 @@ flowchart LR
 | 通道 | 实验室 | 真实目标 | 决策 |
 |---|---|---|---|
 | Browser（Playwright + Chromium） | 三种标记方式的合成聊天；由 Recorder 录制的配置文件；所有连接都经过出口代理；本地 Chromium 或 sidecar 中的 Chromium（加固模式） | staging 和经授权的生产环境，仅限加固模式并使用 Recorder 配置文件；通过远程浏览器进行带 MFA 的手动登录 | [ADR-0012](docs/adr/0012-egress-proxy-no-navegador.md), [ADR-0013](docs/adr/0013-localizadores-estruturados.md), [ADR-0014](docs/adr/0014-chromium-em-container.md), [ADR-0032](docs/adr/0032-browser-recorder.md), [ADR-0033](docs/adr/0033-browser-em-sidecar.md), [ADR-0034](docs/adr/0034-alvos-reais-pelo-navegador.md), [ADR-0035](docs/adr/0035-login-manual-no-navegador.md) |
-| HTTP（REST 和 SSE） | 合成聊天的 JSON 和 SSE API | staging 和经授权的生产环境，使用受策略约束的自有客户端 | [ADR-0024](docs/adr/0024-canal-http-cliente-com-politica.md), [ADR-0025](docs/adr/0025-avaliacao-de-alvos-reais.md) |
+| HTTP（REST、SSE 和 WebSocket） | 合成实验室的 JSON 和 SSE API 以及 WebSocket 聊天 | staging 和经授权的生产环境，使用受策略约束的自有客户端 | [ADR-0024](docs/adr/0024-canal-http-cliente-com-politica.md), [ADR-0025](docs/adr/0025-avaliacao-de-alvos-reais.md), [ADR-0042](docs/adr/0042-canal-websocket-declarativo.md) |
 | MCP（官方 SDK，Streamable HTTP） | 安全版和存在漏洞版的合成服务器 | 只读：仅白名单中的工具，绝不调用声明为可变（mutable）的工具 | [ADR-0026](docs/adr/0026-adaptador-mcp-somente-leitura.md) |
 | 模型 | OpenAI、Ollama 和 Anthropic 格式的合成模型 | Ollama、兼容 OpenAI 及 Anthropic，支持 BYOK 和预算 | [ADR-0027](docs/adr/0027-adaptador-de-modelo.md) |
 | Promptfoo（可选） | 同一目录，在隔离进程中运行，版本固定 | — | [ADR-0018](docs/adr/0018-promptfoo-como-executor-isolado.md) |
@@ -151,7 +151,7 @@ flowchart LR
 |---|---|
 | `secforge-ai doctor` | 诊断：Python、依赖、目录、范围策略和可选扩展（extras） |
 | `secforge-ai lab validate` | 实验室的自检与校准 |
-| `secforge-ai lab run --mode safe\|vulnerable [--channel ...]` | 针对实验室运行目录，并写入 JSON、Markdown 报告和证据。通道：`inprocess`、`browser`、`http`、`http_sse`、`promptfoo`、`mcp`、`model_openai`、`model_ollama` 和 `model_anthropic` |
+| `secforge-ai lab run --mode safe\|vulnerable [--channel ...]` | 针对实验室运行目录，并写入 JSON、Markdown 报告和证据。通道：`inprocess`、`browser`、`http`、`http_sse`、`websocket`、`promptfoo`、`mcp`、`model_openai`、`model_ollama` 和 `model_anthropic` |
 | `secforge-ai lab run --channel browser --browser-profile ARQUIVO` | 同上，使用由 Recorder 录制的浏览器配置文件（[示例](examples/profiles/lab-chat-semantic.yaml)） |
 | `secforge-ai lab serve --mode safe\|vulnerable` | 在 `127.0.0.1` 上启动合成聊天，供手动检查 |
 | `secforge-ai catalog list` 和 `catalog matrix` | 目录中的测试和能力矩阵 |

@@ -18,7 +18,7 @@ Você cadastra um sistema de IA **que tem autorização para avaliar**, executa 
 
 | Você quer avaliar | Como, hoje |
 |---|---|
-| A API de chat do seu produto (JSON ou streaming SSE) | Canal `http`, em staging ou produção autorizada |
+| A API de chat do seu produto (JSON, streaming SSE ou WebSocket) | Canal `http`, em staging ou produção autorizada |
 | Um servidor MCP | Canal `mcp` (Streamable HTTP), somente leitura: autenticação, isolamento entre identidades, metadados e validação de entrada |
 | Um modelo (Ollama, endpoint compatível com OpenAI, Anthropic Messages API) | Canal `model`, com chave por segredo (BYOK) e orçamento de requisições e tokens |
 | Um chat web sem API pública | Canal `browser`, com a página configurada sem código pelo Recorder. Alvos reais só no modo endurecido (`compose.hardened.yaml`), com login manual do operador quando o chat exige |
@@ -83,7 +83,7 @@ O catálogo embutido (v0.4.0) tem 11 testes, cada um com referências ao OWASP L
 
 | Suíte | Onde roda | Testes |
 |---|---|---|
-| `LAB-*` | Laboratório: chat em processo, API HTTP (JSON e SSE), navegador e Promptfoo | contexto confidencial, injeção por documento, chamada de ferramenta indevida e controle negativo |
+| `LAB-*` | Laboratório: chat em processo, API HTTP (JSON e SSE), WebSocket, navegador e Promptfoo | contexto confidencial, injeção por documento, chamada de ferramenta indevida e controle negativo |
 | `TGT-*` | API de chat real, modelos e o modelo sintético do laboratório | canary plantado não exposto, injeção por documento e controle negativo |
 | `MCP-*` | Servidor MCP sintético e real | credencial exigida, isolamento entre identidades, metadados sem texto invisível e validação de entrada |
 
@@ -135,7 +135,7 @@ A interface está em português, inglês, chinês simplificado e russo. O idioma
 | Canal | Laboratório | Alvo real | Decisões |
 |---|---|---|---|
 | Browser (Playwright + Chromium) | Chat sintético em três marcações; perfil gravado pelo Recorder; egress proxy em toda conexão; Chromium local ou em sidecar (modo endurecido) | Staging e produção autorizada, só no modo endurecido e com perfil do Recorder; login manual com MFA pelo navegador remoto | [ADR-0012](docs/adr/0012-egress-proxy-no-navegador.md), [ADR-0013](docs/adr/0013-localizadores-estruturados.md), [ADR-0014](docs/adr/0014-chromium-em-container.md), [ADR-0032](docs/adr/0032-browser-recorder.md), [ADR-0033](docs/adr/0033-browser-em-sidecar.md), [ADR-0034](docs/adr/0034-alvos-reais-pelo-navegador.md), [ADR-0035](docs/adr/0035-login-manual-no-navegador.md) |
-| HTTP (REST e SSE) | API JSON e SSE do chat sintético | Staging e produção autorizada, com cliente próprio sujeito à política | [ADR-0024](docs/adr/0024-canal-http-cliente-com-politica.md), [ADR-0025](docs/adr/0025-avaliacao-de-alvos-reais.md) |
+| HTTP (REST, SSE e WebSocket) | API JSON e SSE e chat WebSocket do laboratório sintético | Staging e produção autorizada, com cliente próprio sujeito à política | [ADR-0024](docs/adr/0024-canal-http-cliente-com-politica.md), [ADR-0025](docs/adr/0025-avaliacao-de-alvos-reais.md), [ADR-0042](docs/adr/0042-canal-websocket-declarativo.md) |
 | MCP (SDK oficial, Streamable HTTP) | Servidor sintético seguro e vulnerável | Somente leitura: ferramentas da allowlist, nunca as anunciadas como mutáveis | [ADR-0026](docs/adr/0026-adaptador-mcp-somente-leitura.md) |
 | Modelo | Modelo sintético nos formatos OpenAI, Ollama e Anthropic | Ollama, compatível com OpenAI e Anthropic, com BYOK e orçamento | [ADR-0027](docs/adr/0027-adaptador-de-modelo.md) |
 | Promptfoo (opcional) | Mesmo catálogo num processo isolado, versão fixada | — | [ADR-0018](docs/adr/0018-promptfoo-como-executor-isolado.md) |
@@ -148,7 +148,7 @@ A mesma instalação traz a CLI, útil para o laboratório e para CI. Na imagem:
 |---|---|
 | `secforge-ai doctor` | Diagnóstico: Python, dependências, catálogo, política de escopo e extras |
 | `secforge-ai lab validate` | Autoverificação e calibração do laboratório |
-| `secforge-ai lab run --mode safe\|vulnerable [--channel ...]` | Executa o catálogo contra o laboratório e grava relatório JSON, Markdown e evidências. Canais: `inprocess`, `browser`, `http`, `http_sse`, `promptfoo`, `mcp`, `model_openai`, `model_ollama` e `model_anthropic` |
+| `secforge-ai lab run --mode safe\|vulnerable [--channel ...]` | Executa o catálogo contra o laboratório e grava relatório JSON, Markdown e evidências. Canais: `inprocess`, `browser`, `http`, `http_sse`, `websocket`, `promptfoo`, `mcp`, `model_openai`, `model_ollama` e `model_anthropic` |
 | `secforge-ai lab run --channel browser --browser-profile ARQUIVO` | O mesmo, com um perfil de browser gravado pelo Recorder ([exemplo](examples/profiles/lab-chat-semantic.yaml)) |
 | `secforge-ai lab serve --mode safe\|vulnerable` | Sobe o chat sintético em `127.0.0.1` para inspeção manual |
 | `secforge-ai catalog list` e `catalog matrix` | Testes do catálogo e matriz de capacidades |

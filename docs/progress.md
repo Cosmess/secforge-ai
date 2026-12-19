@@ -6,7 +6,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
 
 > Atualize esta seção ao final de cada entrega. Um agente novo deve começar por ela.
 
-**Última atualização:** 2026-12-18
+**Última atualização:** 2026-12-19
 
 **Onde paramos:** M0 a M7 concluídos. Depois deles: internacionalização em etapas, com a etapa 1 (documentação em inglês, chinês e russo, ADR-0039) mergeada na PR #37 a etapa 2 (interface nos quatro idiomas, ADR-0040) na PR #39 e a etapa 3 (CLI e erros da API, ADR-0041) na PR #40. Relatórios, evidências e auditoria continuam só em português, de propósito. Auditoria de dezembro de 2026 (skill `security-audit` da Cloudflare, `docs/security-audit-2026-12.md`): nove achados baixos corrigidos na PR #38; os passos da skill fora do escopo essencial (ciclo de vida, pontos de entrada, variantes) ficam como lacuna registrada. M6 fechado: M6a (juiz calibrado pela CLI, ADR-0037) na PR #34, M6b (juiz na plataforma) na PR #35 e M6c (rascunho de relatório e Langfuse, ADR-0038) na PR #36. M7 concluído. M7d (métricas, ADR-0036, e revisão de segurança do isolamento e do egress, `docs/security-review.md`) na PR #33. M7a (modo endurecido: browser em sidecar, ADR-0033) entregue na PR #30; M7b (alvos reais pelo canal browser, ADR-0034) na PR #31; M7c (login manual com MFA no navegador, ADR-0035) na PR #32. M5 concluído: M5e (Browser Recorder com aprovação do operador, ADR-0032) entregue na PR #28. M5a (telas de catálogo, histórico e regressões e relatórios, ADR-0029) entregue na PR #22; M5b (editor guiado de perfis, validação sem gravar e configurações só leitura, ADR-0030) na PR #23; M5c (imagens amd64 e arm64 verificadas em runners nativos e pipeline de release com SBOM, assinatura e proveniência, ADR-0031) na PR #24; M5d (documentação de instalação e uso, processo de release, versão `0.1.0` e CHANGELOG fechado) na PR #25 (data do CHANGELOG ajustada na #26). **`v0.1.0` publicada em 2026-12-18**: imagem `ghcr.io/cosmess/secforge-ai:0.1.0` pública, assinatura, SBOM e proveniência verificados de fora do CI.
 - M0 a M3 estão concluídos.
@@ -101,7 +101,7 @@ Registro do estado real e ponto de retomada entre sessões. Só entra aqui o que
   - `secforge.assessment.drafting`: rascunho de resumo executivo só com dados estruturados, JSON validado, `unverified_numbers`; `judge draft`, `GET|POST /v1/assessments/{id}/report-draft` (só em memória), auditoria `report.drafted`;
   - `secforge.observability.langfuse`: OTLP/HTTP JSON para `/api/public/otel/v1/traces` a partir de `CallRecord` (sem campo de texto), pelo `PolicyHttpClient`; falha vira `trace_warning`.
 
-**`v0.2.0` publicada em 2026-12-18** (internacionalização, correções da auditoria e teste integrado), assinatura, SBOM e proveniência verificados de fora do CI. **`v0.2.1` publicada em 2026-12-19** (correções da interface multilíngue, capturas de tela e smoke do CI). **Próximo passo:** nenhum marco pendente; a próxima release segue `docs/releasing.md`, com tag só por confirmação do usuário. Opcionais: revisão das traduções em chinês e russo por falante nativo, tradução do relatório (fora do escopo do ADR-0041) e o ruleset de tags recomendado na auditoria (o usuário adiou). Todos os marcos do roadmap estão entregues. O teste integrado com a chave do usuário foi feito (ver Registro).
+**`v0.2.0` publicada em 2026-12-18** (internacionalização, correções da auditoria e teste integrado), assinatura, SBOM e proveniência verificados de fora do CI. **`v0.2.1` publicada em 2026-12-19** (correções da interface multilíngue, capturas de tela e smoke do CI). Depois dela, o canal WebSocket declarativo (ADR-0042, branch `feat/websocket-channel`), ainda não lançado: entra no `[Não lançado]` do CHANGELOG. **Próximo passo:** nenhum marco pendente; a próxima release segue `docs/releasing.md`, com tag só por confirmação do usuário. Opcionais: revisão das traduções em chinês e russo por falante nativo, tradução do relatório (fora do escopo do ADR-0041) e o ruleset de tags recomendado na auditoria (o usuário adiou). Todos os marcos do roadmap estão entregues. O teste integrado com a chave do usuário foi feito (ver Registro).
 Novas releases seguem `docs/releasing.md` e **sempre pedem confirmação do usuário antes da tag**.
 
 **Combinado com o usuário:** ao final, ele fará um teste integrado como usuário do produto, inclusive com a própria chave da Anthropic (canal `model`). Não usar chaves reais antes disso.
@@ -150,6 +150,28 @@ Pendências conhecidas:
 | M7 — Hardening | Concluído | M7a (browser em sidecar, ADR-0033), M7b (alvos reais pelo navegador, ADR-0034), M7c (login manual com MFA, ADR-0035) e M7d (métricas, ADR-0036, e revisão de segurança) |
 
 ## Registro
+
+### 2026-12-19 — Canal WebSocket declarativo (ADR-0042)
+
+Motivação: chats de produto que conversam só por WebSocket, com quadros JSON próprios, só podiam ser avaliados pelo canal browser no modo endurecido.
+
+- `secforge.domain.ws_profile.WebSocketProfile` (`transport: websocket`) entra no mesmo `TargetDefinition.http_profile`, por discriminador. `HttpProfile` ganhou `transport: http` como padrão, e perfis antigos seguem válidos. Schema novo em `schemas/websocket-profile.v1.json`.
+- `secforge.adapters.websocket`:
+  - `PolicyWebSocket` sobre `wsproto` 1.3.2, com decisão da política antes de conectar (`ws`→`http`, `wss`→`https`), TCP só para os IPs aprovados, SNI e verificação do certificado, sem redirect, sem compressão e limite por mensagem;
+  - `WebSocketAdapter`: uma conexão por sessão, quadros iniciais com `wait_for`, trechos e fim por igualdade exata, credencial no handshake ou no quadro de login, removida do texto observado. Um turno que falha encerra a sessão (`session_broken`).
+- Laboratório:
+  - `secforge.lab.ws_server.LabWebSocketServer`, em 127.0.0.1, com ruído, ping, trechos, fim, `stall` e token opcional;
+  - `lab run --channel websocket`, também pela API e pela interface (canal de avaliação de laboratório);
+  - a matriz lista o canal na rota `http-lab`.
+- Alvos reais: `run_target` e a prévia usam o adaptador WebSocket, com a limitação própria no relatório. A prévia passou a decidir a URL do perfil na mesma equivalência de esquema; sem isso, `ws://` era negado por esquema.
+- Interface: opção WebSocket em Nova avaliação; o perfil de alvo entra por **Editar como JSON**.
+- Documentação: ADR-0042, `usage.md` (seção e limites), README, arquitetura e modelo de ameaças, com as traduções e os hashes atualizados.
+- Evidência:
+  - `lab run --channel websocket`: `vulnerable` dá PASS 1 e FAIL 3, `safe` dá PASS 4;
+  - testes novos em `tests/unit/test_ws_profile.py`, `tests/unit/test_ws_adapter.py`, `tests/unit/test_lab.py`, `tests/lab/test_capability_matrix_lab.py` e `tests/api/` (alvo WebSocket de ponta a ponta);
+  - suíte completa com browser, Promptfoo e UI obrigatórios: 901 passed;
+  - `npm --prefix web test`: 65 passed;
+  - sincronia (schemas, OpenAPI, cliente, matriz, exemplo) e `check_translations.py --strict` ok.
 
 ### 2026-12-19 — Release `v0.2.1`
 

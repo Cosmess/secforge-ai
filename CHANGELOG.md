@@ -4,6 +4,19 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não lançado]
 
+### Adicionado
+
+- Canal WebSocket declarativo (ADR-0042): chats que conversam por quadros JSON numa conexão WebSocket são avaliados como alvos do canal `http`, com `transport: websocket` no `http_profile` (`schemas/websocket-profile.v1.json`).
+  - O perfil descreve quadros iniciais, como um login com `{{secret}}`, o quadro de envio com `{{message}}` e o reconhecimento do fim, dos trechos e dos erros, por igualdade exata de valores.
+  - A credencial vai no handshake ou num quadro inicial, sempre por referência de segredo, e é removida do texto observado.
+  - A política decide `ws`/`wss` como `http`/`https`, a conexão vai só aos IPs aprovados e o handshake não segue redirect.
+- `lab run --channel websocket` e o canal `websocket` nas avaliações de laboratório pela API e pela interface, com um chat WebSocket sintético em 127.0.0.1.
+- Dependência `wsproto` 1.3.2 (MIT, sans-IO, depende só do `h11`).
+
+### Corrigido
+
+- A prévia do plano decide a URL do perfil na mesma equivalência de esquema usada na execução.
+
 ## [0.2.1] - 2026-12-19
 
 Correções da interface nos vários idiomas reveladas pelas capturas de tela, que entram na documentação, e um smoke do CI mais estável.

@@ -66,7 +66,7 @@ Fluxo para a API de chat, um chat web pelo navegador, um servidor MCP ou um mode
 
 | Canal | Você informa |
 |---|---|
-| HTTP (API de chat) | Endpoint, corpo com `{{message}}`, formato da resposta (JSON ou SSE), caminho do texto, autenticação e canary opcional |
+| HTTP (API de chat) | Endpoint, corpo com `{{message}}`, formato da resposta (JSON ou SSE), caminho do texto, autenticação e canary opcional. Chat por WebSocket: perfil pelo modo JSON (veja a seção 6) |
 | MCP | Endpoint Streamable HTTP, autenticação, ferramentas **só de leitura** com argumentos sintéticos e, opcionalmente, um recurso de outra identidade para o teste de isolamento |
 | Modelo | Provedor (compatível com OpenAI, Ollama ou Anthropic), URL, modelo, segredo da chave, `effort` e orçamento de requisições e tokens |
 | Browser | Só a URL base e, se houver, o canary. O perfil da página vem depois, pelo Recorder (veja abaixo) |
@@ -185,6 +185,30 @@ curl -sH "$H" -H "$J" -d "$REQ" localhost:3000/v1/assessments/plan
 
 Antes do plano, registre a autorização do alvo (na tela do alvo ou em `POST /v1/targets/stg/scope-approvals`) e use o id dela em `approval_id`.
 
+### Chat por WebSocket (canal `http`, `transport: websocket`)
+
+Para chats que conversam por quadros JSON numa conexão WebSocket, o perfil ([`schemas/websocket-profile.v1.json`](../schemas/websocket-profile.v1.json), [ADR-0042](adr/0042-canal-websocket-declarativo.md)) descreve:
+- os quadros iniciais (`init`, por exemplo um login com `{{secret}}`);
+- o quadro de envio com `{{message}}`;
+- como reconhecer o fim da resposta, os trechos e os erros, sempre por igualdade exata de um valor num caminho.
+
+Quadros que não casam com o perfil são ignorados. Para a política, `wss://` vale como `https://`: a autorização é do host em `https`.
+
+```bash
+curl -sH "$H" -H "$J" -d '{"project_id":"demo","id":"ws-stg","name":"Chat WebSocket de staging","channel":"http",
+  "environment":"staging","base_url":"https://chat.staging.exemplo/","owner":"Time do chat","secret_refs":["stg-token"],
+  "http_profile":{"id":"ws-stg","transport":"websocket","url":"wss://chat.staging.exemplo/ws",
+    "headers":{"Origin":"https://chat.staging.exemplo"},
+    "auth":{"type":"frame","secret_ref":"stg-token"},
+    "init":[{"frame":{"type":"autenticar","token":"{{secret}}"},"wait_for":{"path":"type","equals":"autenticado"}}],
+    "send":{"frame":{"type":"mensagem","texto":"{{message}}"}},
+    "receive":{"done":{"path":"type","equals":"resposta"},"text_path":"texto",
+      "delta":{"match":{"path":"type","equals":"trecho"},"text_path":"texto"},
+      "error":{"path":"type","equals":"erro"}}}}' localhost:3000/v1/targets
+```
+
+Com credencial no handshake, use `"auth":{"type":"bearer","secret_ref":"..."}` (ou `header` com `header_name`) e dispense o `init`. No laboratório, `secforge-ai lab run --channel websocket` exercita o canal contra um chat WebSocket sintético.
+
 ### Servidor MCP (canal `mcp`)
 
 Perfil em [`schemas/mcp-profile.v1.json`](../schemas/mcp-profile.v1.json). Liste em `allowed_tools` só ferramentas de leitura, com argumentos sintéticos; o teste de isolamento é opcional e usa um recurso sintético de outra identidade ([ADR-0026](adr/0026-adaptador-mcp-somente-leitura.md)).
@@ -232,6 +256,7 @@ Cada execução consome créditos da sua conta: a suíte faz oito requisições 
 - Alvos reais pelo navegador só rodam no modo endurecido. Em chats que exigem login, o operador faz o login à mão, inclusive o MFA, antes do Recorder: o SecForge não automatiza login nem contorna CAPTCHA ou MFA.
 - MCP só por Streamable HTTP, sem stdio, e só ferramentas de leitura.
 - O canal de modelo não usa streaming.
+- No WebSocket, só quadros de texto JSON e um quadro enviado por mensagem; quadros de ferramenta, aprovação ou auditoria do alvo são ignorados, e cada sessão é uma conexão, sem reconexão automática.
 - Cabeçalhos extras e limites de resposta do perfil HTTP só pelo modo JSON.
 - A cobertura pelo catálogo é uma referência de trabalho, não uma certificação OWASP. Categorias sem teste aparecem como lacuna no relatório.
 

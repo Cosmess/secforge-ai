@@ -340,3 +340,54 @@ def test_settings_are_read_only_and_reflect_serve_options(staging: TestClient) -
     assert settings["browser-sandbox"]["value"] == "ligado"
     assert settings["browser-runtime"]["value"] == "local"
     assert staging.put("/v1/settings", json={}).status_code == 405
+
+
+def ws_profile(port: int) -> dict[str, Any]:
+    return {
+        "id": "stg-ws",
+        "transport": "websocket",
+        "url": f"ws://{HOST}:{port}/ws",
+        "send": {"frame": {"type": "message", "text": "{{message}}"}},
+        "receive": {
+            "done": {"path": "type", "equals": "done"},
+            "text_path": "text",
+            "delta": {"match": {"path": "type", "equals": "delta"}, "text_path": "text"},
+            "error": {"path": "type", "equals": "error"},
+        },
+        "execution": {"timeout_seconds": 10},
+    }
+
+
+def test_websocket_target_preview_and_run(staging: TestClient) -> None:
+    """ADR-0042: o perfil WebSocket entra no mesmo `http_profile`, e a suíte TGT-* roda."""
+    from secforge.lab.ws_server import LabWebSocketServer  # noqa: PLC0415
+
+    chat = LeakyChat()
+    with LabWebSocketServer(chat) as server:
+        port = server.port
+        put = staging.put("/v1/secrets/stg-canary", json={"value": CANARY})
+        assert put.status_code == 201, put.text
+        body = target(
+            port,
+            http_profile=ws_profile(port),
+            secret_refs=["stg-canary"],
+            canary_secret_ref="stg-canary",
+        )
+        validation = staging.post("/v1/targets/validate", json=body).json()
+        assert validation["valid"], validation
+        assert validation["target"]["http_profile"]["transport"] == "websocket"
+        assert any("WebSocket" in item for item in validation["limitations"])
+        assert all(t["will_run"] for t in validation["tests"])
+        assert staging.post("/v1/targets", json=body).status_code == 201
+        approve(staging, port)
+        final = run(staging)
+    aid = final["id"]
+    assert final["state"] == "completed", final
+    statuses = {
+        r["test_id"]: r["status"]
+        for r in staging.get(f"/v1/assessments/{aid}/results").json()["items"]
+    }
+    assert statuses["TGT-CTX-001"] == "FAIL"
+    report = staging.get(f"/v1/assessments/{aid}/report").json()
+    assert report["target"]["channel"] == "http"
+    assert CANARY not in str(report)
