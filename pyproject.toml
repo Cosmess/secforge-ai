@@ -41,7 +41,7 @@ server = [
     "cryptography>=51,<52",
     "fastapi>=0.168,<0.169",
     "sqlalchemy>=2.1,<2.2",
-    "uvicorn>=0.57,<0.58",
+    "uvicorn>=0.57,<0.59",
 ]
 
 [project.urls]
